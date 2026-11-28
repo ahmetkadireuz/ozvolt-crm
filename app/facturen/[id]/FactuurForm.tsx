@@ -63,7 +63,7 @@ export default function FactuurForm({ factuur, factuurId }: { factuur: any; fact
         {gesplitst ? (
           <>
             <div className="alert alert-warn" style={{ fontSize: '.8rem', padding: '8px 12px', marginBottom: 12 }}>
-              Gesplitste factuur: maak de splitsing ongedaan om regels te wijzigen.
+              Gesplitste factuur: maak de splitsing ongedaan om regels te wijzigen. Alleen het bedrag wijzigen (meer-/minderwerk) kan met “Bedrag aanpassen” hierboven.
             </div>
             <div className="table-wrap">
               <table className="data-table">

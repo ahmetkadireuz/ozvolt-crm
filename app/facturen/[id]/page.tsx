@@ -11,8 +11,9 @@ import Icon from '@/components/Icon'
 import FactuurForm from './FactuurForm'
 import FactuurActions from './FactuurActions'
 import FactuurKoppelen from '@/app/klussen/[id]/FactuurKoppelen'
-import { ensureFactuurKolommen, offertesVoorFactuur, splitsingControle, standaardOfferte, vullenGeblokkeerd } from '@/lib/facturen'
+import { bedragAanpassenGeblokkeerd, ensureFactuurKolommen, isGesplitst, offertesVoorFactuur, splitsingControle, standaardOfferte, vullenGeblokkeerd } from '@/lib/facturen'
 import SplitsingHerstellen from './SplitsingHerstellen'
+import BedragAanpassen from './BedragAanpassen'
 import RegelsUitOfferte from './RegelsUitOfferte'
 import { ensureTikkieKolommen, tikkieAan, tikkieGeldig } from '@/lib/tikkie'
 
@@ -34,9 +35,11 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
 
   if (!factuurRows[0]) notFound()
   const factuur = JSON.parse(JSON.stringify(factuurRows[0]))
+  let andereTermijn: { factuurnummer: string; open: boolean } | null = null
   if (factuur.gekoppelde_factuur_id) {
-    const g = await sql`SELECT id, factuurnummer, status FROM facturen WHERE id = ${factuur.gekoppelde_factuur_id}`
-    factuur.gekoppelde_factuur = g[0] ? JSON.parse(JSON.stringify(g[0])) : null
+    const g = await sql`SELECT id, factuurnummer, status, moneybird_id, tikkie_betaald_op FROM facturen WHERE id = ${factuur.gekoppelde_factuur_id}`
+    factuur.gekoppelde_factuur = g[0] ? { id: g[0].id, factuurnummer: g[0].factuurnummer, status: g[0].status } : null
+    if (g[0]) andereTermijn = { factuurnummer: g[0].factuurnummer, open: !g[0].moneybird_id && g[0].status !== 'betaald' && !g[0].tikkie_betaald_op }
   }
 
   const totalen = berekenTotalen(factuur.regels ?? [], 0, factuur.btw_pct)
@@ -83,6 +86,17 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
       )}
 
       {splitsing?.afwijkend && <SplitsingHerstellen factuurId={factuurId} controle={splitsing} />}
+
+      {/* Meer-/minderwerk na de splitsing: bedrag van deze (nog open) termijn aanpassen */}
+      {isGesplitst(factuur) && (
+        <BedragAanpassen
+          key={`bedrag-${factuur.bijgewerkt_op ?? ''}`}
+          factuurId={factuurId}
+          factuur={{ factuurnummer: factuur.factuurnummer, soort: factuur.soort, regels: factuur.regels, btw_pct: factuur.btw_pct }}
+          blokkade={bedragAanpassenGeblokkeerd(factuur)}
+          andere={andereTermijn}
+        />
+      )}
 
       <div className="detail-grid">
         {/* key: na splitsen/terugdraaien/herstellen het formulier opnieuw opbouwen, zodat het nooit oude regels terugschrijft */}

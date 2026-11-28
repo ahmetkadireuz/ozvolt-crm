@@ -1,5 +1,5 @@
 import { sql } from '@/lib/db'
-import { berekenTotalen } from '@/lib/utils'
+import { berekenTotalen, isCorrectieRegel, termijnCorrectie } from '@/lib/utils'
 
 /* ============================================================
    Facturen: nummering, aanmaken vanuit offerte en 50/50-splitsing
@@ -11,7 +11,7 @@ import { berekenTotalen } from '@/lib/utils'
    verstuurde concepten worden eenmalig omgenummerd (zie migreerFactuurnummers).
    ============================================================ */
 
-type Regel = { omschrijving: string; beschrijving?: string; aantal: number; prijs: number; btw: number }
+type Regel = { omschrijving: string; beschrijving?: string; aantal: number; prijs: number; btw: number; correctie?: boolean }
 
 let _ensured = false
 
@@ -281,6 +281,12 @@ async function voorschotRegel(f: any, eindNummer: string, voorschot: number, btw
   return { omschrijving: `Voorschot 50% op ${bron}`, beschrijving: `Restant volgt op eindfactuur ${eindNummer}`, aantal: 1, prijs: voorschot, btw }
 }
 
+/** De regels van de splitsing zelf, zonder een bewuste bedragcorrectie (meer-/minderwerk). */
+const zonderCorrectie = (regels: Regel[]) => regels.filter(r => !isCorrectieRegel(r))
+const correctieRegels = (regels: Regel[]) => regels.filter(isCorrectieRegel)
+/** Correctieregel als gewone factuurregel (na het ongedaan maken van de splitsing). */
+const alsGewoneRegel = ({ correctie: _c, ...r }: Regel): Regel => r
+
 export type SplitsingWijziging = { id: number; nummer: string; soort: 'voorschot' | 'eind'; van: number; naar: number }
 
 export type SplitsingControle = {
@@ -314,14 +320,18 @@ const vastReden = (f: any): string | null =>
  * - Eén factuur ligt vast (betaald of in Moneybird): die blijft ongewijzigd en alleen de andere
  *   wordt hersteld, zó dat voorschot + eindfactuur weer samen het volledige bedrag zijn.
  * - Beide liggen vast: herstellen kan niet.
+ * Een correctieregel van "Bedrag aanpassen (meer-/minderwerk)" is een bewuste afwijking en telt
+ * in deze controle niet mee; herstel laat die regel ook staan.
  */
 export function controleerSplitsing(voorschot: any, eind: any): SplitsingControle {
   const btw = Number(eind?.btw_pct ?? voorschot?.btw_pct ?? 21)
   const incl = (netto: number, pct = btw) => r2(netto * (1 + pct / 100))
-  const eindRegels = alsLijst(eind?.regels)
+  const eindRegels = zonderCorrectie(alsLijst(eind?.regels))
+  const voorschotCorrectie = subtotaal(correctieRegels(alsLijst(voorschot?.regels)))
+  const eindCorrectie = subtotaal(correctieRegels(alsLijst(eind?.regels)))
   const volledig = subtotaal(eindRegels.filter(r => !isAftrekRegel(r)))
   const aftrek = -subtotaal(eindRegels.filter(isAftrekRegel))
-  const voorschotNu = subtotaal(alsLijst(voorschot?.regels))
+  const voorschotNu = subtotaal(zonderCorrectie(alsLijst(voorschot?.regels)))
   const hoort = r2(volledig / 2)
   const gelijk = (a: number, b: number) => Math.abs(a - b) < 0.005
   const voorschotVast = vastReden(voorschot)
@@ -336,11 +346,11 @@ export function controleerSplitsing(voorschot: any, eind: any): SplitsingControl
   const voorschotBtw = Number(voorschot?.btw_pct ?? btw)
   const wijzigingen: SplitsingWijziging[] = []
   if (!voorschotVast) {
-    const van = incl(voorschotNu, voorschotBtw), naar = incl(doel)
+    const van = incl(voorschotNu + voorschotCorrectie, voorschotBtw), naar = incl(doel + voorschotCorrectie)
     if (!gelijk(van, naar)) wijzigingen.push({ id: voorschot?.id, nummer: voorschot?.factuurnummer ?? '', soort: 'voorschot', van, naar })
   }
   if (!eindVast) {
-    const van = incl(volledig - aftrek), naar = incl(volledig - doel)
+    const van = incl(volledig - aftrek + eindCorrectie), naar = incl(volledig - doel + eindCorrectie)
     if (!gelijk(van, naar)) wijzigingen.push({ id: eind?.id, nummer: eind?.factuurnummer ?? '', soort: 'eind', van, naar })
   }
   const ongewijzigd = [
@@ -421,13 +431,16 @@ export async function herstelSplitsing(factuurId: number) {
   const c = controleerSplitsing(voorschot, eind)
   if (c.blokkade) throw new Error(`Herstellen kan niet: ${c.blokkade}`)
 
-  const regels = alsLijst(eind.regels).filter(r => !isAftrekRegel(r))
+  const regels = zonderCorrectie(alsLijst(eind.regels)).filter(r => !isAftrekRegel(r))
+  // Een bewuste bedragcorrectie (meer-/minderwerk) blijft op zijn eigen factuur staan
+  const voorschotCorr = correctieRegels(alsLijst(voorschot.regels))
+  const eindCorr = correctieRegels(alsLijst(eind.regels))
   const btw = Number(eind.btw_pct ?? 21)
   const eindVast = !!vastReden(eind)
   const voorschotVast = !!vastReden(voorschot)
   // Zelfde doelbedrag als in controleerSplitsing: de helft, of wat op de vaste factuur staat
   const bedrag = eindVast ? r2(-subtotaal(alsLijst(eind.regels).filter(isAftrekRegel)))
-    : voorschotVast ? r2(subtotaal(alsLijst(voorschot.regels)))
+    : voorschotVast ? r2(subtotaal(zonderCorrectie(alsLijst(voorschot.regels))))
     : r2(subtotaal(regels) / 2)
 
   // De voorwaarden staan ook in de WHERE: een factuur die intussen betaald is of naar Moneybird ging, blijft onaangeroerd
@@ -435,7 +448,7 @@ export async function herstelSplitsing(factuurId: number) {
   if (!voorschotVast) {
     const r = await sql`
       UPDATE facturen SET
-        regels = ${JSON.stringify([await voorschotRegel(voorschot, eind.factuurnummer, bedrag, btw)])}::jsonb,
+        regels = ${JSON.stringify([await voorschotRegel(voorschot, eind.factuurnummer, bedrag, btw), ...voorschotCorr])}::jsonb,
         btw_pct = ${btw}, betaling_50_50 = FALSE, bijgewerkt_op = NOW()
       WHERE id = ${voorschot.id} AND moneybird_id IS NULL AND status <> 'betaald'
       RETURNING id
@@ -446,7 +459,7 @@ export async function herstelSplitsing(factuurId: number) {
   if (!eindVast) {
     const r = await sql`
       UPDATE facturen SET
-        regels = ${JSON.stringify([...regels, aftrekRegel(voorschot.factuurnummer, bedrag, btw)])}::jsonb,
+        regels = ${JSON.stringify([...regels, aftrekRegel(voorschot.factuurnummer, bedrag, btw), ...eindCorr])}::jsonb,
         bijgewerkt_op = NOW()
       WHERE id = ${eind.id} AND moneybird_id IS NULL AND status <> 'betaald'
       RETURNING id
@@ -459,6 +472,58 @@ export async function herstelSplitsing(factuurId: number) {
     eindId: eind.id as number,
     gewijzigd: c.wijzigingen.filter(w => bijgewerkt.has(w.id)),
   }
+}
+
+/** Waarom het bedrag van deze termijn niet (meer) aangepast kan worden, of null als het kan. */
+export function bedragAanpassenGeblokkeerd(f: any): string | null {
+  if (!isGesplitst(f)) return 'deze factuur is niet gesplitst'
+  const vast = vastReden(f)
+  return vast ? `deze factuur ${vast}` : null
+}
+
+/**
+ * Meer-/minderwerk nadat de splitsing al loopt: zet het bedrag van één nog open voorschot- of
+ * eindfactuur op een nieuw bedrag. De bestaande regels blijven staan; het verschil komt als één
+ * correctieregel (vlag `correctie` in de regel-JSON) met de omschrijving voor de klant erbij.
+ * Opnieuw aanpassen vervangt die regel; `bedrag: null` haalt hem weg.
+ * De andere factuur van het paar wordt hier nooit gelezen of gewijzigd.
+ */
+export async function pasTermijnBedragAan(
+  factuurId: number,
+  p: { bedrag: number; inclBtw: boolean; omschrijving: string } | null,
+) {
+  await ensureFactuurKolommen()
+  const f = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]
+  if (!f) throw new Error('Factuur niet gevonden')
+  const blokkade = bedragAanpassenGeblokkeerd(f)
+  if (blokkade) throw new Error(`Bedrag aanpassen kan niet: ${blokkade}`)
+
+  const btw = Number(f.btw_pct ?? 21)
+  const basis = zonderCorrectie(alsLijst(f.regels))
+  const incl = (netto: number) => r2(netto * (1 + btw / 100))
+  const van = incl(subtotaal(alsLijst(f.regels)))
+  let regels = basis
+  if (p) {
+    const omschrijving = String(p.omschrijving ?? '').trim()
+    if (!omschrijving) throw new Error('Vul een korte omschrijving voor de klant in')
+    if (!Number.isFinite(p.bedrag) || p.bedrag <= 0) throw new Error('Het nieuwe bedrag moet hoger zijn dan € 0')
+    const nieuw = termijnCorrectie(subtotaal(basis), btw, p.bedrag, p.inclBtw)
+    if (nieuw.ex <= 0) throw new Error('Het nieuwe bedrag moet hoger zijn dan € 0')
+    // Geen verschil met het oorspronkelijke bedrag: dan is er ook geen correctieregel nodig
+    if (Math.abs(nieuw.correctie) >= 0.005) {
+      regels = [...basis, { omschrijving: omschrijving.slice(0, 200), aantal: 1, prijs: nieuw.correctie, btw, correctie: true }]
+    }
+  }
+
+  // Zelfde vangrails als bij herstel, ook in de WHERE: intussen betaald of naar Moneybird = niets wijzigen
+  const r = await sql`
+    UPDATE facturen SET regels = ${JSON.stringify(regels)}::jsonb, bijgewerkt_op = NOW()
+    WHERE id = ${factuurId} AND soort IN ('voorschot', 'eind') AND moneybird_id IS NULL AND status <> 'betaald'
+    RETURNING id
+  `
+  if (!r[0]) throw new Error('Bedrag aanpassen kan niet: de factuur is intussen betaald of naar Moneybird gestuurd. Herlaad de pagina.')
+  const naar = incl(subtotaal(regels))
+  return { id: factuurId, nummer: f.factuurnummer as string, van, naar, gewijzigd: Math.abs(van - naar) >= 0.005 }
 }
 
 /**
@@ -522,7 +587,12 @@ export async function maakSplitsingOngedaan(factuurId: number) {
     throw new Error('Terugdraaien kan niet meer: een van beide facturen staat al in Moneybird of is betaald')
   }
   const eind = paar.find((x: any) => x.id === eindId)
-  const regels: Regel[] = alsLijst(eind?.regels).filter(r => !isAftrekRegel(r))
+  const voorschot = paar.find((x: any) => x.id === voorschotId)
+  // Bedragcorrecties (meer-/minderwerk) van beide facturen gaan als gewone regels mee: het totaal blijft gelijk
+  const regels: Regel[] = [
+    ...alsLijst(eind?.regels).filter(r => !isAftrekRegel(r)),
+    ...correctieRegels(alsLijst(voorschot?.regels)),
+  ].map(alsGewoneRegel)
 
   await sql`
     UPDATE facturen SET regels = ${JSON.stringify(regels)}::jsonb, soort = 'normaal',

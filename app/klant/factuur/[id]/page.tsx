@@ -9,6 +9,7 @@ import { ensureTikkieKolommen, tikkieLinkMetAanmaken } from '@/lib/tikkie'
 import FactuurDocument, { type Termijn } from '@/components/FactuurDocument'
 import BetaalKnop from './BetaalKnop'
 import Icon from '@/components/Icon'
+import { isCorrectieRegel } from '@/lib/utils'
 
 export default async function KlantFactuurPagina({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -25,7 +26,7 @@ export default async function KlantFactuurPagina({ params }: { params: Promise<{
   if (!rows[0]) notFound()
 
   const f = rows[0]
-  const regels: { omschrijving: string; beschrijving?: string; aantal: number; prijs: number }[] = Array.isArray(f.regels) ? f.regels : []
+  const regels: { omschrijving: string; beschrijving?: string; aantal: number; prijs: number; correctie?: boolean }[] = Array.isArray(f.regels) ? f.regels : []
   const sub = regels.reduce((s, r) => s + Number(r.aantal) * Number(r.prijs), 0)
   const btw = sub * (Number(f.btw_pct) / 100)
   const totaal = sub + btw
@@ -49,6 +50,10 @@ export default async function KlantFactuurPagina({ params }: { params: Promise<{
     ? (Array.isArray(andere.regels) ? andere.regels : []).reduce((t: number, r: any) => t + Number(r.aantal) * Number(r.prijs), 0) * (1 + Number(andere.btw_pct) / 100)
     : 0
 
+  // Bedrag van een termijn aangepast (meer-/minderwerk): dan is het geen precieze 50% meer
+  const aangepast = regels.some(isCorrectieRegel) || (Array.isArray(andere?.regels) && andere.regels.some(isCorrectieRegel))
+  const pct = aangepast ? '' : ' (50%)'
+
   const termijnen: Termijn[] = isBetaald || totaal <= 0 ? [] : await Promise.all(bedragen.map(async (b, i) => ({
     titel: bedragen.length > 1 ? `${i === 0 ? '1e' : '2e'} termijn (50%), ${i === 0 ? 'bij start' : 'na oplevering'}` : undefined,
     bedrag: Math.round(b * 100) / 100,
@@ -64,7 +69,7 @@ export default async function KlantFactuurPagina({ params }: { params: Promise<{
         <div className="kp-card" style={{ marginBottom: 14 }}>
           <div className="kp-card-row">
             <div>
-              <div className="kp-card-title">{f.soort === 'voorschot' ? 'Eerste termijn (50%)' : 'Tweede termijn (50%)'}</div>
+              <div className="kp-card-title">{f.soort === 'voorschot' ? `Eerste termijn${pct}` : `Tweede termijn${pct}`}</div>
               <div className="kp-card-meta">
                 Deze factuur is {f.soort === 'voorschot' ? 'de eerste' : 'de tweede'} van twee termijnen.
                 {andere && <> {f.soort === 'voorschot' ? 'Tweede' : 'Eerste'} termijn: factuur {andere.factuurnummer}, {formatEuro(andereBedrag)}.</>}

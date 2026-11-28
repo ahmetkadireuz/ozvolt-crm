@@ -4,6 +4,24 @@ export type RegelItem = {
   aantal: number
   prijs: number
   btw: number
+  /** Bewuste bedragcorrectie (meer-/minderwerk) op een voorschot- of eindfactuur; telt niet mee in de 50/50-controle */
+  correctie?: boolean
+}
+
+/** Correctieregel van "Bedrag aanpassen (meer-/minderwerk)" op een gesplitste factuur. */
+export function isCorrectieRegel(r: { correctie?: unknown } | null | undefined): boolean {
+  return r?.correctie === true
+}
+
+/**
+ * Rekent een nieuw termijnbedrag om naar de correctie (ex btw) die daarvoor nodig is.
+ * basisEx = de factuur zonder correctieregel. Het bedrag ex btw is altijd op hele centen,
+ * dus een ingevuld bedrag incl. btw kan een cent anders uitkomen (zie `incl`).
+ */
+export function termijnCorrectie(basisEx: number, btwPct: number, bedrag: number, inclBtw: boolean) {
+  const r2 = (n: number) => Math.round(n * 100) / 100
+  const ex = r2(inclBtw ? Number(bedrag) / (1 + Number(btwPct) / 100) : Number(bedrag))
+  return { ex, incl: r2(ex * (1 + Number(btwPct) / 100)), correctie: r2(ex - r2(basisEx)) }
 }
 
 export function berekenTotalen(regels: RegelItem[], kortingBedrag: number, btwPct: number) {
