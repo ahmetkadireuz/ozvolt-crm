@@ -276,6 +276,16 @@ export const OD_OFFERTE_CSS = `
           .od-o .od-bijlage-icon { color: ${ACCENT_DONKER}; }
           .od-o .od-bijlage-type { color: ${STEEL}; }
 
+          /* Thuisbatterij: drie stappen met de balken uit het logo (zoals 'Werkwijze' op de website) */
+          .od-stappen { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+          .od-stap-kop { display: flex; align-items: center; gap: 16px; }
+          .od-stap-icoon { flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; border: 2px solid ${INK}; color: ${INK}; display: flex; align-items: center; justify-content: center; }
+          .od-stap-balk { display: block; height: 8px; flex: 1; border-radius: 4px; }
+          .od-stap-label { margin-top: 24px; color: ${ACCENT_DONKER}; font-size: 10px; }
+          .od-stap-titel { margin-top: 8px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; color: ${INK}; line-height: 1.2; }
+          .od-stap-tekst { margin-top: 8px; font-size: 15px; line-height: 1.6; color: ${STEEL}; }
+          .od-twee { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 32px; }
+
           /* Puntenlijst met rond vinkje */
           .od-punten { list-style: none; display: grid; gap: 14px; }
           .od-punten li { display: flex; align-items: flex-start; gap: 12px; font-size: 16px; color: ${INK}; }
@@ -314,6 +324,8 @@ export const OD_OFFERTE_CSS = `
           @media (max-width: 900px) {
             .od-cover-titel { font-size: 56px; }
             .od-hfd-titel, .od-cta-titel { font-size: 44px; }
+            .od-stappen { grid-template-columns: 1fr; gap: 36px; }
+            .od-twee { grid-template-columns: 1fr; }
             .od-akkoord-grid { grid-template-columns: 1fr; gap: 32px; }
             .od-cta { grid-template-columns: 1fr; }
             .od-balken { display: none; }
@@ -376,9 +388,11 @@ export const OD_OFFERTE_CSS = `
             .od-hfd-titel, .od-cta-titel { font-size: 26pt; }
             .od-hfd-inhoud { margin-top: 7mm; }
             .od-eyebrow, .od-hfd-titel, .od-hfd-intro, .od-sub { break-after: avoid; page-break-after: avoid; }
-            .od-regel, .od-plan-rij, .od-wa-item, .od-totals, .od-kaart, .od-melding, .od-bijlage-item, .od-getekend, .od-cta, .od-hfd-slot,
+            .od-regel, .od-plan-rij, .od-wa-item, .od-totals, .od-kaart, .od-stappen li, .od-melding, .od-bijlage-item, .od-getekend, .od-cta, .od-hfd-slot,
             .od-o .uo-rij, .od-o .uo-tbl tr { break-inside: avoid; page-break-inside: avoid; }
             .od-akkoord-grid { grid-template-columns: 1fr; gap: 6mm; }
+            .od-stappen { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8mm; }
+            .od-twee { grid-template-columns: 1fr 1fr; }
             .od-kaart-schaduw { box-shadow: none; }
             .od-cta { padding: 12mm; grid-template-columns: 1fr; }
             .od-pil, .od-balk, .od-balken, .od-noprint, .od-sign-form, .od-pay,
@@ -411,6 +425,48 @@ function omslagTitel(regels: any[]) {
   const enige = regels.length === 1 ? tekst(regels[0]?.omschrijving) : ''
   return enige && enige.length <= 60 ? enige : 'Uw offerte'
 }
+
+/**
+ * Herkent een thuisbatterij-offerte aan de tekst van regels, opties en uitgangspunten.
+ * Dan krijgt de pagina een eigen omslagkop en een hoofdstuk "Uw thuisbatterij".
+ * `merk` is alleen gevuld als AlphaESS letterlijk in de offerte staat.
+ */
+function thuisbatterij(regels: any[], uoItems: { titel: string; tekst: string }[]): { merk: string | null } | null {
+  const alles = [
+    ...regels.map(r => `${tekst(r?.omschrijving)} ${tekst(r?.beschrijving)}`),
+    ...uoItems.map(i => `${i.titel} ${i.tekst}`),
+  ].join(' ')
+  const alpha = /alpha[\s-]?ess/i.test(alles)
+  if (!alpha && !/thuisbatterij/i.test(alles)) return null
+  return { merk: alpha ? 'AlphaESS' : null }
+}
+
+const BATTERIJ_STAPPEN = [
+  {
+    label: 'Overdag', titel: 'Zonnestroom opslaan', balk: { ml: '22%', bg: INK },
+    tekst: 'Wat u niet direct verbruikt, gaat de batterij in in plaats van het net op.',
+    icoon: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+  },
+  {
+    label: 'Opslaan', titel: 'De batterij laadt op', balk: { ml: '0', bg: '#5B7A99' },
+    tekst: 'Met een dynamisch energiecontract kan de batterij ook laden op andere momenten.',
+    icoon: <><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M10 2h4M9 15h6M9 11h6" /></>,
+  },
+  {
+    label: '’s Avonds', titel: 'Eigen stroom gebruiken', balk: { ml: '44%', bg: ACCENT },
+    tekst: 'Koken, wassen of de auto laden op stroom die u zelf heeft opgewekt.',
+    icoon: <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />,
+  },
+]
+
+// Wat bij het plaatsen van een thuisbatterij hoort (zelfde punten als de dienstpagina op de website)
+const BATTERIJ_INBEGREPEN = [
+  'Keuze van een veilige plek',
+  'Eigen groep met de juiste beveiliging',
+  'Plaatsing, aansluiting en in bedrijf stellen',
+  'Koppelen aan de app of het energiesysteem',
+  'Meetrapport volgens NEN 1010',
+]
 
 /** Logo zoals op de website (negatief: wit + staalblauw, accentbalk). */
 function OzvoltLogo() {
@@ -480,6 +536,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   const btwPct = Number(o.btw_pct ?? 21)
   const totalen = offerteTotalen(o)
   const offerteNr = offerteNummer(o)
+  const batterij = thuisbatterij(regels, uoItems)
   const fmtDatum = (d: any) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Amsterdam' })
   const datum = o.datum ? fmtDatum(o.datum) : null
   const geldigTot = o.geldig_tot ? fmtDatum(o.geldig_tot) : null
@@ -537,11 +594,11 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
             </div>
 
             <div>
-              <div className="od-mono od-cover-boven">Persoonlijke offerte</div>
+              <div className="od-mono od-cover-boven">Persoonlijke offerte{batterij ? ' · Thuisbatterij' : ''}</div>
               <h1 className="od-cover-titel">
-                {omslagTitel(regels)}
+                {batterij ? 'Uw thuisbatterij' : omslagTitel(regels)}
                 <br />
-                <span>{klantNaam ? `voor ${klantNaam}` : offerteNr}</span>
+                <span>{batterij?.merk ? `van ${batterij.merk}` : klantNaam ? `voor ${klantNaam}` : offerteNr}</span>
               </h1>
               <p className="od-cover-tekst">{coverTekst}</p>
 
@@ -578,6 +635,34 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
             </div>
           </div>
         </header>
+
+        {/* Thuisbatterij: korte uitleg en wat bij de plaatsing hoort */}
+        {batterij && (
+          <Hoofdstuk nr={volgende()} boven={batterij.merk ? `Uw thuisbatterij · ${batterij.merk}` : 'Uw thuisbatterij'} titel="Overdag opslaan." accent="’s Avonds gebruiken."
+            intro="Zo werkt een thuisbatterij in uw woning. Model en capaciteit vindt u bij de werkzaamheden en prijs.">
+            <ol className="od-stappen">
+              {BATTERIJ_STAPPEN.map(st => (
+                <li key={st.label}>
+                  <div className="od-stap-kop">
+                    <span className="od-stap-icoon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{st.icoon}</svg>
+                    </span>
+                    <span className="od-stap-balk" style={{ marginLeft: st.balk.ml, background: st.balk.bg }} aria-hidden="true" />
+                  </div>
+                  <div className="od-mono od-stap-label">{st.label}</div>
+                  <h3 className="od-stap-titel">{st.titel}</h3>
+                  <p className="od-stap-tekst">{st.tekst}</p>
+                </li>
+              ))}
+            </ol>
+            <h3 className="od-mono od-sub">Bij de plaatsing inbegrepen</h3>
+            <div className="od-kaart">
+              <ul className="od-punten od-twee">
+                {BATTERIJ_INBEGREPEN.map(p => <Punt key={p}>{p}</Punt>)}
+              </ul>
+            </div>
+          </Hoofdstuk>
+        )}
 
         {/* Uw situatie: de uitgangspunten waarop de offerte is gebaseerd */}
         {toonSituatie && (
