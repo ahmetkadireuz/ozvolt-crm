@@ -19,10 +19,10 @@ export default function OfferteTekenBalk({ totaal }: { totaal: string }) {
   return (
     <div className="od-balk" data-verborgen={verborgen ? '1' : '0'} aria-hidden={verborgen}>
       <div>
-        <div className="od-balk-k">Totaal incl. btw</div>
+        <div className="od-balk-k od-mono">Totaal incl. btw</div>
         <div className="od-balk-v">{totaal}</div>
       </div>
-      <a href="#akkoord" className="od-btn od-btn-groen" tabIndex={verborgen ? -1 : 0}>Tekenen</a>
+      <a href="#akkoord" className="od-pil od-pil-ink" tabIndex={verborgen ? -1 : 0}>Tekenen</a>
     </div>
   )
 }

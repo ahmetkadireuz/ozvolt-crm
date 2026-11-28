@@ -1,9 +1,10 @@
-import { Fraunces, Inter } from 'next/font/google'
+import { Outfit, JetBrains_Mono } from 'next/font/google'
 
-// Letters van de offertepagina voor de klant: Fraunces (schreef) voor koppen, Inter voor tekst.
+// Letters van de offertepagina voor de klant, gelijk aan de website (ozvoltelektro.nl):
+// Outfit voor alles, JetBrains Mono voor de kleine labels.
 // Gebruik `offerteFonts` als className op een wrapper rond <OfferteDocument>; de CSS leest
-// de variabelen --font-fraunces en --font-inter.
-const fraunces = Fraunces({ subsets: ['latin'], display: 'swap', variable: '--font-fraunces' })
-const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' })
+// de variabelen --font-outfit en --font-mono.
+const outfit = Outfit({ subsets: ['latin'], display: 'swap', variable: '--font-outfit' })
+const mono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-mono', preload: false })
 
-export const offerteFonts = `${fraunces.variable} ${inter.variable}`
+export const offerteFonts = `${outfit.variable} ${mono.variable}`

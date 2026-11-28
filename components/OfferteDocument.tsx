@@ -14,9 +14,9 @@ import ToelichtingTekst from '@/components/ToelichtingTekst'
 //
 // Opbouw: omslag, genummerde hoofdstukken (alleen als ze inhoud hebben), voet.
 // OD_CSS is de gedeelde basis (ook gebruikt door FactuurDocument); OD_OFFERTE_CSS is de
-// opmaak van het offertevoorstel zelf. De pagina's zetten de fonts (--font-fraunces,
-// --font-inter) via lib/offerte-fonts.ts; zonder die variabelen valt de tekst terug op
-// Georgia / systeemletter.
+// opmaak van het offertevoorstel zelf, in de huisstijl van de website. De pagina's zetten de
+// fonts (--font-outfit, --font-mono) via lib/offerte-fonts.ts; zonder die variabelen valt de
+// tekst terug op de systeemletter.
 
 const SITE = 'https://portaal.ozvoltelektro.nl'
 const NAVY = '#1b2d4a'
@@ -24,8 +24,18 @@ const GREEN = '#1a7a3c'
 const OZVOLT_TEL = '+31644998789'
 const OZVOLT_WA = '31644998789'
 const OZVOLT_MAIL = 'financien@ozvoltelektro.nl'
-const PAPIER = '#f6f2ea'
-const SERIF = "var(--font-fraunces), 'Fraunces', Georgia, 'Times New Roman', serif"
+const OZVOLT_TEL_LEESBAAR = '06 44 99 87 89'
+const VOORWAARDEN_URL = 'https://www.ozvoltelektro.nl/algemene-voorwaarden'
+// Huisstijl van ozvoltelektro.nl (zelfde waarden als tailwind.config.ts van de website)
+const INK = '#1C2A44'
+const DEEP = '#0F1828'
+const STEEL = '#52708E'
+const SKY = '#9DB8D3'
+const ACCENT = '#3E8EDE'
+const ACCENT_DONKER = '#2A6FB5'
+const ACCENT_LICHT = '#8EC1F0'
+const MIST = '#F4F6F9'
+const LINE = '#E3E8EE'
 
 export const OD_CSS = `
           .od, .od *, .od *::before, .od *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -177,155 +187,205 @@ export const OD_CSS = `
           }
         `
 
-// Opmaak van het offertevoorstel: omslag, hoofdstukken, voet, vaste tekenbalk en print (A4).
+// Opmaak van het offertevoorstel in de huisstijl van ozvoltelektro.nl: donkere omslag met
+// tweekleurige kop, hoofdstukken met mono-label en tweekleurige kop, ronde knoppen, kaarten
+// met ruime afronding en de drie balken uit het logo.
 // Breekpunt blijft 600px, gelijk aan OD_CSS (een A4-printpagina is breder en krijgt dus de tabel).
 export const OD_OFFERTE_CSS = `
-          .od-o { font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: ${PAPIER}; color: #1f2937; font-size: 15px; line-height: 1.6; overflow-wrap: break-word; }
-          .od-o-page { max-width: 880px; margin: 0 auto; padding: 28px 20px 72px; }
-          .od-serif { font-family: ${SERIF}; font-optical-sizing: auto; }
+          .od-o { font-family: var(--font-outfit), 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif; background: #fff; color: ${INK}; font-size: 16px; line-height: 1.6; overflow-wrap: break-word; }
+          .od-wrap { max-width: 1040px; margin: 0 auto; padding: 0 32px; }
+          .od-mono { font-family: var(--font-mono), 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace; font-weight: 500; text-transform: uppercase; letter-spacing: .18em; font-size: 11px; }
+          .od-nb { white-space: nowrap; }
+
+          /* Knoppen: pilvorm zoals op de website */
+          .od-pil { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; padding: 14px 24px; font-size: 15px; font-weight: 500; line-height: 1.2; text-decoration: none; border: 1px solid transparent; cursor: pointer; font-family: inherit; transition: background-color .15s ease, border-color .15s ease; }
+          .od-pil svg { flex-shrink: 0; }
+          .od-pil-wit { background: #fff; color: ${INK}; }
+          .od-pil-wit:hover { background: ${MIST}; }
+          .od-pil-ink { background: ${INK}; color: #fff; }
+          .od-pil-ink:hover { background: #2A3D60; }
+          .od-pil-glas { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.3); color: #fff; }
+          .od-pil-glas:hover { background: rgba(255,255,255,.1); }
 
           /* Omslag */
-          .od-cover { position: relative; overflow: hidden; background: ${NAVY}; color: #fff; border-radius: 20px; padding: 36px 48px 44px; border-top: 5px solid ${GREEN}; }
-          .od-cover-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 72px; }
-          .od-cover-logo { height: 40px; width: auto; display: block; }
-          .od-cover-nr { font-size: 12px; font-weight: 600; letter-spacing: .14em; color: rgba(255,255,255,.6); white-space: nowrap; }
-          .od-cover-boven { font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: #8fd4a8; margin-bottom: 14px; }
-          .od-cover-titel { font-family: ${SERIF}; font-size: 46px; font-weight: 500; line-height: 1.08; letter-spacing: -.02em; color: #fff; max-width: 640px; text-wrap: balance; }
-          .od-cover-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
-          .od-cover-chip { border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); border-radius: 12px; padding: 10px 16px; min-width: 0; }
-          .od-cover-chip-k { display: block; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.6); }
-          .od-cover-chip-v { display: block; font-size: 17px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; margin-top: 1px; }
-          .od-cover-voor { margin-top: 44px; padding-top: 28px; border-top: 1px solid rgba(255,255,255,.16); display: flex; justify-content: space-between; align-items: flex-end; gap: 28px; flex-wrap: wrap; }
-          .od-cover-voor-k { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.6); margin-bottom: 4px; }
-          .od-cover-naam { font-family: ${SERIF}; font-size: 26px; font-weight: 500; color: #fff; line-height: 1.2; }
-          .od-cover-meta { display: grid; grid-template-columns: repeat(2, minmax(0, auto)); gap: 12px 32px; margin-top: 18px; }
-          .od-cover-meta dt { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.55); }
-          .od-cover-meta dd { font-size: 14px; font-weight: 500; color: #fff; }
-          .od-cover-actie { flex-shrink: 0; }
-          .od-cover-status { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 10px 18px; font-size: 14px; font-weight: 700; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); color: #fff; }
-          .od-cover-status.ok { background: #e9f7ee; border-color: #e9f7ee; color: #14602f; }
-          .od-cover-tekst { margin-top: 24px; font-size: 15px; color: rgba(255,255,255,.82); max-width: 560px; }
-          .od-o .od-btn-groen:hover { background: #166a33; }
+          .od-cover { background: ${DEEP}; color: #fff; padding: 36px 0 0; background-image: linear-gradient(135deg, ${DEEP} 0%, #16233B 60%, #1D3557 130%); }
+          .od-cover-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 88px; }
+          .od-cover-nr { color: rgba(255,255,255,.55); white-space: nowrap; }
+          .od-cover-boven { color: ${ACCENT_LICHT}; letter-spacing: .2em; }
+          .od-cover-titel { margin-top: 24px; font-size: 72px; font-weight: 600; line-height: .98; letter-spacing: -.035em; color: #fff; max-width: 900px; text-wrap: balance; }
+          .od-cover-titel span { color: ${ACCENT_LICHT}; }
+          .od-cover-tekst { margin-top: 28px; max-width: 580px; font-size: 18px; line-height: 1.6; color: rgba(255,255,255,.75); }
+          .od-cover-acties { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+          .od-cover-status { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 12px 22px; font-size: 15px; font-weight: 500; background: rgba(255,255,255,.1); color: #fff; }
+          .od-cover-status.ok { background: #fff; color: ${INK}; }
+          .od-cover-status.ok svg { color: ${ACCENT}; }
+          .od-cover-meta { margin-top: 44px; display: flex; flex-wrap: wrap; gap: 18px 44px; }
+          .od-cover-meta dt { color: rgba(255,255,255,.5); font-size: 10px; letter-spacing: .16em; }
+          .od-cover-meta dd { margin-top: 4px; font-size: 15px; color: rgba(255,255,255,.9); }
+          .od-stats { margin-top: 44px; display: grid; grid-template-columns: repeat(var(--od-n, 3), minmax(0, 1fr)); border-top: 1px solid rgba(255,255,255,.15); }
+          .od-stat { display: flex; flex-direction: column-reverse; padding: 26px 24px 30px 0; }
+          .od-stat + .od-stat { padding-left: 24px; border-left: 1px solid rgba(255,255,255,.15); }
+          .od-stat dt { margin-top: 10px; color: rgba(255,255,255,.55); font-size: 10px; letter-spacing: .16em; }
+          .od-stat dd { font-size: 38px; font-weight: 600; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
           /* Net getekend zonder herladen: de tekenknop op de omslag is niet meer nodig */
-          .od-o:has(.od-getekend) .od-cover-actie .od-btn { display: none; }
+          .od-o:has(.od-getekend) .od-cover-acties .od-pil-wit { display: none; }
+
+          /* Logo (zelfde opbouw als op de website: drie balken + woordmerk) */
+          .od-logo { display: inline-flex; align-items: baseline; gap: 4.5px; }
+          .od-logo-naam { font-weight: 700; font-size: 32px; line-height: 22.4px; height: 22.4px; letter-spacing: -.64px; white-space: nowrap; display: block; color: #fff; }
+          .od-logo-naam span { color: ${SKY}; margin-left: -.8px; }
+          .od-logo-sub { display: flex; justify-content: space-between; margin-top: 4.5px; padding: 0 .6px; font-weight: 600; font-size: 5.1px; line-height: .75; color: ${SKY}; }
 
           /* Hoofdstukken */
-          .od-hfd { margin-top: 64px; }
-          .od-hfd-kop { display: flex; align-items: flex-start; gap: 22px; margin-bottom: 24px; }
-          .od-hfd-nr { font-family: ${SERIF}; font-size: 54px; font-weight: 400; line-height: .95; color: ${NAVY}; opacity: .28; font-variant-numeric: lining-nums; flex-shrink: 0; min-width: 68px; }
-          .od-hfd-boven { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: ${GREEN}; margin-bottom: 4px; }
-          .od-hfd-titel { font-family: ${SERIF}; font-size: 30px; font-weight: 500; line-height: 1.15; letter-spacing: -.015em; color: ${NAVY}; text-wrap: balance; }
-          .od-hfd-intro { font-size: 15px; color: #4b5563; max-width: 620px; margin-bottom: 20px; }
-          .od-sub { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #6b7280; margin: 28px 0 10px; }
+          .od-hfd { padding: 88px 0; border-top: 1px solid ${LINE}; }
+          .od-hfd-mist { background: ${MIST}; }
+          .od-eyebrow { display: flex; align-items: center; gap: 12px; color: ${ACCENT_DONKER}; }
+          .od-eyebrow::before { content: ''; width: 24px; height: 1px; background: ${ACCENT_DONKER}; }
+          .od-hfd-titel { margin-top: 20px; font-size: 52px; font-weight: 600; line-height: 1.02; letter-spacing: -.03em; color: ${INK}; text-wrap: balance; }
+          .od-hfd-titel span { color: ${ACCENT_DONKER}; }
+          .od-hfd-intro { margin-top: 20px; max-width: 560px; font-size: 17px; line-height: 1.6; color: ${STEEL}; }
+          .od-hfd-inhoud { margin-top: 44px; }
+          .od-sub { color: ${ACCENT_DONKER}; margin: 40px 0 14px; font-size: 10px; }
           .od-sub:first-child { margin-top: 0; }
-          .od-klein { font-size: 13px; color: #6b7280; margin-top: 8px; }
+          .od-klein { font-size: 14px; color: ${STEEL}; margin-top: 10px; }
 
-          /* Kaarten op papier: wit met een warme rand */
-          .od-o .od-regels, .od-o .od-plan, .od-o .od-wa-lijst, .od-kaart { background: #fff; border: 1px solid #e6dfd1; border-radius: 14px; }
-          .od-kaart { padding: 20px 22px; }
-          .od-o .od-regel-kop { background: #fbf9f4; border-bottom-color: #e6dfd1; color: #6b7280; }
-          .od-o .od-regel, .od-o .od-plan-rij, .od-o .od-wa-item { border-bottom-color: #f0ebe0; }
-          .od-o .od-regel-sub, .od-o .od-plan-sub { color: #6b7280; }
-          .od-o .od-tot-row { border-bottom-color: #e6dfd1; font-size: 14px; }
-          .od-o .od-tot-l { color: #4b5563; }
-          .od-o .od-totals-box { width: 340px; }
-          .od-o .od-tot-final .od-v { font-size: 24px; }
-          .od-o .od-bijlage-item { background: #fff; border-color: #e6dfd1; border-radius: 14px; }
-          .od-o .od-wa-door-klant { background: #f1efe9; color: #4b5563; }
-          .od-o .od-wa-door-gezamenlijk { background: #f1efe9; color: ${NAVY}; }
-          .od-wa-tekst { font-size: 13px; color: #6b7280; margin-top: 3px; line-height: 1.5; }
+          /* Kaarten en tabellen */
+          .od-o .od-regels, .od-o .od-plan, .od-o .od-wa-lijst, .od-kaart { background: #fff; border: 1px solid ${LINE}; border-radius: 20px; overflow: hidden; }
+          .od-kaart { padding: 24px 26px; }
+          .od-kaart-schaduw { box-shadow: 0 24px 60px -30px rgba(28,42,68,.35); border-radius: 22px; }
+          .od-o .od-regel { grid-template-columns: 1fr 80px 120px 120px; padding: 18px 24px; border-bottom-color: ${LINE}; font-size: 15px; }
+          .od-o .od-regel-kop { background: ${MIST}; border-bottom-color: ${LINE}; color: ${STEEL}; padding-top: 12px; padding-bottom: 12px; font-family: var(--font-mono), 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 500; letter-spacing: .16em; }
+          .od-o .od-regel-titel { font-size: 16px; font-weight: 600; color: ${INK}; }
+          .od-o .od-regel-sub { font-size: 14px; color: ${STEEL}; line-height: 1.6; }
+          .od-o .od-regel-totaal { font-weight: 600; }
+          .od-o .od-totals { margin-top: 20px; }
+          .od-o .od-totals-box { width: 380px; }
+          .od-o .od-tot-row { border-bottom-color: ${LINE}; font-size: 15px; padding: 10px 4px; }
+          .od-o .od-tot-l { color: ${STEEL}; }
+          .od-o .od-tot-final { background: ${INK}; border-radius: 18px; padding: 20px 24px; margin-top: 14px; align-items: flex-end; }
+          .od-o .od-tot-final .od-l { color: ${SKY}; font-size: 10px; }
+          .od-o .od-tot-final .od-v { font-size: 32px; font-weight: 600; letter-spacing: -.03em; line-height: 1; }
+          .od-o .od-plan-rij, .od-o .od-wa-item { padding: 18px 24px; border-bottom-color: ${LINE}; font-size: 15px; }
+          .od-o .od-plan-rij b { font-weight: 600; font-size: 17px; }
+          .od-o .od-plan-sub, .od-wa-tekst { font-size: 14px; color: ${STEEL}; margin-top: 3px; line-height: 1.5; }
+          .od-o .od-wa-door { font-family: var(--font-mono), 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; padding: 5px 12px; }
+          .od-o .od-wa-door-ozvolt { background: ${INK}; color: #fff; }
+          .od-o .od-wa-door-klant { background: ${MIST}; color: ${INK}; border: 1px solid ${LINE}; }
+          .od-o .od-wa-door-gezamenlijk { background: #EAF2FC; color: ${ACCENT_DONKER}; }
+          .od-o .od-bijlage-item { background: #fff; border-color: ${LINE}; border-radius: 16px; padding: 16px 20px; color: ${INK}; }
+          .od-o .od-bijlage-icon { color: ${ACCENT_DONKER}; }
+          .od-o .od-bijlage-type { color: ${STEEL}; }
 
-          /* Voorwaarden als korte lijst */
-          .od-punten { list-style: none; }
-          .od-punten li { position: relative; padding: 9px 0 9px 30px; border-bottom: 1px solid #f0ebe0; font-size: 15px; color: #1f2937; }
-          .od-punten li:last-child { border-bottom: none; padding-bottom: 0; }
-          .od-punten li:first-child { padding-top: 0; }
-          .od-punten li::before { content: ''; position: absolute; left: 2px; top: 15px; width: 14px; height: 8px; border-left: 2.5px solid ${GREEN}; border-bottom: 2.5px solid ${GREEN}; transform: rotate(-45deg); }
-          .od-punten li:first-child::before { top: 6px; }
+          /* Puntenlijst met rond vinkje */
+          .od-punten { list-style: none; display: grid; gap: 14px; }
+          .od-punten li { display: flex; align-items: flex-start; gap: 12px; font-size: 16px; color: ${INK}; }
+          .od-vink { flex-shrink: 0; width: 20px; height: 20px; margin-top: 3px; border-radius: 50%; background: ${ACCENT}; color: #fff; display: flex; align-items: center; justify-content: center; }
           .od-punten b { font-weight: 600; font-variant-numeric: tabular-nums; }
+          .od-punten a { color: ${ACCENT_DONKER}; text-underline-offset: 3px; }
 
           /* Akkoord */
-          .od-o .od-akkoord { scroll-margin-top: 20px; }
-          .od-melding { background: #fff; border: 1px solid #e6dfd1; border-left: 4px solid ${NAVY}; border-radius: 14px; padding: 18px 20px; font-size: 15px; color: #374151; }
-          .od-melding strong { color: ${NAVY}; }
+          .od-o .od-akkoord { scroll-margin-top: 0; }
+          .od-akkoord-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 48px; align-items: start; }
+          .od-melding { background: #fff; border: 1px solid ${LINE}; border-radius: 20px; padding: 24px 26px; font-size: 16px; color: ${STEEL}; max-width: 680px; }
+          .od-melding strong { color: ${INK}; font-weight: 600; }
           .od-printonly { display: none; }
 
-          /* Contact */
-          .od-contact-rij { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
-          .od-contact-naam { font-family: ${SERIF}; font-size: 22px; font-weight: 500; color: ${NAVY}; line-height: 1.2; }
-          .od-contact-sub { font-size: 14px; color: #6b7280; margin-top: 2px; }
-          .od-o .od-contact-knoppen .od-btn { padding: 12px 18px; font-size: 15px; }
-          .od-o .od-btn-licht { border-color: #d9d1c0; }
-          .od-btn-navy { background: ${NAVY}; color: #fff; }
+          /* Contact: verloopvlak met de drie balken */
+          .od-cta { position: relative; overflow: hidden; border-radius: 28px; padding: 64px 48px; color: #fff; background: linear-gradient(135deg, ${INK} 0%, #22395E 55%, ${ACCENT_DONKER} 130%); display: grid; grid-template-columns: 1.4fr 1fr; gap: 48px; align-items: center; }
+          .od-cta-titel { font-size: 52px; font-weight: 600; line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
+          .od-cta-titel span { color: ${ACCENT_LICHT}; }
+          .od-cta-tekst { margin-top: 22px; max-width: 440px; font-size: 17px; line-height: 1.6; color: rgba(255,255,255,.75); }
+          .od-cta-knoppen { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 12px; }
+          .od-balken { display: flex; flex-direction: column; gap: 26px; }
+          .od-balken i { display: block; height: 34px; border-radius: 17px; }
 
           /* Voet */
-          .od-voet { margin-top: 64px; padding-top: 24px; border-top: 1px solid #ddd5c5; display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; font-size: 13px; color: #6b7280; line-height: 1.8; }
-          .od-voet-naam { font-family: ${SERIF}; font-size: 17px; font-weight: 500; color: ${NAVY}; }
+          .od-voet { border-top: 1px solid ${LINE}; padding: 36px 0 44px; }
+          .od-voet-rij { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; font-size: 14px; color: ${STEEL}; line-height: 1.8; }
+          .od-voet-naam { font-size: 17px; font-weight: 600; color: ${INK}; letter-spacing: -.01em; }
           .od-voet a { text-decoration: none; }
           .od-voet-r { text-align: right; }
-          .od-nb { white-space: nowrap; }
+          .od-voet .od-mono { font-size: 11px; letter-spacing: .08em; text-transform: none; }
+          .od-onderaan { padding-bottom: 32px; }
 
           /* Vaste tekenbalk (alleen telefoon, zie media query) */
           .od-balk { display: none; }
 
+          @media (max-width: 900px) {
+            .od-cover-titel { font-size: 56px; }
+            .od-hfd-titel, .od-cta-titel { font-size: 44px; }
+            .od-akkoord-grid { grid-template-columns: 1fr; gap: 32px; }
+            .od-cta { grid-template-columns: 1fr; }
+            .od-balken { display: none; }
+          }
           @media (max-width: 600px) {
-            .od-o { font-size: 15px; }
-            .od-o-page { padding: 12px 12px 104px; }
-            .od-cover { border-radius: 16px; padding: 22px 22px 28px; padding-top: max(22px, env(safe-area-inset-top)); }
-            .od-cover-top { margin-bottom: 44px; }
-            .od-cover-logo { height: 32px; }
-            .od-cover-titel { font-size: 32px; }
-            .od-cover-chips { gap: 8px; margin-top: 22px; }
-            .od-cover-chip { padding: 9px 13px; }
-            .od-cover-chip-v { font-size: 16px; }
-            .od-cover-voor { margin-top: 30px; padding-top: 22px; flex-direction: column; align-items: stretch; gap: 22px; }
-            .od-cover-naam { font-size: 23px; }
-            .od-cover-meta { grid-template-columns: 1fr 1fr; gap: 12px 16px; }
-            .od-cover-meta .od-breed { grid-column: 1 / -1; }
-            .od-cover-actie .od-btn, .od-cover-status { width: 100%; justify-content: center; }
-            .od-hfd { margin-top: 48px; }
-            .od-hfd-kop { gap: 14px; margin-bottom: 18px; }
-            .od-hfd-nr { font-size: 40px; min-width: 48px; }
-            .od-hfd-titel { font-size: 24px; }
-            .od-kaart { padding: 18px 16px; }
+            .od-wrap { padding: 0 20px; }
+            .od-cover { padding-top: max(24px, env(safe-area-inset-top)); }
+            .od-cover-top { margin-bottom: 56px; }
+            .od-cover-titel { font-size: 42px; margin-top: 20px; }
+            .od-cover-tekst { font-size: 17px; }
+            .od-cover-acties .od-pil, .od-cover-status { width: 100%; }
+            .od-cover-meta { margin-top: 36px; gap: 16px 28px; }
+            .od-stats { margin-top: 36px; grid-template-columns: 1fr 1fr; }
+            .od-stat { padding: 22px 12px 24px 0; }
+            .od-stat:first-child { grid-column: 1 / -1; border-bottom: 1px solid rgba(255,255,255,.15); }
+            .od-stat:first-child:last-child { border-bottom: none; }
+            .od-stat + .od-stat { padding-left: 0; border-left: none; }
+            .od-stat + .od-stat + .od-stat { padding-left: 16px; border-left: 1px solid rgba(255,255,255,.15); }
+            .od-stat dd { font-size: 26px; }
+            .od-stat:first-child dd { font-size: 40px; }
+            .od-hfd { padding: 64px 0; }
+            .od-hfd-titel { font-size: 36px; }
+            .od-hfd-inhoud { margin-top: 32px; }
+            .od-kaart { padding: 20px; }
+            .od-o .od-regel { grid-template-columns: 1fr; padding: 18px 20px; }
+            .od-o .od-regel-mobiel { margin-top: 10px; font-size: 14px; color: ${STEEL}; }
+            .od-o .od-regel-mobiel b { color: ${INK}; font-size: 16px; font-weight: 600; }
             .od-o .od-totals-box { width: 100%; }
-            .od-o .od-wa-item { padding: 13px 16px; }
-            .od-o .od-plan-rij { padding: 13px 16px; }
-            .od-contact-rij { flex-direction: column; align-items: stretch; }
-            .od-o .od-contact-knoppen .od-btn { flex: 1 1 30%; padding: 12px 10px; }
-            .od-voet { flex-direction: column; gap: 12px; margin-top: 48px; }
+            .od-o .od-plan-rij, .od-o .od-wa-item { padding: 16px 20px; }
+            .od-cta { border-radius: 22px; padding: 44px 26px; }
+            .od-cta-titel { font-size: 36px; }
+            .od-cta-knoppen .od-pil { flex: 1 1 100%; }
+            .od-voet { padding-bottom: 110px; }
+            .od-voet-rij { flex-direction: column; gap: 14px; }
             .od-voet-r { text-align: left; }
 
-            .od-balk { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; align-items: center; justify-content: space-between; gap: 12px; background: #fff; border-top: 1px solid #e6dfd1; box-shadow: 0 -6px 24px rgba(27,45,74,.10); padding: 10px 16px; padding-bottom: max(10px, env(safe-area-inset-bottom)); transition: transform .2s ease; }
+            .od-balk { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; align-items: center; justify-content: space-between; gap: 12px; background: rgba(255,255,255,.95); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-top: 1px solid ${LINE}; padding: 10px 16px; padding-bottom: max(10px, env(safe-area-inset-bottom)); transition: transform .2s ease; }
             .od-balk[data-verborgen='1'] { transform: translateY(110%); }
             .od-o:has(.od-getekend) .od-balk { display: none; }
-            .od-balk-k { font-size: 11px; color: #6b7280; line-height: 1.2; }
-            .od-balk-v { font-size: 19px; font-weight: 800; color: ${NAVY}; font-variant-numeric: tabular-nums; line-height: 1.2; }
-            .od-balk .od-btn { padding: 12px 22px; font-size: 16px; }
+            .od-balk-k { color: ${STEEL}; font-size: 9px; letter-spacing: .14em; line-height: 1.3; }
+            .od-balk-v { font-size: 21px; font-weight: 600; color: ${INK}; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+            .od-balk .od-pil { padding: 13px 28px; }
           }
-          @media (prefers-reduced-motion: reduce) { .od-balk { transition: none; } }
+          @media (prefers-reduced-motion: reduce) { .od-balk, .od-pil { transition: none; } }
 
           /* Printen / opslaan als PDF: A4, omslag op eigen pagina, niets klikbaars */
           @page { size: A4; margin: 14mm; }
           @media print {
             html, body { background: #fff !important; }
-            .od-o { background: #fff; font-size: 10.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .od-o-page { max-width: none; padding: 0; }
-            .od-cover { border-radius: 0; min-height: 262mm; padding: 16mm 14mm; display: flex; flex-direction: column; break-after: page; page-break-after: always; }
+            .od-o { font-size: 10.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .od-wrap { max-width: none; padding: 0; }
+            .od-cover { min-height: 262mm; padding: 16mm 14mm 0; display: flex; break-after: page; page-break-after: always; }
+            .od-cover > .od-wrap { display: flex; flex-direction: column; width: 100%; }
             .od-cover-top { margin-bottom: auto; }
-            .od-cover-voor { margin-top: 18mm; }
-            .od-hfd { margin-top: 12mm; }
-            .od-hfd:first-of-type { margin-top: 0; }
-            .od-hfd-kop { break-after: avoid; page-break-after: avoid; break-inside: avoid; }
-            .od-sub, .od-hfd-intro { break-after: avoid; page-break-after: avoid; }
-            .od-regel, .od-plan-rij, .od-wa-item, .od-totals, .od-kaart, .od-melding, .od-bijlage-item, .od-voet, .od-getekend,
+            .od-cover-titel { font-size: 46pt; }
+            .od-stats { margin-top: 14mm; }
+            .od-stat dd { font-size: 20pt; }
+            .od-hfd { padding: 0; border-top: none; margin-top: 12mm; background: none; }
+            .od-cover + .od-hfd { margin-top: 0; }
+            .od-hfd-titel, .od-cta-titel { font-size: 26pt; }
+            .od-hfd-inhoud { margin-top: 7mm; }
+            .od-eyebrow, .od-hfd-titel, .od-hfd-intro, .od-sub { break-after: avoid; page-break-after: avoid; }
+            .od-regel, .od-plan-rij, .od-wa-item, .od-totals, .od-kaart, .od-melding, .od-bijlage-item, .od-getekend, .od-cta, .od-hfd-slot,
             .od-o .uo-rij, .od-o .uo-tbl tr { break-inside: avoid; page-break-inside: avoid; }
-            .od-btn, .od-balk, .od-noprint, .od-sign-form, .od-pay,
+            .od-akkoord-grid { grid-template-columns: 1fr; gap: 6mm; }
+            .od-kaart-schaduw { box-shadow: none; }
+            .od-cta { padding: 12mm; grid-template-columns: 1fr; }
+            .od-pil, .od-balk, .od-balken, .od-noprint, .od-sign-form, .od-pay,
             .kp-header, .kp-footer, .kp-terug, .kp-pdf-knop { display: none !important; }
             .od-printonly { display: block; }
             .od-akkoord:has(.od-getekend) .od-printonly { display: none; }
-            .od-voet { margin-top: 8mm; padding-top: 4mm; break-before: avoid; page-break-before: avoid; }
-            .od-hfd-slot { break-inside: avoid; page-break-inside: avoid; }
+            .od-voet { margin-top: 8mm; padding: 5mm 0 0; break-before: avoid; page-break-before: avoid; }
             .kp-main { max-width: none !important; padding: 0 !important; }
           }
         `
@@ -349,28 +409,57 @@ const tekst = (v: unknown) => String(v ?? '').trim()
 /** Kop op de omslag. Er is geen titelveld op de offerte: bij één regel is dat de omschrijving, anders een neutrale kop. */
 function omslagTitel(regels: any[]) {
   const enige = regels.length === 1 ? tekst(regels[0]?.omschrijving) : ''
-  return enige && enige.length <= 70 ? enige : 'Uw offerte van Ozvolt Elektrotechniek'
+  return enige && enige.length <= 60 ? enige : 'Uw offerte'
 }
 
-function Hoofdstuk({ nr, boven, titel, id, className, children }: {
+/** Logo zoals op de website (negatief: wit + staalblauw, accentbalk). */
+function OzvoltLogo() {
+  return (
+    <span className="od-logo" role="img" aria-label="Ozvolt Elektrotechniek">
+      <svg viewBox="0 0 46 50" width="20.6" height="22.4" aria-hidden="true">
+        <rect x="10" y="0" width="36" height="10" rx="5" fill="#fff" />
+        <rect x="0" y="20" width="46" height="10" rx="5" fill={SKY} />
+        <rect x="20" y="40" width="26" height="10" rx="5" fill={ACCENT} />
+      </svg>
+      <span aria-hidden="true">
+        <span className="od-logo-naam">Oz<span>volt</span></span>
+        <span className="od-logo-sub">{'ELEKTROTECHNIEK'.split('').map((l, i) => <span key={i}>{l}</span>)}</span>
+      </span>
+    </span>
+  )
+}
+
+function Hoofdstuk({ nr, boven, titel, accent, intro, id, className, children }: {
   nr: number
   boven: string
+  /** Tweekleurige kop: eerste deel navy, `accent` in blauw */
   titel: string
+  accent: string
+  intro?: ReactNode
   id?: string
   className?: string
   children: ReactNode
 }) {
   return (
     <section id={id} className={`od-hfd${className ? ` ${className}` : ''}`}>
-      <header className="od-hfd-kop">
-        <span className="od-hfd-nr" aria-hidden="true">{String(nr).padStart(2, '0')}</span>
-        <div>
-          <div className="od-hfd-boven">{boven}</div>
-          <h2 className="od-hfd-titel">{titel}</h2>
-        </div>
-      </header>
-      {children}
+      <div className="od-wrap">
+        <div className="od-mono od-eyebrow">{String(nr).padStart(2, '0')} · {boven}</div>
+        <h2 className="od-hfd-titel">{titel} <span>{accent}</span></h2>
+        {intro && <p className="od-hfd-intro">{intro}</p>}
+        <div className="od-hfd-inhoud">{children}</div>
+      </div>
     </section>
+  )
+}
+
+function Punt({ children }: { children: ReactNode }) {
+  return (
+    <li>
+      <span className="od-vink" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+      </span>
+      <span>{children}</span>
+    </li>
   )
 }
 
@@ -417,310 +506,310 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   // Hoofdstukken zonder inhoud vallen weg; de nummering schuift door
   const toonSituatie = uitgangspunten.length > 0
   const toonInvestering = regels.length > 0 || opties.length > 0
-  const toonVoorwaarden = waItems.length > 0 || bijlagen.length > 0 || heeftBedrag || !!geldigTot
   let teller = 0
   const volgende = () => ++teller
 
-  const statusTekst = isVervangen
+  const stats = [
+    heeftBedrag && { k: `Totaal incl. ${btwPct}% btw`, v: formatEuro(totalen.inclBtw) },
+    o.geldig_tot && { k: 'Geldig tot', v: new Date(o.geldig_tot).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Amsterdam' }).replace('.', '') },
+    is5050 && heeftBedrag && { k: 'Betaling: bij start en na oplevering', v: '50 / 50' },
+  ].filter(Boolean) as { k: string; v: string }[]
+
+  const coverTekst = isVervangen
     ? 'Deze offerte is vervangen door een nieuwere versie en kan niet meer worden ondertekend. De actuele offerte vindt u in uw klantportaal.'
     : isVerlopen
-    ? 'De geldigheid van deze offerte is verstreken. Neem contact met ons op als u de offerte alsnog wilt laten uitvoeren.'
+    ? 'De geldigheid van deze offerte is verstreken. Neem contact met ons op als u de werkzaamheden alsnog wilt laten uitvoeren.'
     : isGeaccepteerd
     ? 'Dank voor uw akkoord. Wij nemen contact met u op om de werkzaamheden in te plannen.'
-    : null
+    : 'Hieronder vindt u de werkzaamheden, de prijs en de afspraken. Bent u akkoord, dan ondertekent u direct online.'
 
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: OD_CSS + OD_OFFERTE_CSS }} />
       <div className="od od-o">
-        <div className="od-o-page">
 
-          {/* Omslag */}
-          <header className="od-cover">
+        {/* Omslag */}
+        <header className="od-cover">
+          <div className="od-wrap">
             <div className="od-cover-top">
-              <img src={`${SITE}/logo-wit.png?v=3`} alt="Ozvolt Elektrotechniek" className="od-cover-logo" />
-              <span className="od-cover-nr">{offerteNr}</span>
+              <OzvoltLogo />
+              <span className="od-mono od-cover-nr">{offerteNr}</span>
             </div>
 
             <div>
-              <div className="od-cover-boven">Persoonlijke offerte</div>
-              <h1 className="od-cover-titel">{omslagTitel(regels)}</h1>
+              <div className="od-mono od-cover-boven">Persoonlijke offerte</div>
+              <h1 className="od-cover-titel">
+                {omslagTitel(regels)}
+                <br />
+                <span>{klantNaam ? `voor ${klantNaam}` : offerteNr}</span>
+              </h1>
+              <p className="od-cover-tekst">{coverTekst}</p>
 
-              <div className="od-cover-chips">
-                {heeftBedrag && (
-                  <div className="od-cover-chip">
-                    <span className="od-cover-chip-k">Totaal incl. btw</span>
-                    <span className="od-cover-chip-v">{formatEuro(totalen.inclBtw)}</span>
-                  </div>
+              <div className="od-cover-acties">
+                {isVervangen ? (
+                  <span className="od-cover-status">Vervangen</span>
+                ) : isVerlopen ? (
+                  <span className="od-cover-status">Verlopen</span>
+                ) : isGeaccepteerd ? (
+                  <span className="od-cover-status ok"><IcoonCheck /> Getekend{tekst(o.accepted_name) ? ` door ${o.accepted_name}` : ''}</span>
+                ) : (
+                  <a href="#akkoord" className="od-pil od-pil-wit">Bekijk en teken <IcoonPijl /></a>
                 )}
-                {geldigTot && (
-                  <div className="od-cover-chip">
-                    <span className="od-cover-chip-k">Geldig tot</span>
-                    <span className="od-cover-chip-v">{geldigTot}</span>
-                  </div>
-                )}
-                {is5050 && heeftBedrag && (
-                  <div className="od-cover-chip">
-                    <span className="od-cover-chip-k">Betaling</span>
-                    <span className="od-cover-chip-v">50% bij start, 50% na oplevering</span>
-                  </div>
-                )}
+                <a href={`tel:${OZVOLT_TEL}`} className="od-pil od-pil-glas">Bel {OZVOLT_TEL_LEESBAAR}</a>
               </div>
 
-              {statusTekst && <p className="od-cover-tekst">{statusTekst}</p>}
+              <dl className="od-cover-meta">
+                {klantNaam && <div><dt className="od-mono">Voorstel voor</dt><dd>{klantNaam}</dd></div>}
+                <div><dt className="od-mono">Offertenummer</dt><dd>{offerteNr}</dd></div>
+                {datum && <div><dt className="od-mono">Datum</dt><dd>{datum}</dd></div>}
+                {klantAdres && <div><dt className="od-mono">Adres</dt><dd>{klantAdres}</dd></div>}
+              </dl>
 
-              <div className="od-cover-voor">
-                <div>
-                  {klantNaam && (
-                    <>
-                      <div className="od-cover-voor-k">Voorstel voor</div>
-                      <div className="od-cover-naam">{klantNaam}</div>
-                    </>
-                  )}
-                  <dl className="od-cover-meta">
-                    <div><dt>Offertenummer</dt><dd>{offerteNr}</dd></div>
-                    {datum && <div><dt>Datum</dt><dd>{datum}</dd></div>}
-                    {geldigTot && <div><dt>Geldig tot</dt><dd>{geldigTot}</dd></div>}
-                    {klantAdres && <div className="od-breed"><dt>Adres</dt><dd>{klantAdres}</dd></div>}
-                  </dl>
-                </div>
-                <div className="od-cover-actie">
-                  {isVervangen ? (
-                    <span className="od-cover-status">Vervangen</span>
-                  ) : isVerlopen ? (
-                    <span className="od-cover-status">Verlopen</span>
-                  ) : isGeaccepteerd ? (
-                    <span className="od-cover-status ok"><IcoonCheck /> Getekend</span>
-                  ) : (
-                    <a href="#akkoord" className="od-btn od-btn-groen">Bekijk en teken <IcoonPijl /></a>
-                  )}
-                </div>
-              </div>
+              {stats.length > 0 && (
+                <dl className="od-stats" style={{ ['--od-n' as any]: stats.length }}>
+                  {stats.map(s => (
+                    <div className="od-stat" key={s.k}>
+                      <dt className="od-mono">{s.k}</dt>
+                      <dd>{s.v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </div>
-          </header>
+          </div>
+        </header>
 
-          {/* Uw situatie: de uitgangspunten waarop de offerte is gebaseerd */}
-          {toonSituatie && (
-            <Hoofdstuk nr={volgende()} boven="Uw situatie" titel="Waar deze offerte van uitgaat">
-              <UitgangspuntenOptiesWeergave items={uitgangspunten} btwPct={btwPct} toon="uitgangspunten" />
-            </Hoofdstuk>
-          )}
+        {/* Uw situatie: de uitgangspunten waarop de offerte is gebaseerd */}
+        {toonSituatie && (
+          <Hoofdstuk nr={volgende()} boven="Uw situatie" titel="Waar deze offerte" accent="van uitgaat."
+            intro="De prijs is gebaseerd op onderstaande uitgangspunten. Klopt er iets niet, laat het ons dan weten.">
+            <UitgangspuntenOptiesWeergave items={uitgangspunten} btwPct={btwPct} toon="uitgangspunten" />
+          </Hoofdstuk>
+        )}
 
-          {/* Uw investering: regels, totalen en losse opties */}
-          {toonInvestering && (
-            <Hoofdstuk nr={volgende()} boven="Uw investering" titel="Werkzaamheden en prijs">
-              {regels.length > 0 && (
-                <>
-                  <div className="od-regels">
-                    <div className="od-regel od-regel-kop">
-                      <span>Omschrijving</span><span className="od-r">Aantal</span><span className="od-r">Stukprijs</span><span className="od-r">Totaal</span>
+        {/* Uw investering: regels, totalen en losse opties */}
+        {toonInvestering && (
+          <Hoofdstuk nr={volgende()} boven="Uw investering" titel="Werkzaamheden" accent="en prijs.">
+            {regels.length > 0 && (
+              <>
+                <div className="od-regels">
+                  <div className="od-regel od-regel-kop">
+                    <span>Omschrijving</span><span className="od-r">Aantal</span><span className="od-r">Stukprijs</span><span className="od-r">Totaal</span>
+                  </div>
+                  {regels.map((r: any, i: number) => (
+                    <div className="od-regel" key={i}>
+                      <div>
+                        <div className="od-regel-titel">{tekst(r.omschrijving) || 'Werkzaamheden'}</div>
+                        {tekst(r.beschrijving) && <div className="od-regel-sub">{r.beschrijving}</div>}
+                        <div className="od-regel-mobiel">
+                          <span>{fmtAantal(r.aantal)} × {formatEuro(Number(r.prijs))}</span>
+                          <b>{formatEuro(Number(r.aantal) * Number(r.prijs))}</b>
+                        </div>
+                      </div>
+                      <span className="od-r">{fmtAantal(r.aantal)}</span>
+                      <span className="od-r">{formatEuro(Number(r.prijs))}</span>
+                      <span className="od-r od-regel-totaal">{formatEuro(Number(r.aantal) * Number(r.prijs))}</span>
                     </div>
-                    {regels.map((r: any, i: number) => (
-                      <div className="od-regel" key={i}>
-                        <div>
-                          <div className="od-regel-titel">{tekst(r.omschrijving) || 'Werkzaamheden'}</div>
-                          {tekst(r.beschrijving) && <div className="od-regel-sub">{r.beschrijving}</div>}
-                          <div className="od-regel-mobiel">
-                            <span>{fmtAantal(r.aantal)} × {formatEuro(Number(r.prijs))}</span>
-                            <b>{formatEuro(Number(r.aantal) * Number(r.prijs))}</b>
-                          </div>
-                        </div>
-                        <span className="od-r">{fmtAantal(r.aantal)}</span>
-                        <span className="od-r">{formatEuro(Number(r.prijs))}</span>
-                        <span className="od-r od-regel-totaal">{formatEuro(Number(r.aantal) * Number(r.prijs))}</span>
-                      </div>
-                    ))}
-                  </div>
+                  ))}
+                </div>
 
-                  <div className="od-totals">
-                    <div className="od-totals-box">
-                      <div className="od-tot-row"><span className="od-tot-l">Subtotaal excl. btw</span><span className="od-tot-v">{formatEuro(totalen.subtotaal)}</span></div>
-                      {totalen.korting > 0 && (
-                        <div className="od-tot-row">
-                          <span className="od-tot-l" style={{ color: GREEN }}>Korting</span>
-                          <span className="od-tot-v" style={{ color: GREEN }}>− {formatEuro(totalen.korting)}</span>
-                        </div>
-                      )}
-                      <div className="od-tot-row"><span className="od-tot-l">Btw {btwPct}%</span><span className="od-tot-v">{formatEuro(totalen.btw)}</span></div>
-                      <div className="od-tot-final">
-                        <span className="od-l">Totaal incl. btw</span>
-                        <span className="od-v">{formatEuro(totalen.inclBtw)}</span>
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {opties.length > 0 && (
-                <>
-                  <h3 className="od-sub">Opties (niet in het totaal)</h3>
-                  <UitgangspuntenOptiesWeergave items={opties} btwPct={btwPct} toon="opties" />
-                </>
-              )}
-            </Hoofdstuk>
-          )}
-
-          {/* Inbegrepen en voorwaarden: werkafspraken, betaling, geldigheid, bijlagen */}
-          {toonVoorwaarden && (
-            <Hoofdstuk nr={volgende()} boven="Inbegrepen en voorwaarden" titel="Afspraken, betaling en geldigheid">
-              {waItems.length > 0 && (
-                <>
-                  <h3 className="od-sub">Wie doet wat</h3>
-                  <div className="od-wa-lijst">
-                    {waItems.map((item: any, i: number) => (
-                      <div className="od-wa-item" key={i}>
-                        <div>
-                          {tekst(item.omschrijving) && <div style={{ fontWeight: 600, fontSize: 14, color: '#0f172a' }}>{item.omschrijving}</div>}
-                          {tekst(item.toelichting) && <div className="od-wa-tekst"><ToelichtingTekst tekst={item.toelichting} /></div>}
-                        </div>
-                        <span className={`od-wa-door od-wa-door-${item.door === 'klant' || item.door === 'gezamenlijk' ? item.door : 'ozvolt'}`}>
-                          {item.door === 'klant' ? 'Klant' : item.door === 'gezamenlijk' ? 'Gezamenlijk' : 'Ozvolt'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-
-              {heeftBedrag && (
-                <>
-                  <h3 className="od-sub">Betaling</h3>
-                  <div className="od-plan">
-                    {is5050 ? (
-                      <>
-                        <div className="od-plan-rij">
-                          <div>
-                            <div style={{ fontWeight: 600 }}>50% bij start</div>
-                            <div className="od-plan-sub">Voorschotfactuur bij aanvang van de werkzaamheden</div>
-                          </div>
-                          <b>{formatEuro(termijn1)}</b>
-                        </div>
-                        <div className="od-plan-rij">
-                          <div>
-                            <div style={{ fontWeight: 600 }}>50% na oplevering</div>
-                            <div className="od-plan-sub">Eindfactuur; u kunt deze ook eerder al voldoen</div>
-                          </div>
-                          <b>{formatEuro(termijn2)}</b>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="od-plan-rij">
-                        <div>
-                          <div style={{ fontWeight: 600 }}>Betaling na oplevering</div>
-                          <div className="od-plan-sub">U ontvangt de factuur na oplevering van de werkzaamheden</div>
-                        </div>
-                        <b>{formatEuro(totalen.inclBtw)}</b>
+                <div className="od-totals">
+                  <div className="od-totals-box">
+                    <div className="od-tot-row"><span className="od-tot-l">Subtotaal excl. btw</span><span className="od-tot-v">{formatEuro(totalen.subtotaal)}</span></div>
+                    {totalen.korting > 0 && (
+                      <div className="od-tot-row">
+                        <span className="od-tot-l" style={{ color: ACCENT_DONKER }}>Korting</span>
+                        <span className="od-tot-v" style={{ color: ACCENT_DONKER }}>− {formatEuro(totalen.korting)}</span>
                       </div>
                     )}
+                    <div className="od-tot-row"><span className="od-tot-l">Btw {btwPct}%</span><span className="od-tot-v">{formatEuro(totalen.btw)}</span></div>
+                    <div className="od-tot-final">
+                      <span className="od-l od-mono">Totaal incl. btw</span>
+                      <span className="od-v">{formatEuro(totalen.inclBtw)}</span>
+                    </div>
                   </div>
-                  <div className="od-klein">Bedragen incl. {btwPct}% btw.</div>
-                </>
-              )}
+                </div>
+              </>
+            )}
 
-              <h3 className="od-sub">Voorwaarden</h3>
-              <div className="od-kaart">
-                <ul className="od-punten">
-                  {geldigTot && <li>Deze offerte is geldig tot <b>{geldigTot}</b>.</li>}
-                  {heeftBedrag && <li>Alle bedragen in het totaal zijn inclusief {btwPct}% btw.</li>}
-                  {opties.length > 0 && <li>Opties zijn niet in het totaal opgenomen en voeren wij alleen uit na overleg met u.</li>}
-                  <li>Op al onze werkzaamheden zijn onze algemene voorwaarden van toepassing.</li>
-                </ul>
+            {opties.length > 0 && (
+              <>
+                <h3 className="od-mono od-sub">Opties, niet in het totaal</h3>
+                <UitgangspuntenOptiesWeergave items={opties} btwPct={btwPct} toon="opties" />
+              </>
+            )}
+          </Hoofdstuk>
+        )}
+
+        {/* Inbegrepen en voorwaarden: werkafspraken, betaling, geldigheid, garantie, bijlagen */}
+        <Hoofdstuk nr={volgende()} boven="Inbegrepen en voorwaarden" titel="Afspraken, betaling" accent="en garantie.">
+          {waItems.length > 0 && (
+            <>
+              <h3 className="od-mono od-sub">Wie doet wat</h3>
+              <div className="od-wa-lijst">
+                {waItems.map((item: any, i: number) => (
+                  <div className="od-wa-item" key={i}>
+                    <div>
+                      {tekst(item.omschrijving) && <div style={{ fontWeight: 600 }}>{item.omschrijving}</div>}
+                      {tekst(item.toelichting) && <div className="od-wa-tekst"><ToelichtingTekst tekst={item.toelichting} /></div>}
+                    </div>
+                    <span className={`od-wa-door od-wa-door-${item.door === 'klant' || item.door === 'gezamenlijk' ? item.door : 'ozvolt'}`}>
+                      {item.door === 'klant' ? 'Klant' : item.door === 'gezamenlijk' ? 'Gezamenlijk' : 'Ozvolt'}
+                    </span>
+                  </div>
+                ))}
               </div>
-
-              {bijlagen.length > 0 && (
-                <>
-                  <h3 className="od-sub">Bijlagen</h3>
-                  <div className="od-bijlagen-list">
-                    {bijlagen.map((b: any, i: number) => (
-                      <a key={i} href={b.url} target="_blank" rel="noreferrer" className="od-bijlage-item">
-                        <Icon name="pdf" size={20} className="od-bijlage-icon" />
-                        <span className="od-bijlage-naam">{tekst(b.naam) || `Bijlage ${i + 1}`}</span>
-                        {tekst(b.type) && <span className="od-bijlage-type">{b.type}</span>}
-                      </a>
-                    ))}
-                  </div>
-                </>
-              )}
-            </Hoofdstuk>
+            </>
           )}
 
-          {/* Akkoord */}
-          <Hoofdstuk
-            nr={volgende()}
-            id="akkoord"
-            className="od-akkoord"
-            boven="Akkoord"
-            titel={isVervangen ? 'Deze offerte is vervangen' : isVerlopen ? 'Deze offerte is verlopen' : isGeaccepteerd ? 'Uw akkoord is ontvangen' : 'Online ondertekenen'}
-          >
-            {isVervangen ? (
-              <div className="od-melding">
-                <strong>Deze versie kan niet meer worden ondertekend.</strong> Er is een nieuwere versie van deze offerte gemaakt. U vindt de actuele offerte in uw klantportaal, of neem contact met ons op.
+          {heeftBedrag && (
+            <>
+              <h3 className="od-mono od-sub">Betaling</h3>
+              <div className="od-plan">
+                {is5050 ? (
+                  <>
+                    <div className="od-plan-rij">
+                      <div>
+                        <div style={{ fontWeight: 600 }}>50% bij start</div>
+                        <div className="od-plan-sub">Voorschotfactuur bij aanvang van de werkzaamheden</div>
+                      </div>
+                      <b>{formatEuro(termijn1)}</b>
+                    </div>
+                    <div className="od-plan-rij">
+                      <div>
+                        <div style={{ fontWeight: 600 }}>50% na oplevering</div>
+                        <div className="od-plan-sub">Eindfactuur; u kunt deze ook eerder al voldoen</div>
+                      </div>
+                      <b>{formatEuro(termijn2)}</b>
+                    </div>
+                  </>
+                ) : (
+                  <div className="od-plan-rij">
+                    <div>
+                      <div style={{ fontWeight: 600 }}>Betaling na oplevering</div>
+                      <div className="od-plan-sub">U ontvangt de factuur na oplevering van de werkzaamheden</div>
+                    </div>
+                    <b>{formatEuro(totalen.inclBtw)}</b>
+                  </div>
+                )}
               </div>
-            ) : isVerlopen ? (
-              <div className="od-melding">
-                <strong>De geldigheid van deze offerte is verstreken{geldigTot ? ` op ${geldigTot}` : ''}.</strong> Online ondertekenen is niet meer mogelijk. Neem contact met ons op, dan sturen wij u een actuele offerte.
+              <div className="od-klein">Bedragen incl. {btwPct}% btw.</div>
+            </>
+          )}
+
+          <h3 className="od-mono od-sub">Voorwaarden</h3>
+          <div className="od-kaart">
+            <ul className="od-punten">
+              {geldigTot && <Punt>Deze offerte is geldig tot <b>{geldigTot}</b>.</Punt>}
+              {heeftBedrag && <Punt>Alle bedragen in het totaal zijn inclusief {btwPct}% btw.</Punt>}
+              {opties.length > 0 && <Punt>Opties zijn niet in het totaal opgenomen en voeren wij alleen uit na overleg met u.</Punt>}
+              <Punt>1 jaar garantie op de uitgevoerde werkzaamheden, vanaf de dag van oplevering.</Punt>
+              <Punt>Op al onze werkzaamheden zijn onze <a href={VOORWAARDEN_URL} target="_blank" rel="noreferrer">algemene voorwaarden</a> van toepassing.</Punt>
+            </ul>
+          </div>
+
+          {bijlagen.length > 0 && (
+            <>
+              <h3 className="od-mono od-sub">Bijlagen</h3>
+              <div className="od-bijlagen-list">
+                {bijlagen.map((b: any, i: number) => (
+                  <a key={i} href={b.url} target="_blank" rel="noreferrer" className="od-bijlage-item">
+                    <Icon name="pdf" size={20} className="od-bijlage-icon" />
+                    <span className="od-bijlage-naam">{tekst(b.naam) || `Bijlage ${i + 1}`}</span>
+                    {tekst(b.type) && <span className="od-bijlage-type od-mono">{b.type}</span>}
+                  </a>
+                ))}
               </div>
-            ) : (
-              <>
-                <p className="od-hfd-intro">{isGeaccepteerd ? 'U bent akkoord gegaan met:' : 'Met uw handtekening gaat u akkoord met:'}</p>
-                <div className="od-kaart" style={{ marginBottom: 20 }}>
-                  <ul className="od-punten">
-                    <li>Offerte <b>{offerteNr}</b>{datum ? ` van ${datum}` : ''}</li>
-                    {heeftBedrag && <li>Totaalbedrag <b>{formatEuro(totalen.inclBtw)}</b> incl. {btwPct}% btw</li>}
-                    {!isGeaccepteerd && geldigTot && <li>Geldig tot <b>{geldigTot}</b></li>}
-                    {heeftBedrag && (is5050
-                      ? <li>Betaling in twee termijnen: <b>{formatEuro(termijn1)}</b> bij start en <b>{formatEuro(termijn2)}</b> na oplevering</li>
-                      : <li>Betaling na oplevering van de werkzaamheden</li>)}
-                  </ul>
-                </div>
-                {tekenen}
+            </>
+          )}
+        </Hoofdstuk>
+
+        {/* Akkoord */}
+        <Hoofdstuk
+          nr={volgende()}
+          id="akkoord"
+          className="od-akkoord od-hfd-mist"
+          boven="Akkoord"
+          titel={isVervangen ? 'Deze offerte' : isVerlopen ? 'Deze offerte' : isGeaccepteerd ? 'Uw akkoord' : 'Akkoord?'}
+          accent={isVervangen ? 'is vervangen.' : isVerlopen ? 'is verlopen.' : isGeaccepteerd ? 'is ontvangen.' : 'Onderteken online.'}
+        >
+          {isVervangen ? (
+            <div className="od-melding">
+              <strong>Deze versie kan niet meer worden ondertekend.</strong> Er is een nieuwere versie van deze offerte gemaakt. U vindt de actuele offerte in uw klantportaal, of neem contact met ons op.
+            </div>
+          ) : isVerlopen ? (
+            <div className="od-melding">
+              <strong>De geldigheid van deze offerte is verstreken{geldigTot ? ` op ${geldigTot}` : ''}.</strong> Online ondertekenen is niet meer mogelijk. Neem contact met ons op, dan sturen wij u een actuele offerte.
+            </div>
+          ) : (
+            <div className="od-akkoord-grid">
+              <div>
+                <div className="od-mono od-sub">{isGeaccepteerd ? 'U bent akkoord gegaan met' : 'U gaat akkoord met'}</div>
+                <ul className="od-punten">
+                  <Punt>Offerte <b>{offerteNr}</b>{datum ? ` van ${datum}` : ''}</Punt>
+                  {heeftBedrag && <Punt>Totaalbedrag <b>{formatEuro(totalen.inclBtw)}</b> incl. {btwPct}% btw</Punt>}
+                  {!isGeaccepteerd && geldigTot && <Punt>Geldig tot <b>{geldigTot}</b></Punt>}
+                  {heeftBedrag && (is5050
+                    ? <Punt>Betaling in twee termijnen: <b>{formatEuro(termijn1)}</b> bij start en <b>{formatEuro(termijn2)}</b> na oplevering</Punt>
+                    : <Punt>Betaling na oplevering van de werkzaamheden</Punt>)}
+                </ul>
                 {kanTekenen && (
-                  <p className="od-printonly od-klein">
-                    Ondertekenen kan online via de link die u van ons heeft ontvangen.
-                  </p>
+                  <p className="od-printonly od-klein">Ondertekenen kan online via de link die u van ons heeft ontvangen.</p>
                 )}
                 {isGeaccepteerd && getekendOp && tekst(o.accepted_name) && (
                   <p className="od-printonly od-klein">Ondertekend door {o.accepted_name} op {getekendOp}.</p>
                 )}
-              </>
-            )}
-          </Hoofdstuk>
+              </div>
+              <div>{tekenen}</div>
+            </div>
+          )}
+        </Hoofdstuk>
 
-          {/* Contact + voet blijven bij het printen bij elkaar */}
-          <div className="od-hfd-slot">
-          <Hoofdstuk nr={volgende()} boven="Contact" titel="Vragen over deze offerte?">
-            <div className="od-kaart od-contact-rij">
-              <div>
-                <div className="od-contact-naam">Ahmet van Ozvolt Elektrotechniek</div>
-                <div className="od-contact-sub">
-                  <a href={`tel:${OZVOLT_TEL}`} className="od-nb" style={{ textDecoration: 'none' }}>+31 6 44 99 87 89</a> · <a href={mailLink} style={{ textDecoration: 'none' }}>{OZVOLT_MAIL}</a>
+        {/* Contact + voet blijven bij het printen bij elkaar */}
+        <div className="od-hfd-slot">
+          <section className="od-hfd">
+            <div className="od-wrap">
+              <div className="od-cta">
+                <div>
+                  <div className="od-mono" style={{ color: ACCENT_LICHT }}>{String(volgende()).padStart(2, '0')} · Contact</div>
+                  <h2 className="od-cta-titel" style={{ marginTop: 20 }}>Vragen over <span>deze offerte?</span></h2>
+                  <p className="od-cta-tekst">
+                    Bel, app of mail Ahmet. Bereikbaar van maandag t/m vrijdag, 08:00 tot 18:00 uur.
+                    <span className="od-printonly"> {OZVOLT_TEL_LEESBAAR} · {OZVOLT_MAIL}</span>
+                  </p>
+                  <div className="od-cta-knoppen">
+                    <a href={`tel:${OZVOLT_TEL}`} className="od-pil od-pil-wit"><IcoonTelefoon /> Bel {OZVOLT_TEL_LEESBAAR}</a>
+                    <a href={waLink} className="od-pil od-pil-glas"><IcoonWhatsApp /> WhatsApp</a>
+                    <a href={mailLink} className="od-pil od-pil-glas"><IcoonMail /> Mail</a>
+                  </div>
+                </div>
+                <div className="od-balken" aria-hidden="true">
+                  <i style={{ marginLeft: '22%', background: '#fff' }} />
+                  <i style={{ background: SKY }} />
+                  <i style={{ marginLeft: '44%', background: ACCENT }} />
                 </div>
               </div>
-              <div className="od-contact-knoppen">
-                <a href={`tel:${OZVOLT_TEL}`} className="od-btn od-btn-navy"><IcoonTelefoon /> Bellen</a>
-                <a href={waLink} className="od-btn od-btn-licht"><IcoonWhatsApp /> WhatsApp</a>
-                <a href={mailLink} className="od-btn od-btn-licht"><IcoonMail /> Mail</a>
-              </div>
             </div>
-          </Hoofdstuk>
+          </section>
 
           {/* Voet: bedrijfsgegevens */}
           <footer className="od-voet">
-            <div>
-              <div className="od-voet-naam">{BEDRIJF.naam}</div>
-              <div>KvK 99837366 · Btw NL005413208B33</div>
-              {BEDRIJF.iban && <div>IBAN <span className="od-nb">{ibanLeesbaar()}</span></div>}
-            </div>
-            <div className="od-voet-r">
-              <div><a href={`tel:${OZVOLT_TEL}`} className="od-nb">+31 6 44 99 87 89</a></div>
-              <div><a href={`mailto:${OZVOLT_MAIL}`}>{OZVOLT_MAIL}</a></div>
-              <div><a href="https://ozvoltelektro.nl">ozvoltelektro.nl</a></div>
+            <div className="od-wrap od-voet-rij">
+              <div>
+                <div className="od-voet-naam">{BEDRIJF.naam}</div>
+                <div className="od-mono">KvK 99837366 · Btw NL005413208B33</div>
+                {BEDRIJF.iban && <div className="od-mono">IBAN <span className="od-nb">{ibanLeesbaar()}</span></div>}
+              </div>
+              <div className="od-voet-r">
+                <div><a href={`tel:${OZVOLT_TEL}`} className="od-nb">{OZVOLT_TEL_LEESBAAR}</a></div>
+                <div><a href={`mailto:${OZVOLT_MAIL}`}>{OZVOLT_MAIL}</a></div>
+                <div><a href="https://www.ozvoltelektro.nl">ozvoltelektro.nl</a></div>
+              </div>
             </div>
           </footer>
-          </div>
-
-          {onderaan && <div className="od-noprint">{onderaan}</div>}
         </div>
+
+        {onderaan && <div className="od-wrap od-noprint od-onderaan">{onderaan}</div>}
 
         {/* Telefoon: vaste balk met totaal en tekenknop zolang er nog getekend kan worden */}
         {kanTekenen && heeftBedrag && <OfferteTekenBalk totaal={formatEuro(totalen.inclBtw)} />}

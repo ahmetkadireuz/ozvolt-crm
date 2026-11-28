@@ -14,7 +14,7 @@ import { offerteFonts } from '@/lib/offerte-fonts'
 const SITE = 'https://portaal.ozvoltelektro.nl'
 const PAGINA_CSS = `
           html, body { min-height: 100%; margin: 0; padding: 0; }
-          body { background: #f6f2ea; -webkit-text-size-adjust: 100%; }
+          body { background: #fff; -webkit-text-size-adjust: 100%; }
           html { scroll-behavior: smooth; }
           @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
         `
