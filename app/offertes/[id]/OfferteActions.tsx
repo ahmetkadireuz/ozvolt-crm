@@ -3,14 +3,14 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { formatEuro } from '@/lib/utils'
+import { formatEuro, betaalplanTermijnen, betaalplanVergrendeld } from '@/lib/utils'
 import Icon from '@/components/Icon'
 import WhatsAppKnop from './WhatsAppKnop'
 import PortaalOpenKnop from '@/components/PortaalOpenKnop'
 import { waNummer } from '@/lib/whatsapp'
 
-export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl, facturen, afspraken }: {
-  offerte: any; offerteId: number; totalen: any; acceptUrl: string | null; facturen: any[]; afspraken: any[]
+export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl, facturen, afspraken, idealAan = false }: {
+  offerte: any; offerteId: number; totalen: any; acceptUrl: string | null; facturen: any[]; afspraken: any[]; idealAan?: boolean
 }) {
   const router = useRouter()
   const [inclAfspraak, setInclAfspraak] = useState(false)
@@ -88,9 +88,29 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
 
   const [betaallinkLoading, setBetaallinkLoading] = useState(false)
 
+  // Betaalplan (los van Moneybird): te wijzigen tot er een factuur bij de offerte verstuurd is
+  const is5050 = !!offerte.betaling_50_50
+  const planVast = betaalplanVergrendeld(offerte, facturen)
+  const [termijn1, termijn2] = betaalplanTermijnen(totalen.inclBtw)
+  const [planBezig, setPlanBezig] = useState(false)
+
+  async function kiesBetaalplan(split: boolean) {
+    if (split === is5050 || planVast) return
+    setPlanBezig(true)
+    const res = await fetch(`/api/offertes/${offerteId}/betaalplan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ betaling_50_50: split }),
+    })
+    const data = await res.json().catch(() => ({}))
+    setPlanBezig(false)
+    if (!res.ok) alert('Betaalplan wijzigen mislukt: ' + (data?.error ?? `Serverfout ${res.status}`))
+    router.refresh()
+  }
+
   async function maakBetaallinks(split: boolean) {
     const vraag = split
-      ? 'Voorschotfactuur (50%) aanmaken en in Moneybird zetten? De eindfactuur (restant) blijft als concept klaarstaan voor na oplevering.'
+      ? 'Voorschotfactuur (50%) aanmaken en in Moneybird zetten? De eindfactuur (restant) wordt meteen ook zichtbaar voor de klant, maar gaat pas naar Moneybird als je hem daar zelf verwerkt.'
       : 'Factuur (100%) aanmaken en in Moneybird zetten met een online betaallink?'
     if (!confirm(vraag)) return
     setBetaallinkLoading(true)
@@ -144,6 +164,43 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
         {Number(offerte.korting_pct) > 0 && (
           <div style={{ fontSize: '.78rem', color: '#dc2626', marginTop: 2 }}>{formatEuro(Number(offerte.korting_pct))} korting toegepast</div>
         )}
+      </div>
+
+      {/* Betaalplan */}
+      <div className="card">
+        <div className="section-label">Betaalplan</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {[
+            { split: false, label: 'In één keer', sub: 'Volledig bedrag na oplevering' },
+            { split: true, label: '50-50', sub: '50% bij start, 50% na oplevering' },
+          ].map(k => (
+            <button
+              key={k.label}
+              type="button"
+              onClick={() => kiesBetaalplan(k.split)}
+              className={`btn btn-sm ${is5050 === k.split ? 'btn-primary' : 'btn-ghost'}`}
+              style={{ justifyContent: 'space-between', textAlign: 'left' }}
+              disabled={planBezig || (!!planVast && is5050 !== k.split)}
+              aria-pressed={is5050 === k.split}
+            >
+              <span>{k.label} <span style={{ fontWeight: 400, opacity: .8 }}>· {k.sub}</span></span>
+              {is5050 === k.split && <Icon name="check" size={14} />}
+            </button>
+          ))}
+        </div>
+        {is5050 && totalen.inclBtw > 0 && (
+          <div style={{ fontSize: '.78rem', color: 'var(--text-2)', marginTop: 8, lineHeight: 1.6 }}>
+            Bij start: <strong>{formatEuro(termijn1)}</strong><br />
+            Na oplevering: <strong>{formatEuro(termijn2)}</strong>
+          </div>
+        )}
+        <div style={{ fontSize: '.72rem', color: 'var(--text-soft)', marginTop: 6, lineHeight: 1.5 }}>
+          {planVast
+            ? `Het betaalplan ligt vast: ${planVast}.`
+            : facturen.length > 0
+            ? 'De klant ziet het betaalplan op de offerte en de PDF. Let op: de bestaande conceptfactuur verandert niet mee; splits hem op de factuur of draai de splitsing daar terug.'
+            : 'De klant ziet het betaalplan op de offerte en de PDF. Bij 50-50 maakt "Factuur aanmaken" direct een voorschot- en een eindfactuur; de klant kan beide meteen betalen.'}
+        </div>
       </div>
 
       {/* Werkafspraken */}
@@ -262,6 +319,11 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
             Verzonden: {new Date(offerte.sent_at).toLocaleString('nl-NL')}
           </div>
         )}
+        {offerte.geopend_op && (
+          <div style={{ fontSize: '.75rem', color: 'var(--text-soft)', marginTop: 4 }}>
+            Geopend door klant: {new Date(offerte.geopend_op).toLocaleString('nl-NL')}
+          </div>
+        )}
         {offerte.accepted_at && (
           <div style={{ fontSize: '.75rem', color: '#16a34a', marginTop: 4, fontWeight: 600 }}>
             ✓ Akkoord ontvangen van {offerte.accepted_name}
@@ -273,7 +335,7 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
       {facturen.length === 0 && kanFactureren && (
         <button type="button" className="btn btn-success" style={{ width: '100%', justifyContent: 'center' }} onClick={maakFactuur} disabled={factuurBezig}>
           <Icon name="receipt" size={16} />
-          {factuurBezig ? 'Aanmaken…' : 'Factuur aanmaken'}
+          {factuurBezig ? 'Aanmaken…' : is5050 ? 'Facturen aanmaken (voorschot + eind)' : 'Factuur aanmaken'}
         </button>
       )}
       {facturen.map((f: any) => (
@@ -282,8 +344,31 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
         </Link>
       ))}
 
+      {/* Online betaling: Tikkie staat op de factuur. Moneybird-iDEAL alleen als BETAAL_IDEAL=aan */}
+      {!idealAan && (
+        <div className="card">
+          <div className="section-label">Online betaling</div>
+          {facturen.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {facturen.map((f: any) => (
+                <Link key={f.id} href={`/facturen/${f.id}`} className="btn btn-ghost btn-sm" style={{ justifyContent: 'center' }}>
+                  <Icon name="payments" size={16} />
+                  Ga naar {f.soort === 'voorschot' ? 'voorschotfactuur' : f.soort === 'eind' ? 'eindfactuur' : 'factuur'} {f.factuurnummer}
+                  {f.status === 'betaald' ? ' ✓' : ''}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div style={{ fontSize: '.78rem', color: 'var(--text-2)' }}>Nog geen factuur bij deze offerte.</div>
+          )}
+          <div style={{ fontSize: '.72rem', color: 'var(--text-soft)', marginTop: 6 }}>
+            De klant betaalt via de Tikkie op de factuur. Op de offerte verschijnt de betaalknop zodra de factuur is verstuurd.
+          </div>
+        </div>
+      )}
+
       {/* Online betaallinks (via Moneybird) */}
-      <div className="card">
+      {idealAan && <div className="card">
         <div className="section-label">Online betaling</div>
         {offerte.betaal_url ? (
           <div style={{ marginBottom: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -327,7 +412,7 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
           Maakt de factuur aan en zet hem in Moneybird; de klant betaalt via iDEAL of overschrijving.
           {offerte.betaal_url && ' De link hoort bij de factuur hieronder — een nieuwe link is niet nodig.'}
         </div>
-      </div>
+      </div>}
 
       {/* Status */}
       <div className="card">

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { berekenTotalen, formatEuro } from '@/lib/utils'
+import type { OfferteBetaling } from '@/lib/offerte-betalen'
+import { berekenTotalen, betaalplanTermijnen, formatEuro } from '@/lib/utils'
 import Icon from '@/components/Icon'
 import UitgangspuntenOptiesWeergave from '@/components/UitgangspuntenOptiesWeergave'
 import { parseUoItems } from '@/lib/uitgangspunten'
@@ -96,6 +97,13 @@ export const OD_CSS = `
           .od-pay-btn-secondary { background: ${NAVY}; }
           .od-pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
+          /* Betaalplan */
+          .od-plan { border: 1px solid #e8edf3; border-radius: 12px; overflow: hidden; }
+          .od-plan-rij { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 13px 18px; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+          .od-plan-rij:last-child { border-bottom: none; }
+          .od-plan-rij b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+          .od-plan-sub { font-size: 12px; color: #64748b; margin-top: 2px; }
+
           /* Werkafspraken */
           .od-wa-lijst { border: 1px solid #e8edf3; border-radius: 12px; overflow: hidden; }
           .od-wa-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 13px 18px; border-bottom: 1px solid #f1f5f9; }
@@ -173,8 +181,9 @@ function leesJson(v: any): any[] {
 }
 const leesRegels = leesJson
 
-export default function OfferteDocument({ o, tekenen, onderaan }: {
+export default function OfferteDocument({ o, tekenen, onderaan, betaling }: {
   o: any
+  betaling?: OfferteBetaling | null
   tekenen: ReactNode
   onderaan?: ReactNode
 }) {
@@ -194,6 +203,10 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   const voornaam = String(o.klant_naam ?? '').trim().split(' ')[0]
   const fmtAantal = (n: any) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 2 })
 
+  // Betaalplan: zichtbaar vóór ondertekenen, zodat de klant weet waar hij voor tekent
+  const is5050 = !!o.betaling_50_50 || !!betaling?.is50_50
+  const [termijn1, termijn2] = betaalplanTermijnen(totalen.inclBtw)
+
   const waLink = `https://wa.me/${OZVOLT_WA}?text=${encodeURIComponent(`Hallo Ozvolt, ik heb een vraag over offerte ${offerteNr}.`)}`
 
 
@@ -205,7 +218,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
 
         {/* Header */}
         <div className="od-doc-header">
-          <img src={`${SITE}/logo-wit.png`} alt="Ozvolt Elektrotechniek" className="od-doc-logo" />
+          <img src={`${SITE}/logo-wit.png?v=3`} alt="Ozvolt Elektrotechniek" className="od-doc-logo" />
           <div className="od-doc-meta">
             <div className="od-doc-type">Offerte</div>
             <div className="od-doc-nr">{offerteNr}</div>
@@ -314,31 +327,78 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
           {/* Opties en uitgangspunten (informatief, telt niet mee in het totaal) */}
           <UitgangspuntenOptiesWeergave items={uoItems} btwPct={btwPct} />
 
-          {/* Betaalknop (alleen als er een betaallink is en de offerte is geaccepteerd) */}
-          {(o.betaal_url || o.betaling_50_50) && isGeaccepteerd && (
+          {/* Betaalplan */}
+          {totalen.inclBtw > 0 && (
+            <div className="od-blok">
+              <div className="od-sec">Betaling</div>
+              <div className="od-plan">
+                {is5050 ? (
+                  <>
+                    <div className="od-plan-rij">
+                      <div>
+                        <div style={{ fontWeight: 600 }}>50% bij start</div>
+                        <div className="od-plan-sub">Voorschotfactuur bij aanvang van de werkzaamheden</div>
+                      </div>
+                      <b>{formatEuro(termijn1)}</b>
+                    </div>
+                    <div className="od-plan-rij">
+                      <div>
+                        <div style={{ fontWeight: 600 }}>50% na oplevering</div>
+                        <div className="od-plan-sub">Eindfactuur; u kunt deze ook eerder al voldoen</div>
+                      </div>
+                      <b>{formatEuro(termijn2)}</b>
+                    </div>
+                  </>
+                ) : (
+                  <div className="od-plan-rij">
+                    <div>
+                      <div style={{ fontWeight: 600 }}>Betaling na oplevering</div>
+                      <div className="od-plan-sub">U ontvangt de factuur na oplevering van de werkzaamheden</div>
+                    </div>
+                    <b>{formatEuro(totalen.inclBtw)}</b>
+                  </div>
+                )}
+              </div>
+              <div className="od-plan-sub" style={{ marginTop: 8 }}>Bedragen incl. {btwPct}% btw.</div>
+            </div>
+          )}
+
+          {/* Betaalknoppen: Tikkie van de factuur bij deze offerte (server-side bepaald) */}
+          {betaling && betaling.termijnen.length > 0 && isGeaccepteerd && (
             <div className="od-blok">
               <div className="od-sec" style={{ marginBottom: 14 }}>Online betalen</div>
-              {o.betaling_50_50 ? (
+              {betaling.is50_50 ? (
                 <div className="od-pay-grid">
-                  <a href={o.betaal_url ?? '#'} className="od-pay-btn od-pay-btn-secondary" style={{ justifyContent: 'center', flexDirection: 'column', textAlign: 'center', gap: 4 }}>
-                    <span style={{ fontSize: 12, fontWeight: 500, opacity: .75 }}>Eerste termijn (50%)</span>
-                    <span>{formatEuro(totalen.inclBtw / 2)}</span>
-                  </a>
-                  {o.betaal_url_2 ? (
-                    <a href={o.betaal_url_2} className="od-pay-btn" style={{ background: '#475569', justifyContent: 'center', flexDirection: 'column', textAlign: 'center', gap: 4 }}>
-                      <span style={{ fontSize: 12, fontWeight: 500, opacity: .75 }}>Tweede termijn (50%)</span>
-                      <span>{formatEuro(totalen.inclBtw / 2)}</span>
-                    </a>
-                  ) : (
-                    <div style={{ fontSize: 13, color: '#64748b', alignSelf: 'center', lineHeight: 1.5 }}>
-                      Tweede termijn (50%): u ontvangt de eindfactuur na oplevering.
-                    </div>
-                  )}
+                  {betaling.termijnen.slice(0, 2).map((t, i) => {
+                    const titel = `${i === 0 ? 'Eerste' : 'Tweede'} termijn (50%)`
+                    const stijl = { justifyContent: 'center', flexDirection: 'column', textAlign: 'center', gap: 4 } as const
+                    if (t.status === 'betaald') return (
+                      <div key={i} className="od-pay-btn" style={{ ...stijl, background: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0', cursor: 'default' }}>
+                        <span style={{ fontSize: 12, fontWeight: 500, opacity: .75 }}>{titel}</span>
+                        <span>✓ Betaald</span>
+                      </div>
+                    )
+                    if (t.status === 'link' && t.url) return (
+                      <a key={i} href={t.url} className={i === 0 ? 'od-pay-btn od-pay-btn-secondary' : 'od-pay-btn'} style={{ ...stijl, ...(i === 1 ? { background: '#475569' } : {}) }}>
+                        <span style={{ fontSize: 12, fontWeight: 500, opacity: .75 }}>{titel}</span>
+                        <span>{formatEuro(t.bedrag)}</span>
+                      </a>
+                    )
+                    return (
+                      <div key={i} style={{ fontSize: 13, color: '#64748b', alignSelf: 'center', lineHeight: 1.5 }}>
+                        {titel}: {t.status === 'na_oplevering' ? 'u ontvangt de eindfactuur na oplevering.' : 'u ontvangt de factuur binnenkort.'}
+                      </div>
+                    )
+                  })}
                 </div>
-              ) : (
-                <a href={o.betaal_url} className="od-pay-btn">
-                  Betalen — {formatEuro(totalen.inclBtw)} →
+              ) : betaling.termijnen[0].status === 'betaald' ? (
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#15803d' }}>✓ Betaald</div>
+              ) : betaling.termijnen[0].status === 'link' && betaling.termijnen[0].url ? (
+                <a href={betaling.termijnen[0].url} className="od-pay-btn">
+                  Betalen — {formatEuro(betaling.termijnen[0].bedrag)} →
                 </a>
+              ) : (
+                <div style={{ fontSize: 13, color: '#64748b', lineHeight: 1.5 }}>U ontvangt de factuur binnenkort.</div>
               )}
             </div>
           )}

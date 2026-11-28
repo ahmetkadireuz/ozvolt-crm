@@ -9,6 +9,7 @@ import { berekenTotalen, formatEuro } from '@/lib/utils'
 import StatusBadge from '@/components/StatusBadge'
 import Icon from '@/components/Icon'
 import OfferteActions from './OfferteActions'
+import { idealAan } from '@/lib/betalen'
 import OfferteForm from './OfferteForm'
 import WhatsAppKnop from './WhatsAppKnop'
 import OfferteKoppelen from '@/app/klussen/[id]/OfferteKoppelen'
@@ -34,7 +35,7 @@ export default async function OfferteDetailPage({
         FROM offertes o JOIN klanten kt ON kt.id = o.klant_id
         LEFT JOIN klussen ks ON ks.id = o.klus_id
         WHERE o.id = ${offerteId}`,
-    sql`SELECT id, factuurnummer, status FROM facturen WHERE offerte_id = ${offerteId}`,
+    sql`SELECT id, factuurnummer, status, soort, moneybird_id IS NOT NULL AS in_moneybird FROM facturen WHERE offerte_id = ${offerteId} ORDER BY id`,
     sql`SELECT id, afspraaknummer, status, accept_token, sent_at FROM werkafspraken WHERE offerte_id = ${offerteId} ORDER BY aangemaakt_op DESC`.catch(() => []),
   ])
 
@@ -90,6 +91,7 @@ export default async function OfferteDetailPage({
             <h1 className="page-title">Offerte {offerteNr}</h1>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
               <StatusBadge status={offerte.status} />
+              {offerte.aangemaakt_door === 'bot' && <span className="badge badge-bot" title="Concept aangemaakt door de offertebot — controleer voor versturen">door bot</span>}
               <span style={{ color: 'var(--text-soft)', fontSize: '.78rem' }}>{offerte.klant_naam}</span>
             </div>
           </div>
@@ -129,6 +131,7 @@ export default async function OfferteDetailPage({
           acceptUrl={acceptUrl}
           facturen={facturen2}
           afspraken={afspraken2}
+          idealAan={idealAan()}
         />
       </div>
 
