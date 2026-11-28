@@ -268,6 +268,28 @@ export async function zorgVoorTikkie(factuurId: number, opts: { forceer?: boolea
 }
 
 /**
+ * Na een bedragwijziging (bv. herstelde splitsing): had de factuur al een Tikkie, maak dan meteen een
+ * nieuwe voor het nieuwe bedrag, zodat de klant overal de juiste link krijgt. De oude Tikkie wordt
+ * daarna nergens meer getoond, maar blijft bij Tikkie zelf bestaan tot zijn vervaldatum: de Tikkie-API
+ * kan een betaalverzoek niet intrekken. Wordt hij toch betaald, dan vangt verwerkTikkieBetaling dat op.
+ * Faalt stil: tikkieLinkMetAanmaken maakt de nieuwe Tikkie anders alsnog bij het eerste bezoek.
+ */
+export async function vervangTikkieNaBedragwijziging(factuurId: number): Promise<void> {
+  if (!tikkieAan()) return
+  try {
+    await ensureTikkieKolommen()
+    const f = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]
+    if (!f?.tikkie_token || f.status === 'betaald' || f.tikkie_betaald_op) return
+    if (factuurBedragCenten(f) <= 0) return
+    await zorgVoorTikkie(factuurId, { forceer: true })
+  } catch (err) {
+    console.error('[tikkie vervangen]', factuurId, err instanceof Error ? err.message : err)
+  }
+}
+
+const euroCenten = (c: number) => `€ ${(c / 100).toFixed(2).replace('.', ',')}`
+
+/**
  * Controleert bij Tikkie (niet op basis van een webhook-payload) of er voor dit
  * betaalverzoek genoeg is betaald, en zet de factuur dan op betaald.
  * Werkt ook voor een oudere Tikkie van dezelfde factuur (via referenceId = factuurnummer).
@@ -296,12 +318,23 @@ export async function verwerkTikkieBetaling(token: string): Promise<{ factuurId:
         RETURNING id
       `
       if (bijgewerkt[0] && f.status !== 'betaald') {
-        await sql`
-          INSERT INTO admin_notifications (type, titel, bericht, link)
-          VALUES ('offerte_akkoord', 'Factuur betaald via Tikkie',
-            ${`Factuur ${f.factuurnummer} is betaald via Tikkie en bijgewerkt in het CRM.`},
-            ${`/facturen/${f.id}`})
-        `
+        if (betaaldCenten > nodig) {
+          // Meer betaald dan de factuur (bv. via een oude Tikkie van vóór een bedragwijziging):
+          // de factuur is voldaan, maar dit mag niet stil gebeuren: het verschil moet terug.
+          await sql`
+            INSERT INTO admin_notifications (type, titel, bericht, link)
+            VALUES ('tikkie_afwijkend', ${`Tikkie-bedrag wijkt af van factuur: ${f.factuurnummer}`},
+              ${`Er is ${euroCenten(betaaldCenten)} betaald via Tikkie, maar factuur ${f.factuurnummer} is ${euroCenten(nodig)}. Waarschijnlijk is een oude Tikkie betaald. De factuur staat op betaald; betaal het verschil van ${euroCenten(betaaldCenten - nodig)} terug aan de klant.`},
+              ${`/facturen/${f.id}`})
+          `
+        } else {
+          await sql`
+            INSERT INTO admin_notifications (type, titel, bericht, link)
+            VALUES ('offerte_akkoord', 'Factuur betaald via Tikkie',
+              ${`Factuur ${f.factuurnummer} is betaald via Tikkie en bijgewerkt in het CRM.`},
+              ${`/facturen/${f.id}`})
+          `
+        }
       }
     }
     return { factuurId: f.id, betaald: true, betaaldCenten }
@@ -377,6 +410,25 @@ export async function controleerOpenstaandeTikkies(max = 50): Promise<string[]> 
     } catch (err) {
       console.error('[tikkie controle]', f.factuurnummer, err instanceof Error ? err.message : err)
     }
+  }
+
+  // Vervangen Tikkies (bv. na een bedragwijziging) bestaan bij Tikkie nog tot hun vervaldatum en
+  // staan niet meer op de factuur. Is er zo één toch betaald, dan alsnog verwerken (met melding
+  // als het bedrag afwijkt). Alleen betaalverzoeken van facturen die nog open staan.
+  try {
+    const huidig = new Map<string, string>(open.map((f: any) => [String(f.factuurnummer), String(f.tikkie_token)]))
+    const data = await tikkieFetch('/paymentrequests?pageNumber=0&pageSize=50')
+    const verzoeken: any[] = Array.isArray(data?.paymentRequests) ? data.paymentRequests : []
+    for (const v of verzoeken) {
+      const token = typeof v?.paymentRequestToken === 'string' ? v.paymentRequestToken : null
+      const ref = typeof v?.referenceId === 'string' ? v.referenceId : null
+      if (!token || !ref || !huidig.has(ref) || huidig.get(ref) === token) continue
+      if (!(Number(v?.numberOfPayments ?? 0) > 0 || Number(v?.totalAmountPaidInCents ?? 0) > 0)) continue
+      const r = await verwerkTikkieBetaling(token)
+      if (r.betaald) resultaten.push(`tikkie_betaald (oude Tikkie): ${ref}`)
+    }
+  } catch (err) {
+    console.error('[tikkie controle oude verzoeken]', err instanceof Error ? err.message : err)
   }
   return resultaten
 }

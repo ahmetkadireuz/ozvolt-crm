@@ -186,6 +186,8 @@ function Betaalplan5050({ factuurId, factuur }: { factuurId: number; factuur: an
   const oudeStijl = !gesplitst && !!factuur.betaling_50_50
   // Splitsen/terugdraaien kan zolang de factuur niet in Moneybird staat en niet betaald is
   const blokkade = factuur.moneybird_id ? 'staat al in Moneybird' : (factuur.status === 'betaald' || factuur.tikkie_betaald_op) ? 'is al betaald' : null
+  // Terugdraaien kan ook niet als de ándere helft al betaald is (de server weigert het dan ook)
+  const andereBetaald = gesplitst && gekoppeld?.status === 'betaald'
 
   async function wissel() {
     const vraag = gesplitst
@@ -221,7 +223,12 @@ function Betaalplan5050({ factuurId, factuur }: { factuurId: number; factuur: an
           {soort === 'voorschot' ? 'Eindfactuur' : 'Voorschotfactuur'} {gekoppeld.factuurnummer} →
         </a>
       )}
-      {!oudeStijl && !blokkade && (
+      {andereBetaald && !blokkade && gekoppeld && (
+        <div style={{ fontSize: 11, color: 'var(--text-mute)', marginTop: 8, lineHeight: 1.5 }}>
+          Terugdraaien kan niet meer: factuur {gekoppeld.factuurnummer} is al betaald.
+        </div>
+      )}
+      {!oudeStijl && !blokkade && !andereBetaald && (
         <button type="button" className="btn btn-ghost btn-sm" style={{ width: '100%', justifyContent: 'center', marginTop: 10 }} onClick={wissel} disabled={bezig}>
           {bezig ? 'Bezig…' : gesplitst ? 'Splitsing terugdraaien' : 'Splits in voorschot + eindfactuur'}
         </button>
