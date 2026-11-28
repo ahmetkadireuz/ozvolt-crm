@@ -9,6 +9,7 @@ import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
 import Icon from '@/components/Icon'
 import ToelichtingTekst from '@/components/ToelichtingTekst'
 import { isMeerregelig } from '@/lib/tekst'
+import { isCorrectieRegel } from '@/lib/utils'
 import { ensureFactuurKolommen } from '@/lib/facturen'
 import { ensureTikkieKolommen, tikkieLinkMetAanmaken } from '@/lib/tikkie'
 
@@ -100,7 +101,13 @@ export default async function KlantDashboard() {
 
   // 50/50: voorschot- en eindfactuur horen bij elkaar en staan samen in één kaart, elk met een eigen Tikkie.
   // De query hierboven filtert op de klant van deze sessie: alleen díe klant krijgt de Tikkie-links.
-  const termijnNaam = (f: any) => f.soort === 'voorschot' ? 'Eerste termijn (50%)' : f.soort === 'eind' ? 'Tweede termijn (50%)' : null
+  // Bedrag van een termijn aangepast (meer-/minderwerk): dan is het geen precieze 50% meer
+  const heeftCorrectie = (f: any) => Array.isArray(f?.regels) && f.regels.some(isCorrectieRegel)
+  const pctVan = (f: any) => {
+    const andere = (facturen as any[]).find(x => x.id === f.gekoppelde_factuur_id)
+    return heeftCorrectie(f) || heeftCorrectie(andere) ? '' : ' (50%)'
+  }
+  const termijnNaam = (f: any) => f.soort === 'voorschot' ? `Eerste termijn${pctVan(f)}` : f.soort === 'eind' ? `Tweede termijn${pctVan(f)}` : null
   const eindVan = new Map<number, any>()
   for (const f of facturen as any[]) {
     if (f.soort !== 'voorschot') continue
@@ -302,7 +309,7 @@ export default async function KlantDashboard() {
                 return (
                   <div key={t.id} className="kp-card-row" style={{ alignItems: 'center', paddingTop: 12, marginTop: 12, borderTop: '1px solid var(--kp-line)' }}>
                     <div>
-                      <div style={{ fontWeight: 700 }}>{i === 0 ? 'Eerste termijn (50%)' : 'Tweede termijn (50%)'}</div>
+                      <div style={{ fontWeight: 700 }}>{i === 0 ? `Eerste termijn${pctVan(f)}` : `Tweede termijn${pctVan(f)}`}</div>
                       <div className="kp-card-meta">
                         <Link href={`/klant/factuur/${t.id}`} style={{ color: 'inherit' }}>Factuur {t.factuurnummer}</Link>
                         {' · '}{i === 0 ? 'bij start' : 'na oplevering'}
