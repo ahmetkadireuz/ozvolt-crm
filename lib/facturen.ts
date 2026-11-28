@@ -281,43 +281,93 @@ async function voorschotRegel(f: any, eindNummer: string, voorschot: number, btw
   return { omschrijving: `Voorschot 50% op ${bron}`, beschrijving: `Restant volgt op eindfactuur ${eindNummer}`, aantal: 1, prijs: voorschot, btw }
 }
 
+export type SplitsingWijziging = { id: number; nummer: string; soort: 'voorschot' | 'eind'; van: number; naar: number }
+
 export type SplitsingControle = {
-  /** true = de voorschotfactuur is niet (meer) precies de helft / komt niet overeen met de aftrek op de eindfactuur */
+  /** true = voorschot en eindfactuur tellen niet (meer) op tot het volledige bedrag, of het voorschot is niet de helft terwijl dat nog te herstellen is */
   afwijkend: boolean
   voorschotNummer: string
   eindNummer: string
   /** Bedragen incl. btw */
   voorschotNu: number
+  /** De helft van het volledige bedrag (50%) */
   voorschotHoort: number
   aftrekNu: number
+  /** Wat het voorschot na herstel wordt: de helft, of de aftrek op een eindfactuur die vastligt */
+  voorschotWordt: number
+  /** Facturen waarvan het bedrag door herstel verandert (incl. btw) */
+  wijzigingen: SplitsingWijziging[]
+  /** Facturen die vastliggen (betaald of in Moneybird) en dus nooit gewijzigd worden */
+  ongewijzigd: { nummer: string; reden: string }[]
   /** Waarom herstellen niet (meer) kan, of null */
   blokkade: string | null
 }
 
+/** Een betaalde factuur of een factuur in Moneybird ligt vast: die wordt nooit meer gewijzigd. */
+const vastReden = (f: any): string | null =>
+  f?.status === 'betaald' || f?.tikkie_betaald_op ? 'is al betaald' : f?.moneybird_id ? 'staat al in Moneybird' : null
+
 /**
- * Controleert een voorschot-/eindfactuurpaar: het voorschot hoort de helft te zijn van alle regels
- * (de eindfactuur zonder aftrekregel) en gelijk aan de "Af: voorschotfactuur"-regel op de eindfactuur.
+ * Controleert een voorschot-/eindfactuurpaar en bepaalt wat herstel zou doen.
+ * - Beide facturen vrij: voorschot = de helft van alle regels (de eindfactuur zonder aftrekregel)
+ *   en de "Af: voorschotfactuur"-regel op de eindfactuur is datzelfde bedrag.
+ * - Eén factuur ligt vast (betaald of in Moneybird): die blijft ongewijzigd en alleen de andere
+ *   wordt hersteld, zó dat voorschot + eindfactuur weer samen het volledige bedrag zijn.
+ * - Beide liggen vast: herstellen kan niet.
  */
 export function controleerSplitsing(voorschot: any, eind: any): SplitsingControle {
   const btw = Number(eind?.btw_pct ?? voorschot?.btw_pct ?? 21)
-  const incl = (netto: number) => r2(netto * (1 + btw / 100))
+  const incl = (netto: number, pct = btw) => r2(netto * (1 + pct / 100))
   const eindRegels = alsLijst(eind?.regels)
   const volledig = subtotaal(eindRegels.filter(r => !isAftrekRegel(r)))
   const aftrek = -subtotaal(eindRegels.filter(isAftrekRegel))
   const voorschotNu = subtotaal(alsLijst(voorschot?.regels))
   const hoort = r2(volledig / 2)
   const gelijk = (a: number, b: number) => Math.abs(a - b) < 0.005
-  const paar = [voorschot, eind]
+  const voorschotVast = vastReden(voorschot)
+  const eindVast = vastReden(eind)
+
+  // Het voorschotbedrag (ex btw) waar het paar na herstel op uitkomt
+  const doel = eindVast ? r2(aftrek) : voorschotVast ? r2(voorschotNu) : hoort
+  const afwijkend = voorschotVast || eindVast
+    ? !gelijk(voorschotNu, aftrek)
+    : !gelijk(voorschotNu, hoort) || !gelijk(aftrek, hoort)
+
+  const voorschotBtw = Number(voorschot?.btw_pct ?? btw)
+  const wijzigingen: SplitsingWijziging[] = []
+  if (!voorschotVast) {
+    const van = incl(voorschotNu, voorschotBtw), naar = incl(doel)
+    if (!gelijk(van, naar)) wijzigingen.push({ id: voorschot?.id, nummer: voorschot?.factuurnummer ?? '', soort: 'voorschot', van, naar })
+  }
+  if (!eindVast) {
+    const van = incl(volledig - aftrek), naar = incl(volledig - doel)
+    if (!gelijk(van, naar)) wijzigingen.push({ id: eind?.id, nummer: eind?.factuurnummer ?? '', soort: 'eind', van, naar })
+  }
+  const ongewijzigd = [
+    ...(voorschotVast ? [{ nummer: voorschot?.factuurnummer ?? '', reden: voorschotVast }] : []),
+    ...(eindVast ? [{ nummer: eind?.factuurnummer ?? '', reden: eindVast }] : []),
+  ]
+
+  const blokkade =
+    voorschotVast && eindVast ? (
+      [voorschot, eind].every(x => x?.status === 'betaald' || x?.tikkie_betaald_op) ? 'beide facturen zijn al betaald'
+      : 'beide facturen zijn al betaald of staan in Moneybird')
+    : volledig <= 0 ? 'de eindfactuur heeft geen regels meer'
+    : eindVast && doel <= 0 ? `eindfactuur ${eind?.factuurnummer ?? ''} ${eindVast} en heeft geen voorschot als aftrekregel`
+    : voorschotVast && doel > volledig + 0.005 ? `voorschotfactuur ${voorschot?.factuurnummer ?? ''} ${voorschotVast} en is hoger dan het volledige bedrag`
+    : null
+
   return {
-    afwijkend: !gelijk(voorschotNu, hoort) || !gelijk(aftrek, hoort),
+    afwijkend,
     voorschotNummer: voorschot?.factuurnummer ?? '',
     eindNummer: eind?.factuurnummer ?? '',
-    voorschotNu: incl(voorschotNu),
+    voorschotNu: incl(voorschotNu, voorschotBtw),
     voorschotHoort: incl(hoort),
     aftrekNu: incl(aftrek),
-    blokkade: paar.some(x => x?.moneybird_id) ? 'een van beide facturen staat al in Moneybird'
-      : paar.some(x => x?.status === 'betaald' || x?.tikkie_betaald_op) ? 'een van beide facturen is al betaald'
-      : volledig <= 0 ? 'de eindfactuur heeft geen regels meer' : null,
+    voorschotWordt: incl(doel),
+    wijzigingen: blokkade ? [] : wijzigingen,
+    ongewijzigd,
+    blokkade,
   }
 }
 
@@ -356,10 +406,12 @@ export async function splitsingControle(factuurId: number): Promise<SplitsingCon
 }
 
 /**
- * Herstelt een scheefgelopen splitsing in één stap: het resultaat is hetzelfde als de splitsing
- * ongedaan maken en opnieuw splitsen (voorschot = 50% van alle regels, eindfactuur = alle regels
- * minus dat voorschot), maar beide facturen houden hun nummer. Zelfde voorwaarden als
- * maakSplitsingOngedaan: niet in Moneybird en niet betaald.
+ * Herstelt een scheefgelopen splitsing in één stap; beide facturen houden hun nummer.
+ * - Beide facturen vrij: zelfde resultaat als ongedaan maken en opnieuw splitsen
+ *   (voorschot = 50% van alle regels, eindfactuur = alle regels minus dat voorschot).
+ * - Eén factuur betaald of in Moneybird: die blijft zoals hij is; alleen de andere wordt
+ *   hersteld, zodat voorschot + eindfactuur samen weer het volledige bedrag zijn.
+ * Geeft terug van welke facturen het bedrag veranderd is (voor een nieuwe Tikkie).
  */
 export async function herstelSplitsing(factuurId: number) {
   await ensureFactuurKolommen()
@@ -371,21 +423,42 @@ export async function herstelSplitsing(factuurId: number) {
 
   const regels = alsLijst(eind.regels).filter(r => !isAftrekRegel(r))
   const btw = Number(eind.btw_pct ?? 21)
-  const bedrag = r2(subtotaal(regels) / 2)
-  await sql`
-    UPDATE facturen SET
-      regels = ${JSON.stringify([await voorschotRegel(voorschot, eind.factuurnummer, bedrag, btw)])}::jsonb,
-      btw_pct = ${btw}, betaling_50_50 = FALSE, bijgewerkt_op = NOW()
-    WHERE id = ${voorschot.id}
-  `
-  await sql`
-    UPDATE facturen SET
-      regels = ${JSON.stringify([...regels, aftrekRegel(voorschot.factuurnummer, bedrag, btw)])}::jsonb,
-      bijgewerkt_op = NOW()
-    WHERE id = ${eind.id}
-  `
+  const eindVast = !!vastReden(eind)
+  const voorschotVast = !!vastReden(voorschot)
+  // Zelfde doelbedrag als in controleerSplitsing: de helft, of wat op de vaste factuur staat
+  const bedrag = eindVast ? r2(-subtotaal(alsLijst(eind.regels).filter(isAftrekRegel)))
+    : voorschotVast ? r2(subtotaal(alsLijst(voorschot.regels)))
+    : r2(subtotaal(regels) / 2)
+
+  // De voorwaarden staan ook in de WHERE: een factuur die intussen betaald is of naar Moneybird ging, blijft onaangeroerd
+  const bijgewerkt = new Set<number>()
+  if (!voorschotVast) {
+    const r = await sql`
+      UPDATE facturen SET
+        regels = ${JSON.stringify([await voorschotRegel(voorschot, eind.factuurnummer, bedrag, btw)])}::jsonb,
+        btw_pct = ${btw}, betaling_50_50 = FALSE, bijgewerkt_op = NOW()
+      WHERE id = ${voorschot.id} AND moneybird_id IS NULL AND status <> 'betaald'
+      RETURNING id
+    `
+    if (!r[0]) throw new Error('Herstellen kan niet: de voorschotfactuur is intussen betaald of naar Moneybird gestuurd. Herlaad de pagina.')
+    bijgewerkt.add(voorschot.id)
+  }
+  if (!eindVast) {
+    const r = await sql`
+      UPDATE facturen SET
+        regels = ${JSON.stringify([...regels, aftrekRegel(voorschot.factuurnummer, bedrag, btw)])}::jsonb,
+        bijgewerkt_op = NOW()
+      WHERE id = ${eind.id} AND moneybird_id IS NULL AND status <> 'betaald'
+      RETURNING id
+    `
+    if (r[0]) bijgewerkt.add(eind.id)
+  }
   await zetEindfactuurMeeOpen(voorschot.id)
-  return { voorschotId: voorschot.id as number, eindId: eind.id as number }
+  return {
+    voorschotId: voorschot.id as number,
+    eindId: eind.id as number,
+    gewijzigd: c.wijzigingen.filter(w => bijgewerkt.has(w.id)),
+  }
 }
 
 /**

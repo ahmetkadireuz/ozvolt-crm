@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { splitsInVoorschot, maakSplitsingOngedaan, herstelSplitsing } from '@/lib/facturen'
+import { vervangTikkieNaBedragwijziging } from '@/lib/tikkie'
 
 // 50/50 = voorschotfactuur (50%) + eindfactuur (rest). Twee echte facturen, elk één keer in Moneybird.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -17,6 +18,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // Scheefgelopen splitsing (voorschot niet precies de helft) in één stap rechtzetten
     if (body?.herstel) {
       const r = await herstelSplitsing(factuurId)
+      // Bedrag gewijzigd: de oude Tikkie klopt niet meer; meteen een nieuwe voor het juiste bedrag
+      for (const w of r.gewijzigd) await vervangTikkieNaBedragwijziging(w.id)
       return NextResponse.json({ ok: true, ...r })
     }
     if (enabled) {
