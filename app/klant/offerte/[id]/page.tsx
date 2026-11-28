@@ -10,6 +10,7 @@ import { offerteBetaling } from '@/lib/offerte-betalen'
 import OfferteDocument, { offerteTotalen } from '@/components/OfferteDocument'
 import SignForm from '@/components/OfferteSignForm'
 import OfferteGeopendMelder from '@/components/OfferteGeopendMelder'
+import { offerteFonts } from '@/lib/offerte-fonts'
 import crypto from 'crypto'
 
 export default async function KlantOffertePagina({ params }: { params: Promise<{ id: string }> }) {
@@ -38,7 +39,7 @@ export default async function KlantOffertePagina({ params }: { params: Promise<{
   const betaling = isGeaccepteerd ? await offerteBetaling(o).catch(err => { console.error('[offerte betaling]', err); return null }) : null
 
   return (
-    <div>
+    <div className={offerteFonts}>
       <OfferteGeopendMelder token={o.accept_token} />
       <a href="/klant/dashboard" className="kp-terug">← Terug naar overzicht</a>
       <OfferteDocument
