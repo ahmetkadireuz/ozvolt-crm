@@ -7,6 +7,9 @@ const NAVY = '#1b2d4a'
 const GREEN = '#1a7a3c'
 const ROOD = '#c62828' // hoofdschakelaar
 
+// Navy vlak als SVG: wordt ook afgedrukt als de browser achtergrondkleuren weglaat (o.a. iPhone/iPad)
+const VLAK = `<svg class="vlak" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><rect width="10" height="10" fill="${NAVY}"/></svg>`
+
 export function esc(v: unknown): string {
   return String(v ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -45,7 +48,7 @@ export function kastSvg(kast: Kast): string {
   const modW = (W - 2 * PAD - 8) / eenheden
   const H = 2 * PAD + rijen.length * RIJ_H + (rijen.length - 1) * GAT
 
-  let uit = `<rect x="0.75" y="0.75" width="${W - 1.5}" height="${H - 1.5}" rx="10" fill="#f6f8fb" stroke="#c8d3e1" stroke-width="1.5"/>`
+  let uit = `<rect x="0.75" y="0.75" width="${W - 1.5}" height="${H - 1.5}" rx="10" fill="#f6f8fb" stroke="${NAVY}" stroke-width="1.5"/>`
 
   rijen.forEach((rij, r) => {
     const y = PAD + r * (RIJ_H + GAT)
@@ -151,26 +154,28 @@ export function groepenverklaringHtml({ form, kast, klantNaam, klusNaam, logoSrc
     body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; font-size: 9.5pt; line-height: 1.4; color: #0f172a; background: #eef1f6; -webkit-font-smoothing: antialiased; }
     .page { width: 210mm; max-width: 100%; margin: 20px auto; background: #fff; padding: 11mm 13mm; box-shadow: 0 10px 40px rgba(15,23,42,.1); }
 
-    .header { background: ${NAVY}; border-top: 4px solid ${GREEN}; border-radius: 8px; padding: 11px 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-    .header img { height: 30px; width: auto; display: block; }
+    .vlak { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .header > *:not(.vlak), .footer > *:not(.vlak) { position: relative; }
+    .header { position: relative; overflow: hidden; background: ${NAVY}; border-top: 5px solid ${GREEN}; border-radius: 8px; padding: 13px 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .header img { height: 34px; width: auto; display: block; }
     .header .merk { color: #fff; font-size: 14pt; font-weight: 800; }
     .header-meta { text-align: right; }
     .header-type { font-size: 15pt; font-weight: 800; color: #fff; letter-spacing: -.2px; line-height: 1.15; }
     .header-sub { font-size: 7.5pt; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.6); margin-top: 2px; }
 
-    .sec { font-size: 7.5pt; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #64748b; margin: 11px 0 5px; }
-    .gegevens { border: 1px solid #e3e9f1; border-radius: 8px; padding: 8px 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px 16px; }
+    .sec { font-size: 7.5pt; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: ${NAVY}; margin: 11px 0 5px; padding-left: 7px; border-left: 3px solid ${GREEN}; line-height: 1.2; }
+    .gegevens { border: 1px solid #c8d3e1; border-radius: 8px; padding: 8px 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px 16px; }
     .veld { min-width: 0; }
     .veld.breed { grid-column: span 2; }
     .veld.vol { grid-column: 1 / -1; }
     .veld label { display: block; font-size: 7pt; color: #64748b; }
-    .veld span { display: block; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
+    .veld span { display: block; font-weight: 600; color: ${NAVY}; overflow-wrap: anywhere; white-space: pre-line; }
 
     .kast { break-inside: avoid; }
-    .sec small { font-size: 7.5pt; font-weight: 500; letter-spacing: 0; text-transform: none; margin-left: 6px; }
+    .sec small { color: #64748b; font-size: 7.5pt; font-weight: 500; letter-spacing: 0; text-transform: none; margin-left: 6px; }
 
     .lijst { width: 100%; border-collapse: collapse; font-size: 9pt; }
-    .lijst th { text-align: left; font-size: 7pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #64748b; padding: 4px 8px; border-bottom: 1.5px solid ${NAVY}; }
+    .lijst th { text-align: left; font-size: 7pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: ${NAVY}; padding: 4px 8px; border-bottom: 2px solid ${NAVY}; }
     .lijst td { padding: 3px 8px; border-bottom: 1px solid #e3e9f1; vertical-align: top; overflow-wrap: anywhere; }
     .lijst tr { break-inside: avoid; }
     .lijst .nr { width: 38px; font-weight: 800; color: ${NAVY}; white-space: nowrap; }
@@ -181,13 +186,13 @@ export function groepenverklaringHtml({ form, kast, klantNaam, klusNaam, logoSrc
     .lijst-2 .lijst td, .lijst-2 .lijst th { padding: 2.5px 5px; }
     .leeg { color: #64748b; font-style: italic; }
 
-    .verklaring { break-inside: avoid; border: 1px solid #e3e9f1; border-left: 3px solid ${GREEN}; border-radius: 8px; background: #f6f8fb; padding: 9px 14px; }
+    .verklaring { break-inside: avoid; border: 1px solid #c8d3e1; border-left: 4px solid ${GREEN}; border-radius: 8px; background: #f6f8fb; padding: 9px 14px; }
     .ondertekening { break-inside: avoid; margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
     .ondertekening b { display: block; font-size: 9pt; color: ${NAVY}; }
-    .lijn { height: 32px; border-bottom: 1.2px solid #0f172a; margin-bottom: 5px; }
+    .lijn { height: 32px; border-bottom: 1.5px solid ${NAVY}; margin-bottom: 5px; }
     .ondertekening small { font-size: 8pt; color: #64748b; }
-    .footer { margin-top: 10px; padding-top: 7px; border-top: 1px solid #e3e9f1; font-size: 7.5pt; color: #64748b; text-align: center; }
-    .footer b { color: ${NAVY}; }
+    .footer { position: relative; overflow: hidden; margin-top: 12px; padding: 6px 14px; border-radius: 6px; border-bottom: 3px solid ${GREEN}; background: ${NAVY}; font-size: 7.5pt; color: rgba(255,255,255,.8); text-align: center; }
+    .footer b { color: #fff; }
 
     @media print {
       body { background: #fff; }
@@ -204,6 +209,7 @@ export function groepenverklaringHtml({ form, kast, klantNaam, klusNaam, logoSrc
 <div class="page">
 
   <div class="header">
+    ${VLAK}
     <img src="${esc(logoSrc)}" alt="Ozvolt Elektrotechniek" onerror="this.outerHTML='<span class=&quot;merk&quot;>Ozvolt Elektrotechniek</span>'">
     <div class="header-meta">
       <div class="header-type">Groepenverklaring</div>
@@ -217,11 +223,11 @@ export function groepenverklaringHtml({ form, kast, klantNaam, klusNaam, logoSrc
     ${veld('Klus', ofStreep(klusNaam, 120))}
     <div class="veld breed"><label>Installatieadres</label><span>${[esc(tekst(form.adres, 120)), esc(plaatsRegel)].filter(Boolean).join(', ') || '—'}</span></div>
     ${veld('Installatiedatum', esc(datum))}
-    <div class="veld breed"><label>Installateur</label><span>${esc(installateur) || '—'}</span></div>
-    ${veld('Aantal groepen', String(aantalGroepen))}
+    ${veld('Installateur', esc(installateur) || '—')}
     ${veld('Aansluiting', ofStreep(form.aansluiting, 20))}
     ${veld('Hoofdzekering', hoofdzekering ? `${esc(hoofdzekering)} A` : '—')}
     <div class="veld breed"><label>Aardlekbeveiliging</label><span>${esc(aardlekTekst)}</span></div>
+    ${veld('Aantal groepen', String(aantalGroepen))}
     ${opmerkingen ? `<div class="veld vol"><label>Opmerkingen</label><span>${esc(opmerkingen)}</span></div>` : ''}
   </div>
 
@@ -253,7 +259,8 @@ export function groepenverklaringHtml({ form, kast, klantNaam, klusNaam, logoSrc
   </div>
 
   <div class="footer">
-    <b>Ozvolt Elektrotechniek</b> · KVK 99837366 · BTW NL005413208B33 · 06 449 98 789 · info@ozvoltelektro.nl
+    ${VLAK}
+    <span><b>Ozvolt Elektrotechniek</b> · KVK 99837366 · BTW NL005413208B33 · 06 449 98 789 · info@ozvoltelektro.nl</span>
   </div>
 
 </div>
