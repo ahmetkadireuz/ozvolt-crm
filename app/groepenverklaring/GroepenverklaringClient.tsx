@@ -17,7 +17,7 @@ export default function GroepenverklaringClient({ klanten, klussen }: { klanten:
   const [form, setForm] = useState({
     klant_id: '', klus_id: '', adres: '', postcode: '', plaats: '',
     installatiedatum: new Date().toISOString().slice(0, 10),
-    installateurNaam: 'Ahmed Öz', installateurCertificaat: 'NEN 1010 / NEN 3140 / VCA',
+    installateurNaam: 'Ahmed Öz',
     aansluiting: '1-fase', hoofdzekering: '25',
     opmerkingen: '',
   })
@@ -101,6 +101,12 @@ export default function GroepenverklaringClient({ klanten, klussen }: { klanten:
                   <label className="form-label">Plaats</label>
                   <input className="form-ctrl" value={form.plaats} onChange={e => setForm(f => ({ ...f, plaats: e.target.value }))} placeholder="Culemborg" />
                 </div>
+              </div>
+              <div>
+                <label className="form-label">Installateur</label>
+                <input className="form-ctrl" list="gk-installateurs" value={form.installateurNaam} maxLength={80}
+                  onChange={e => setForm(f => ({ ...f, installateurNaam: e.target.value }))} placeholder="Naam installateur" />
+                <datalist id="gk-installateurs"><option value="Ahmed Öz" /></datalist>
               </div>
               <div>
                 <label className="form-label">Installatiedatum</label>
@@ -360,6 +366,11 @@ function KastEditor({ kast, setKast, onAansluiting }: {
           )
         })}
         {kast.length === 0 && <div className="gk-rij-leeg" style={{ position: 'static', padding: 16 }}>Nog geen rijen. Voeg een rij toe of kies een startindeling.</div>}
+        {kast.length < MAX_RIJEN && (
+          <button type="button" className="gk-rij-erbij" onClick={voegRijToe}>
+            <Icon name="plus" size={16} />Rij toevoegen
+          </button>
+        )}
       </div>
 
       {/* Gekozen component invullen */}
@@ -421,9 +432,6 @@ function KastEditor({ kast, setKast, onAansluiting }: {
           ))}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={voegRijToe} disabled={kast.length >= MAX_RIJEN}>
-            <Icon name="plus" size={14} />Rij toevoegen
-          </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setKast(k => automatischNummeren(k))}>
             <Icon name="refresh" size={14} />Automatisch nummeren
           </button>

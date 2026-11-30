@@ -684,7 +684,8 @@ textarea.form-ctrl { resize: vertical; min-height: 90px; }
   font-size: .5rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
   white-space: nowrap; overflow: hidden; background: var(--tint-gray-bg); color: var(--text-2);
 }
-.gk-hoofdschakelaar .gk-band { background: #1b2d4a; color: #fff; }
+.gk-hoofdschakelaar .gk-band { background: #c62828; color: #fff; }
+.gk-hoofdschakelaar .gk-hendel { background: #c62828; }
 .gk-aardlek .gk-band { background: #1a7a3c; color: #fff; }
 .gk-aardlekautomaat .gk-band { background: var(--tint-green-bg); color: var(--tint-green); }
 .gk-kookgroep .gk-band { background: var(--tint-blue-bg); color: var(--tint-blue); }
@@ -710,3 +711,9 @@ textarea.form-ctrl { resize: vertical; min-height: 90px; }
   .gk-bewerk-grid { grid-template-columns: 1fr 1fr; }
   .gk-bewerk-grid .gk-breed { grid-column: 1 / -1; }
 }
+.gk-rij-erbij {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px;
+  border: 1.5px dashed var(--line-strong); border-radius: 8px; background: transparent;
+  color: var(--text-2); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer;
+}
+.gk-rij-erbij:hover { border-color: var(--accent); color: var(--accent); }

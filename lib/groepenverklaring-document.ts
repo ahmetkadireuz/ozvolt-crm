@@ -5,6 +5,7 @@ import { Kast, KastComponent, RIJ_MODULES, SOORTEN, formatPostcode, isGroep, rij
 
 const NAVY = '#1b2d4a'
 const GREEN = '#1a7a3c'
+const ROOD = '#c62828' // hoofdschakelaar
 
 export function esc(v: unknown): string {
   return String(v ?? '')
@@ -30,7 +31,7 @@ function datumTekst(v: unknown): string {
 
 // ── Kasttekening ─────────────────────────────────────────
 const KLEUR: Record<string, { band: string; bandTekst: string }> = {
-  hoofdschakelaar: { band: NAVY, bandTekst: '#fff' },
+  hoofdschakelaar: { band: ROOD, bandTekst: '#fff' },
   aardlek:         { band: GREEN, bandTekst: '#fff' },
   automaat:        { band: '#e3e9f1', bandTekst: NAVY },
   kookgroep:       { band: '#c9d5e6', bandTekst: NAVY },
@@ -73,7 +74,7 @@ function moduleSvg(c: KastComponent, x: number, y: number, w: number, h: number)
   const nummer = kort(c.nummer, Math.floor((w - 6) / 10.5))
   const waarde = kort(c.waarde, Math.floor((w - 4) / 3.9))
   const label = kort(SOORTEN[c.soort].kort.toUpperCase(), Math.floor((w - 4) / 4.1))
-  const hendel = c.soort === 'aardlek' || c.soort === 'aardlekautomaat' ? GREEN : NAVY
+  const hendel = c.soort === 'hoofdschakelaar' ? ROOD : c.soort === 'aardlek' || c.soort === 'aardlekautomaat' ? GREEN : NAVY
   return `<g>
     <rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" fill="#fff" stroke="${NAVY}" stroke-width="1.2"/>
     <path d="M${f(x + 0.6)} ${f(y + 11)}V${f(y + 4)}a3.4 3.4 0 0 1 3.4-3.4H${f(x + w - 4)}a3.4 3.4 0 0 1 3.4 3.4V${f(y + 11)}Z" fill="${k.band}"/>
@@ -206,7 +207,7 @@ export function groepenverklaringHtml({ form, kast, klantNaam, klusNaam, logoSrc
     <img src="${esc(logoSrc)}" alt="Ozvolt Elektrotechniek" onerror="this.outerHTML='<span class=&quot;merk&quot;>Ozvolt Elektrotechniek</span>'">
     <div class="header-meta">
       <div class="header-type">Groepenverklaring</div>
-      <div class="header-sub">Elektrische installatie · NEN 1010</div>
+      <div class="header-sub">Elektrische installatie</div>
     </div>
   </div>
 
@@ -216,12 +217,11 @@ export function groepenverklaringHtml({ form, kast, klantNaam, klusNaam, logoSrc
     ${veld('Klus', ofStreep(klusNaam, 120))}
     <div class="veld breed"><label>Installatieadres</label><span>${[esc(tekst(form.adres, 120)), esc(plaatsRegel)].filter(Boolean).join(', ') || '—'}</span></div>
     ${veld('Installatiedatum', esc(datum))}
-    ${veld('Installateur', esc(installateur) || '—')}
-    <div class="veld breed"><label>Certificering</label><span>${ofStreep(form.installateurCertificaat, 120)}</span></div>
+    <div class="veld breed"><label>Installateur</label><span>${esc(installateur) || '—'}</span></div>
+    ${veld('Aantal groepen', String(aantalGroepen))}
     ${veld('Aansluiting', ofStreep(form.aansluiting, 20))}
     ${veld('Hoofdzekering', hoofdzekering ? `${esc(hoofdzekering)} A` : '—')}
-    ${veld('Aardlekbeveiliging', esc(aardlekTekst))}
-    ${veld('Aantal groepen', String(aantalGroepen))}
+    <div class="veld breed"><label>Aardlekbeveiliging</label><span>${esc(aardlekTekst)}</span></div>
     ${opmerkingen ? `<div class="veld vol"><label>Opmerkingen</label><span>${esc(opmerkingen)}</span></div>` : ''}
   </div>
 
@@ -235,7 +235,7 @@ export function groepenverklaringHtml({ form, kast, klantNaam, klusNaam, logoSrc
 
   <div class="sec">Verklaring</div>
   <div class="verklaring">
-    Ondergetekende verklaart dat de elektrische installatie op bovengenoemd adres is aangelegd volgens NEN 1010
+    Ondergetekende verklaart dat de elektrische installatie op bovengenoemd adres vakkundig is aangelegd
     en bij oplevering is gecontroleerd en veilig bevonden.
   </div>
 
