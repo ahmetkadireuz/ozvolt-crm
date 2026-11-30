@@ -641,3 +641,79 @@ textarea.form-ctrl { resize: vertical; min-height: 90px; }
 .badge-vervangen        { background: var(--tint-gray-bg); color: var(--tint-gray); text-decoration: line-through; }
 /* Concept-offerte aangemaakt door de offertebot (offertes.aangemaakt_door = 'bot') */
 .badge-bot              { background: var(--tint-purple-bg); color: var(--tint-purple); }
+
+/* ── Groepenverklaring: meterkast-sjabloon ───────────── */
+.gk-layout { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .gk-layout { grid-template-columns: minmax(0, 1fr); } }
+.gk-kast {
+  background: var(--surface-mute); border: 1.5px solid var(--line-strong); border-radius: 12px;
+  padding: 10px; display: flex; flex-direction: column; gap: 10px;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.gk-rij-kop { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.gk-rij-naam, .gk-rij-x { background: none; border: none; font: inherit; cursor: pointer; color: var(--text-mute); padding: 2px; }
+.gk-rij-naam { font-size: .7rem; font-weight: 600; text-align: left; }
+.gk-rij-naam[aria-pressed="true"] { color: var(--accent); }
+.gk-rij-x { display: inline-flex; border-radius: 6px; padding: 4px; }
+.gk-rij-x:hover { color: var(--red); background: var(--soft-red); }
+.gk-vol { color: var(--tint-orange); }
+.gk-rij {
+  position: relative; display: flex; height: 92px; padding: 5px 4px; border-radius: 8px;
+  background:
+    linear-gradient(to bottom, transparent calc(50% - 8px), var(--line-strong) calc(50% - 8px), var(--line-strong) calc(50% + 8px), transparent calc(50% + 8px)),
+    var(--line);
+  outline: 2px solid transparent; outline-offset: 1px;
+}
+.gk-rij.actief { outline-color: var(--accent); }
+.gk-rij-leeg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: .76rem; color: var(--text-mute); text-align: center; }
+.gk-comp {
+  position: relative; flex: 0 0 auto; min-width: 0; height: 100%; padding: 0 1px;
+  background: none; border: none; font: inherit; color: var(--text);
+  cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.gk-comp:focus-visible { outline: none; }
+.gk-comp-in {
+  height: 100%; display: flex; flex-direction: column; align-items: center; overflow: hidden;
+  background: var(--surface); border: 1.5px solid var(--text-2); border-radius: 6px;
+}
+.gk-comp.gekozen .gk-comp-in, .gk-comp:focus-visible .gk-comp-in { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.gk-comp.sleept { z-index: 5; cursor: grabbing; opacity: .9; }
+.gk-comp.sleept .gk-comp-in { box-shadow: 0 8px 22px rgba(15, 23, 42, .3); }
+.gk-band {
+  align-self: stretch; height: 15px; flex-shrink: 0; line-height: 15px; text-align: center;
+  font-size: .5rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; background: var(--tint-gray-bg); color: var(--text-2);
+}
+.gk-hoofdschakelaar .gk-band { background: #c62828; color: #fff; }
+.gk-hoofdschakelaar .gk-hendel { background: #c62828; }
+.gk-aardlek .gk-band { background: #1a7a3c; color: #fff; }
+.gk-aardlekautomaat .gk-band { background: var(--tint-green-bg); color: var(--tint-green); }
+.gk-kookgroep .gk-band { background: var(--tint-blue-bg); color: var(--tint-blue); }
+.gk-nr { font-size: 1.05rem; font-weight: 800; line-height: 1; margin-top: 9px; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.gk-waarde { font-size: .6rem; font-weight: 600; color: var(--text-mute); margin-top: 4px; max-width: 100%; padding: 0 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gk-hendel { width: 12px; height: 11px; border-radius: 3px; background: var(--text-2); margin-top: auto; margin-bottom: 6px; flex-shrink: 0; }
+.gk-aardlek .gk-hendel, .gk-aardlekautomaat .gk-hendel { background: #1a7a3c; }
+.gk-leeg .gk-comp-in { background: transparent; border-style: dashed; border-color: var(--text-soft); }
+.gk-leeg .gk-band { background: transparent; }
+.gk-marker { position: relative; flex: 0 0 0; width: 0; }
+.gk-marker::before { content: ''; position: absolute; top: -3px; bottom: -3px; left: -2px; width: 4px; border-radius: 2px; background: var(--green); z-index: 4; }
+.gk-bewerk { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-mute); }
+.gk-bewerk-grid { display: grid; grid-template-columns: 90px 1fr 2fr; gap: 10px; }
+.gk-bewerk-grid .gk-breed { min-width: 0; }
+.gk-bewerk-grid > .gk-breed:last-child { grid-column: 1 / -1; }
+@media (max-width: 768px) {
+  .gk-kast { padding: 8px; }
+  .gk-rij { padding: 4px 2px; height: 84px; }
+  .gk-band { font-size: 0; height: 10px; }
+  .gk-nr { font-size: .84rem; margin-top: 8px; }
+  .gk-waarde { font-size: .5rem; padding: 0; text-overflow: clip; }
+  .gk-hendel { width: 10px; height: 9px; }
+  .gk-bewerk-grid { grid-template-columns: 1fr 1fr; }
+  .gk-bewerk-grid .gk-breed { grid-column: 1 / -1; }
+}
+.gk-rij-erbij {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px;
+  border: 1.5px dashed var(--line-strong); border-radius: 8px; background: transparent;
+  color: var(--text-2); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer;
+}
+.gk-rij-erbij:hover { border-color: var(--accent); color: var(--accent); }
