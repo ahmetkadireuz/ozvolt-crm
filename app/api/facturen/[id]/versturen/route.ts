@@ -5,7 +5,7 @@ import { sendMail, factuurMailHtml } from '@/lib/mail'
 import { genereerFactuurPDF } from '@/lib/pdf-factuur'
 import { zorgVoorMoneybirdFactuur } from '@/lib/moneybird-sync'
 import { idealAan } from '@/lib/betalen'
-import { tikkieAan, zorgVoorTikkie } from '@/lib/tikkie'
+import { ensureTikkieKolommen, tikkieLinkVoorKlant } from '@/lib/tikkie'
 import { betaalProvider } from '@/lib/betalen'
 import { raboBetaalLink } from '@/lib/betaalpogingen'
 import { zetEindfactuurMeeOpen } from '@/lib/facturen'
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // 50/50: met de voorschotfactuur wordt ook de eindfactuur zichtbaar en te betalen in het klantportaal
   await zetEindfactuurMeeOpen(factuurId)
 
-  // Tikkie voor het bedrag van déze (deel)factuur. Mislukt het, dan versturen we zonder Tikkie.
+  // Betaallink voor déze (deel)factuur: Rabo-link, of (overschrijving) alleen een al bestaande Tikkie
   let tikkieUrl: string | null = null
   let tikkieFout: string | null = null
   const oudeStijl5050 = !!factuur.betaling_50_50 && (factuur.soort ?? 'normaal') === 'normaal'
@@ -54,20 +54,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       tikkieFout = err instanceof Error ? err.message : String(err)
       console.error('[betaallink bij versturen]', tikkieFout)
     }
-  } else if (!rabo && tikkieAan() && !oudeStijl5050 && totalen.inclBtw > 0) {
-    try {
-      tikkieUrl = (await zorgVoorTikkie(factuurId)).url
-    } catch (err) {
-      tikkieFout = err instanceof Error ? err.message : String(err)
-      console.error('[tikkie bij versturen]', tikkieFout)
-      await sql`
-        INSERT INTO admin_notifications (type, titel, bericht, link)
-        VALUES ('tikkie_fout', ${`Tikkie niet aangemaakt: ${factuur.factuurnummer}`},
-          ${`De factuur is verstuurd zonder Tikkie-link (${tikkieFout}). Maak hem eventueel opnieuw aan op het factuurscherm.`},
-          ${`/facturen/${factuurId}`})
-      `.catch(() => {})
-    }
+  } else if (!rabo && !oudeStijl5050 && totalen.inclBtw > 0) {
+    // Overschrijving: geen nieuwe Tikkie; alleen een al bestaande geldige Tikkie gaat nog mee
+    await ensureTikkieKolommen()
+    tikkieUrl = tikkieLinkVoorKlant({ ...factuur, status: 'verstuurd' })
   }
+
 
   // Genereer PDF bijlage
   let pdfBuffer: Buffer | null = null

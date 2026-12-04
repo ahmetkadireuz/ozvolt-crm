@@ -1,14 +1,16 @@
 import { betaalProvider } from '@/lib/betalen'
-import { tikkieLinkMetAanmaken } from '@/lib/tikkie'
+import { tikkieLinkVoorKlant } from '@/lib/tikkie'
 import { raboBetaalLink, ensureBetaalpogingen } from '@/lib/betaalpogingen'
 
 /* ============================================================
    "Betaallink voor factuur X" — één plek voor portaal, mail, PDF,
    offertepagina en factuurscherm.
 
-   BETAAL_PROVIDER=tikkie (standaard): Tikkie per (deel)factuur, zoals altijd.
+   BETAAL_PROVIDER=overschrijving (standaard): geen online betaalknop,
+     alleen IBAN + QR. Een al bestaande, nog geldige Tikkie wordt nog getoond.
    BETAAL_PROVIDER=rabo: vaste eigen link /betalen/<token>; de Rabo-order
-   wordt pas bij "Betalen" gemaakt voor het actuele factuurbedrag.
+     wordt pas bij "Betalen" gemaakt voor het actuele factuurbedrag.
+   Er worden nooit nieuwe Tikkies gemaakt.
    ============================================================ */
 
 export type BetaalSoort = 'tikkie' | 'rabo'
@@ -34,10 +36,11 @@ export async function betaalLinkVoorFactuur(f: any): Promise<Betaallink | null> 
       console.error('[betaallink rabo]', f?.factuurnummer, err instanceof Error ? err.message : err)
       return null
     })
-    return url ? { url, soort: 'rabo' } : null
+    if (url) return { url, soort: 'rabo' }
   }
-  const url = await tikkieLinkMetAanmaken(f)
-  return url ? { url, soort: 'tikkie' } : null
+  // Alleen een al bestaande, nog geldige Tikkie (bv. verstuurd vóór de overstap); nooit een nieuwe
+  const tikkie = tikkieLinkVoorKlant(f)
+  return tikkie ? { url: tikkie, soort: 'tikkie' } : null
 }
 
 /** Teksten per soort (knoppen in portaal, mail en PDF) */

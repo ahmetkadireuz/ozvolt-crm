@@ -65,13 +65,13 @@ export default function BedragAanpassen({ factuurId, factuur, blokkade, andere }
       `${formatEuro(incl(huidigEx))} → ${formatEuro(nieuw.incl)} incl. btw (${formatEuro(nieuw.ex)} ex.)\n` +
       `Correctieregel: "${omschrijving.trim()}" ${teken(nieuw.correctie)} ex. btw\n\n` +
       (andere ? `Factuur ${andere.factuurnummer} verandert niet. ` : '') +
-      'Een eerder aangemaakte Tikkie voor het oude bedrag wordt niet meer getoond; er komt een nieuwe voor het nieuwe bedrag.'
+      'Een eerder aangemaakte Tikkie voor het oude bedrag wordt niet meer getoond (er komt geen nieuwe Tikkie). De betaallink rekent met het nieuwe bedrag.'
     )) return
     stuur('POST', { bedrag: getal, inclBtw, omschrijving: omschrijving.trim() })
   }
 
   function verwijder() {
-    if (!confirm(`Correctie verwijderen? Factuur ${factuur.factuurnummer} wordt weer ${formatEuro(incl(basisEx))} incl. btw. Een Tikkie voor het huidige bedrag wordt vervangen.`)) return
+    if (!confirm(`Correctie verwijderen? Factuur ${factuur.factuurnummer} wordt weer ${formatEuro(incl(basisEx))} incl. btw. Een Tikkie voor het huidige bedrag wordt niet meer getoond.`)) return
     stuur('DELETE')
   }
 

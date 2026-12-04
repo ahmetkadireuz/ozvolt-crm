@@ -7,7 +7,7 @@ import CopyKnop from './CopyKnop'
 type Props = {
   env: { naam: string; aanwezig: boolean }[]
   omgeving: 'sandbox' | 'productie'
-  provider: 'tikkie' | 'rabo'
+  provider: 'overschrijving' | 'rabo'
   webhookUrl: string
 }
 
@@ -33,6 +33,7 @@ export default function RaboBlok({ env, omgeving, provider, webhookUrl }: Props)
     <div className="card" style={{ marginBottom: 16, borderLeft: '4px solid #cc0066' }}>
       <div className="section-label">Rabo Smart Pay (iDEAL | Wero)</div>
       <p style={{ fontSize: '.86rem', color: 'var(--text-2)', lineHeight: 1.7, margin: '0 0 12px' }}>
+        Standaard (<code>BETAAL_PROVIDER=overschrijving</code>) betaalt de klant alleen per overschrijving (IBAN + QR).
         Met <code>BETAAL_PROVIDER=rabo</code> krijgt elke (deel)factuur één vaste betaallink (<code>/betalen/…</code>).
         Pas als de klant op &quot;Betalen&quot; klikt maakt het CRM een Rabo-order voor het bedrag dat dan op de factuur staat.
         De webhook zet de factuur op betaald; de boeking in Moneybird loopt via de bankkoppeling.
@@ -52,7 +53,7 @@ export default function RaboBlok({ env, omgeving, provider, webhookUrl }: Props)
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '.82rem' }}>
           <span style={{ color: 'var(--text-mute)' }}>Actieve betaalknop:</span>
-          <strong style={{ color: provider === 'rabo' ? '#cc0066' : 'var(--text)' }}>{provider === 'rabo' ? 'Rabo (iDEAL | Wero)' : 'Tikkie'}</strong>
+          <strong style={{ color: provider === 'rabo' ? '#cc0066' : 'var(--text)' }}>{provider === 'rabo' ? 'Rabo (iDEAL | Wero)' : 'Alleen overschrijving (IBAN + QR)'}</strong>
         </div>
       </div>
 

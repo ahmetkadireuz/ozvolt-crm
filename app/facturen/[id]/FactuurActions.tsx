@@ -23,7 +23,7 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
     const res = await fetch(`/api/facturen/${factuurId}/versturen`, { method: 'POST' })
     const data = await res.json()
     if (data.ok) {
-      if (data.tikkie?.fout) alert('Factuur verstuurd, maar zonder Tikkie: ' + data.tikkie.fout)
+      if (data.tikkie?.fout) alert('Factuur verstuurd, maar zonder online betaallink: ' + data.tikkie.fout)
       updateStatus('verstuurd'); router.refresh()
     }
     else alert('Versturen mislukt: ' + (data.error ?? 'Onbekende fout'))
@@ -106,11 +106,9 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
             <Icon name="send" size={16} />
             Factuur versturen
           </button>
-          {rabo ? <RaboBlok factuurId={factuurId} rabo={rabo} /> : <TikkieBlok factuur={factuur} factuurId={factuurId} tikkie={tikkie} />}
-          {/* Na omschakelen naar Rabo: een eerder verstuurde Tikkie kan nog betaald worden */}
-          {rabo && factuur.tikkie_url && !factuur.tikkie_betaald_op && factuur.status !== 'betaald' && (
-            <div style={{ fontSize: '.72rem', color: 'var(--text-soft)' }}>Er staat nog een oude Tikkie open; die wordt via de Tikkie-webhook verwerkt als de klant hem betaalt.</div>
-          )}
+          {rabo && <RaboBlok factuurId={factuurId} rabo={rabo} />}
+          {/* Alleen voor een al bestaande Tikkie (verstuurd vóór de overstap); nieuwe Tikkies worden niet meer gemaakt */}
+          <TikkieBlok factuur={factuur} factuurId={factuurId} tikkie={tikkie} />
 
           {/* Moneybird boekhouden */}
           <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, marginTop: 2 }}>
@@ -328,17 +326,15 @@ function TikkieBlok({ factuur, factuurId, tikkie }: { factuur: any; factuurId: n
   const [fout, setFout] = useState<string | null>(null)
   const [gekopieerd, setGekopieerd] = useState(false)
   const betaaldViaTikkie = !!factuur.tikkie_betaald_op
-  const oudeStijl = !!factuur.betaling_50_50 && (factuur.soort ?? 'normaal') === 'normaal'
 
-  async function actie(soort: 'aanmaken' | 'nieuw' | 'controleren') {
-    if (soort === 'nieuw' && !confirm('Nieuwe Tikkie aanmaken? De klant krijgt dan de nieuwe link in portaal en PDF; een eerder verstuurde link blijft bij Tikkie nog werken tot hij verloopt.')) return
+  async function actie(soort: 'controleren') {
     setBezig(soort)
     setFout(null)
     try {
       const res = await fetch(`/api/facturen/${factuurId}/tikkie`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(soort === 'controleren' ? { actie: 'controleren' } : { actie: 'aanmaken', nieuw: soort === 'nieuw' }),
+        body: JSON.stringify({ actie: soort }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) setFout(data.error ?? 'Tikkie fout')
@@ -357,10 +353,12 @@ function TikkieBlok({ factuur, factuurId, tikkie }: { factuur: any; factuurId: n
     setTimeout(() => setGekopieerd(false), 2000)
   }
 
-  if (!tikkie.aan) {
+  // Tikkie wordt niet meer gebruikt: alleen tonen als deze factuur al een Tikkie heeft
+  if (!factuur.tikkie_url && !betaaldViaTikkie) return null
+  if (!tikkie.aan && !betaaldViaTikkie) {
     return (
       <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, marginTop: 2, fontSize: '.75rem', color: 'var(--text-soft)', fontStyle: 'italic' }}>
-        Tikkie niet geconfigureerd
+        Er staat een oude Tikkie op deze factuur, maar de Tikkie-koppeling is niet meer ingesteld
       </div>
     )
   }
@@ -385,30 +383,17 @@ function TikkieBlok({ factuur, factuurId, tikkie }: { factuur: any; factuurId: n
               <Icon name="refresh" size={14} />
               {bezig === 'controleren' ? 'Bezig…' : 'Betaling controleren'}
             </button>
-            <button type="button" className="btn btn-ghost btn-sm" style={{ flex: 1, justifyContent: 'center' }} onClick={() => actie('nieuw')} disabled={!!bezig || factuur.status === 'betaald'}>
-              {bezig === 'nieuw' ? 'Bezig…' : 'Nieuwe Tikkie'}
-            </button>
           </div>
         </>
-      ) : oudeStijl ? (
-        <div style={{ fontSize: '.75rem', color: 'var(--text-soft)', fontStyle: 'italic' }}>
-          Geen Tikkie bij de oude 50/50-werkwijze (twee termijnen op één factuur)
-        </div>
       ) : (
         <>
-          {factuur.tikkie_url && (
-            <div style={{ fontSize: '.72rem', color: 'var(--tint-amber)', fontWeight: 700 }}>
-              Tikkie verlopen of bedrag gewijzigd — maak een nieuwe aan
-            </div>
-          )}
-          <button type="button" className="btn btn-ghost btn-sm" style={{ width: '100%', justifyContent: 'center' }}
-            onClick={() => actie(factuur.tikkie_url ? 'nieuw' : 'aanmaken')} disabled={!!bezig || factuur.status === 'betaald'}>
-            <Icon name="payments" size={14} />
-            {bezig ? 'Bezig…' : factuur.tikkie_url ? 'Nieuwe Tikkie' : 'Tikkie aanmaken'}
+          <div style={{ fontSize: '.72rem', color: 'var(--tint-amber)', fontWeight: 700 }}>
+            Oude Tikkie verlopen of bedrag gewijzigd — wordt niet meer getoond (er komt geen nieuwe Tikkie)
+          </div>
+          <button type="button" className="btn btn-ghost btn-sm" style={{ width: '100%', justifyContent: 'center' }} onClick={() => actie('controleren')} disabled={!!bezig}>
+            <Icon name="refresh" size={14} />
+            {bezig ? 'Bezig…' : 'Betaling oude Tikkie controleren'}
           </button>
-          {factuur.status === 'concept' && !factuur.tikkie_url && (
-            <div style={{ fontSize: '.7rem', color: 'var(--text-soft)' }}>Wordt ook automatisch aangemaakt bij versturen.</div>
-          )}
         </>
       )}
       {fout && <div style={{ fontSize: 12, color: '#dc2626' }}>{fout}</div>}

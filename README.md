@@ -78,11 +78,15 @@ Alles heeft `is_demo = TRUE`: nooit mailen, geen Tikkie, niet naar Moneybird, ni
 
 ## Betalen: Rabo Smart Pay (OnlineKassa)
 
-Schakelaar `BETAAL_PROVIDER` = `tikkie` (standaard, alles zoals hierboven) of `rabo`.
+Schakelaar `BETAAL_PROVIDER` = `overschrijving` (standaard: geen online knop, alleen IBAN + QR) of `rabo`.
+
+**Tikkie wordt niet meer gebruikt.** In geen enkele stand worden nog nieuwe Tikkies gemaakt (niet bij versturen,
+openen van portaal/PDF, splitsen of een bedragcorrectie; de knoppen zijn weg). Een al bestaande, nog geldige Tikkie
+wordt nog getoond en via `/api/webhooks/tikkie` + de cron verwerkt. De Tikkie-code wordt later opgeruimd.
 
 | Variabele | Betekenis |
 |---|---|
-| `BETAAL_PROVIDER` | `tikkie` of `rabo` |
+| `BETAAL_PROVIDER` | `overschrijving` (standaard) of `rabo` |
 | `RABO_SMARTPAY_OMGEVING` | `sandbox` (standaard) of `productie` |
 | `RABO_SMARTPAY_REFRESH_TOKEN` | Refresh token uit het Smart Pay Dashboard |
 | `RABO_SMARTPAY_SIGNING_KEY` | Signing key uit het Smart Pay Dashboard (webhook-handtekening) |

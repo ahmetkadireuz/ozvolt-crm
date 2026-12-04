@@ -69,10 +69,13 @@ export async function linkQrSvg(url: string) {
 }
 
 /**
- * Welke betaalknop klanten krijgen: 'tikkie' (standaard, ABN AMRO Tikkie per factuur) of
- * 'rabo' (Rabo Smart Pay OnlineKassa via een eigen betaallink /betalen/<token>).
- * Env: BETAAL_PROVIDER. Openstaande Tikkies blijven ook na omschakelen via de Tikkie-webhook verwerkt.
+ * Welke betaalmogelijkheid klanten krijgen (env BETAAL_PROVIDER):
+ * - 'overschrijving' (standaard): geen online betaalknop, alleen IBAN + QR-overschrijving;
+ * - 'rabo': Rabo Smart Pay OnlineKassa via een eigen betaallink /betalen/<token>.
+ * Tikkie wordt niet meer gebruikt: er worden in geen enkele stand nieuwe Tikkies gemaakt. Bestaande,
+ * nog geldige Tikkies worden wel nog getoond en via de Tikkie-webhook/cron verwerkt.
+ * (Een oude waarde 'tikkie' telt als 'overschrijving'.)
  */
-export function betaalProvider(): 'tikkie' | 'rabo' {
-  return (process.env.BETAAL_PROVIDER ?? '').trim().toLowerCase() === 'rabo' ? 'rabo' : 'tikkie'
+export function betaalProvider(): 'overschrijving' | 'rabo' {
+  return (process.env.BETAAL_PROVIDER ?? '').trim().toLowerCase() === 'rabo' ? 'rabo' : 'overschrijving'
 }
