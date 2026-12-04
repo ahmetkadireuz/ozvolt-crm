@@ -16,6 +16,9 @@ import SplitsingHerstellen from './SplitsingHerstellen'
 import BedragAanpassen from './BedragAanpassen'
 import RegelsUitOfferte from './RegelsUitOfferte'
 import { ensureTikkieKolommen, tikkieAan, tikkieGeldig } from '@/lib/tikkie'
+import { betaalProvider } from '@/lib/betalen'
+import { ensureBetaalpogingen, raboBetaalLink, nietTeBetalen } from '@/lib/betaalpogingen'
+import type { RaboInfo } from './FactuurActions'
 
 export const metadata: Metadata = { title: 'Factuur' }
 
@@ -54,6 +57,19 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
   // Voorschot-/eindfactuur: klopt het voorschot nog met de helft en met de aftrek op de eindfactuur?
   const splitsing = await splitsingControle(factuurId)
   const tikkie = { aan: tikkieAan(), geldig: tikkieGeldig(factuur) }
+  let rabo: RaboInfo | null = null
+  if (betaalProvider() === 'rabo') {
+    await ensureBetaalpogingen()
+    const pogingen = await sql`
+      SELECT id, merchant_order_id, bedrag_centen, status, aangemaakt_op, afgerond_op, fout
+      FROM betaalpogingen WHERE factuur_id = ${factuurId} ORDER BY id DESC LIMIT 8
+    `
+    rabo = {
+      link: await raboBetaalLink(factuur).catch(() => null),
+      reden: nietTeBetalen(factuur),
+      pogingen: JSON.parse(JSON.stringify(pogingen)),
+    }
+  }
   const mbConfigured = !!(process.env.MONEYBIRD_API_TOKEN && process.env.MONEYBIRD_ADMIN_ID)
 
   return (
@@ -101,7 +117,7 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
       <div className="detail-grid">
         {/* key: na splitsen/terugdraaien/herstellen het formulier opnieuw opbouwen, zodat het nooit oude regels terugschrijft */}
         <FactuurForm key={`${factuur.soort}-${factuur.gekoppelde_factuur_id ?? 0}-${factuur.bijgewerkt_op ?? ''}`} factuur={factuur} factuurId={factuurId} />
-        <FactuurActions factuur={factuur} factuurId={factuurId} totalen={totalen} mbConfigured={mbConfigured} tikkie={tikkie} />
+        <FactuurActions factuur={factuur} factuurId={factuurId} totalen={totalen} mbConfigured={mbConfigured} tikkie={tikkie} rabo={rabo} />
       </div>
     </div>
   )

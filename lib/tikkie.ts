@@ -1,5 +1,6 @@
 import { sql, berekenTotalen } from '@/lib/db'
 import { offerteNummer } from '@/lib/facturen'
+import { betaalProvider } from '@/lib/betalen'
 
 /* ============================================================
    Tikkie Zakelijk (ABN AMRO Tikkie API v2)
@@ -276,7 +277,8 @@ export async function zorgVoorTikkie(factuurId: number, opts: { forceer?: boolea
  * Faalt stil: tikkieLinkMetAanmaken maakt de nieuwe Tikkie anders alsnog bij het eerste bezoek.
  */
 export async function vervangTikkieNaBedragwijziging(factuurId: number): Promise<void> {
-  if (!tikkieAan()) return
+  // Met BETAAL_PROVIDER=rabo maken we geen nieuwe Tikkies meer (de betaallink rekent zelf met het actuele bedrag)
+  if (!tikkieAan() || betaalProvider() !== 'tikkie') return
   try {
     await ensureTikkieKolommen()
     const f = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]

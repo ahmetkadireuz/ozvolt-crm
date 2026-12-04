@@ -6,7 +6,7 @@ import { formatEuro } from '@/lib/utils'
 import Icon from '@/components/Icon'
 import PortaalOpenKnop from '@/components/PortaalOpenKnop'
 
-export default function FactuurActions({ factuur, factuurId, totalen, mbConfigured = false, tikkie = { aan: false, geldig: false } }: { factuur: any; factuurId: number; totalen: any; mbConfigured?: boolean; tikkie?: { aan: boolean; geldig: boolean } }) {
+export default function FactuurActions({ factuur, factuurId, totalen, mbConfigured = false, tikkie = { aan: false, geldig: false }, rabo = null }: { factuur: any; factuurId: number; totalen: any; mbConfigured?: boolean; tikkie?: { aan: boolean; geldig: boolean }; rabo?: RaboInfo | null }) {
   const router = useRouter()
 
   async function updateStatus(status: string) {
@@ -106,7 +106,11 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
             <Icon name="send" size={16} />
             Factuur versturen
           </button>
-          <TikkieBlok factuur={factuur} factuurId={factuurId} tikkie={tikkie} />
+          {rabo ? <RaboBlok factuurId={factuurId} rabo={rabo} /> : <TikkieBlok factuur={factuur} factuurId={factuurId} tikkie={tikkie} />}
+          {/* Na omschakelen naar Rabo: een eerder verstuurde Tikkie kan nog betaald worden */}
+          {rabo && factuur.tikkie_url && !factuur.tikkie_betaald_op && factuur.status !== 'betaald' && (
+            <div style={{ fontSize: '.72rem', color: 'var(--text-soft)' }}>Er staat nog een oude Tikkie open; die wordt via de Tikkie-webhook verwerkt als de klant hem betaalt.</div>
+          )}
 
           {/* Moneybird boekhouden */}
           <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, marginTop: 2 }}>
@@ -408,6 +412,62 @@ function TikkieBlok({ factuur, factuurId, tikkie }: { factuur: any; factuurId: n
         </>
       )}
       {fout && <div style={{ fontSize: 12, color: '#dc2626' }}>{fout}</div>}
+    </div>
+  )
+}
+
+export type RaboInfo = {
+  link: string | null
+  reden: string | null
+  pogingen: { id: number; merchant_order_id: string; bedrag_centen: number; status: string; aangemaakt_op: string; afgerond_op: string | null; fout: string | null }[]
+}
+
+const POGING_KLEUR: Record<string, string> = {
+  betaald: 'var(--tint-green)', afwijkend: '#dc2626', mislukt: '#dc2626', open: 'var(--tint-amber)',
+  aangemaakt: 'var(--tint-amber)', geannuleerd: 'var(--text-soft)', verlopen: 'var(--text-soft)', vervangen: 'var(--text-soft)',
+}
+
+// Rabo Smart Pay: vaste betaallink + overzicht van de betaalpogingen
+function RaboBlok({ factuurId, rabo }: { factuurId: number; rabo: RaboInfo }) {
+  const router = useRouter()
+  const [bezig, setBezig] = useState(false)
+  const [melding, setMelding] = useState<string | null>(null)
+
+  async function nagaan() {
+    setBezig(true); setMelding(null)
+    try {
+      const res = await fetch(`/api/facturen/${factuurId}/rabo`, { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      setMelding(data.melding ?? data.error ?? `HTTP ${res.status}`)
+      router.refresh()
+    } finally { setBezig(false) }
+  }
+
+  return (
+    <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ fontSize: '.72rem', fontWeight: 700, color: 'var(--text-mute)' }}>iDEAL | Wero (Rabo Smart Pay)</div>
+      {rabo.link ? (
+        <div style={{ display: 'flex', gap: 6 }}>
+          <input className="form-ctrl" value={rabo.link} readOnly style={{ fontSize: '.72rem', padding: '6px 8px' }} onFocus={e => e.currentTarget.select()} />
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard.writeText(rabo.link!)}>Kopieer</button>
+        </div>
+      ) : (
+        <div style={{ fontSize: '.74rem', color: 'var(--text-soft)' }}>{rabo.reden ?? 'Geen betaallink'}</div>
+      )}
+      {rabo.pogingen.length > 0 && (
+        <div style={{ fontSize: '.72rem', display: 'flex', flexDirection: 'column', gap: 3 }}>
+          {rabo.pogingen.map(p => (
+            <div key={p.id} title={p.fout ?? p.merchant_order_id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <span style={{ color: 'var(--text-soft)' }}>{new Date(p.aangemaakt_op).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })} · {formatEuro(p.bedrag_centen / 100)}</span>
+              <strong style={{ color: POGING_KLEUR[p.status] ?? 'var(--text)' }}>{p.status}</strong>
+            </div>
+          ))}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={nagaan} disabled={bezig} style={{ marginTop: 4 }}>
+            {bezig ? 'Bezig…' : 'Status nagaan bij Rabo'}
+          </button>
+        </div>
+      )}
+      {melding && <div style={{ fontSize: '.72rem', color: 'var(--text-mute)' }}>{melding}</div>}
     </div>
   )
 }

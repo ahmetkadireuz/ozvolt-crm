@@ -11,7 +11,7 @@ import ToelichtingTekst from '@/components/ToelichtingTekst'
 import { isMeerregelig } from '@/lib/tekst'
 import { isCorrectieRegel } from '@/lib/utils'
 import { ensureFactuurKolommen } from '@/lib/facturen'
-import { ensureTikkieKolommen, tikkieLinkMetAanmaken } from '@/lib/tikkie'
+import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovider'
 
 type Regel = { aantal: number; prijs: number }
 
@@ -64,7 +64,7 @@ export default async function KlantDashboard() {
 
   await ensureProjectbeheerTables()
   await ensureFactuurKolommen()
-  await ensureTikkieKolommen()
+  await ensureBetaalKolommen()
 
   const [klantRows, klussen, offertes, facturen, werkafspraken, rapporten, documenten] = await Promise.all([
     sql`SELECT naam, email, telefoon, locatie FROM klanten WHERE id = ${klantId}`,
@@ -119,7 +119,7 @@ export default async function KlantDashboard() {
   await Promise.all(Array.from(eindVan.entries()).flatMap(([vId, eind]) => {
     const v = (facturen as any[]).find(f => f.id === vId)
     return [v, eind].filter(f => f.status !== 'betaald' && totaalFactuur(f) > 0).map(async f => {
-      tikkieUrls.set(f.id, await tikkieLinkMetAanmaken(f).catch(() => null))
+      tikkieUrls.set(f.id, (await betaalLinkVoorFactuur(f).catch(() => null))?.url ?? null)
     })
   }))
 

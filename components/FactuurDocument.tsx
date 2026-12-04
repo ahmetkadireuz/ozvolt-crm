@@ -18,6 +18,8 @@ const OZVOLT_WA = '31644998789'
 const CSS = `
   .od-btn-tikkie { background: ${TIKKIE}; color: #fff; box-shadow: 0 4px 14px rgba(65,63,128,.30); }
   .od-btn-tikkie:hover { background: #36346b; }
+  .od-btn-rabo { background: #cc0066; box-shadow: 0 4px 14px rgba(204,0,102,.28); }
+  .od-btn-rabo:hover { background: #a80054; }
   .od-btn-logo { width: 26px; height: 26px; flex-shrink: 0; display: block; }
   .od-status-open { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; }
   .od-status-open.amber { background: #fff7e6; color: #b45309; border: 1px solid #fde4b0; }
@@ -94,7 +96,9 @@ export type Termijn = {
   tikkieQr: string | null
 }
 
-export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelling, termijnen, extra, onderaan }: {
+export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelling, termijnen, extra, onderaan, betaalSoort = 'tikkie' }: {
+  /** Welke knop: Tikkie (standaard) of de eigen iDEAL | Wero-betaallink (Rabo Smart Pay) */
+  betaalSoort?: 'tikkie' | 'rabo'
   f: any
   regels: Regel[]
   totalen: { sub: number; btw: number; totaal: number }
@@ -113,6 +117,10 @@ export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelli
   const voornaam = String(f.klant_naam ?? '').trim().split(' ')[0]
   const fmtAantal = (n: any) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 2 })
   const eersteTikkie = termijnen.length === 1 ? termijnen[0].tikkieUrl : null
+  const rabo = betaalSoort === 'rabo'
+  const knopKlasse = rabo ? 'od-btn od-btn-tikkie od-btn-rabo' : 'od-btn od-btn-tikkie'
+  const logo = rabo ? null : <img src={TIKKIE_LOGO} alt="" className="od-btn-logo" />
+  const naam = rabo ? 'iDEAL | Wero' : 'Tikkie'
   const waLink = `https://wa.me/${OZVOLT_WA}?text=${encodeURIComponent(`Hallo Ozvolt, ik heb een vraag over factuur ${f.factuurnummer}.`)}`
 
   return (
@@ -137,7 +145,7 @@ export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelli
               {isBetaald
                 ? 'Hartelijk dank voor uw betaling! Hieronder vindt u de factuur nog eens terug.'
                 : eersteTikkie
-                  ? 'Hartelijk dank voor uw opdracht. Hieronder vindt u de factuur. Met Tikkie betaalt u in een paar seconden met uw eigen bank-app.'
+                  ? `Hartelijk dank voor uw opdracht. Hieronder vindt u de factuur. Met ${naam} betaalt u in een paar seconden met uw eigen bank-app.`
                   : 'Hartelijk dank voor uw opdracht. Hieronder vindt u de factuur en de gegevens om te betalen.'}
             </p>
             <div className="od-hero-kaart">
@@ -148,7 +156,7 @@ export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelli
               {isBetaald ? (
                 <span className="od-status-ok"><IcoonCheck /> Betaald</span>
               ) : eersteTikkie ? (
-                <a href={eersteTikkie} target="_blank" rel="noopener noreferrer" className="od-btn od-btn-tikkie"><img src={TIKKIE_LOGO} alt="" className="od-btn-logo" /> Betaal met Tikkie</a>
+                <a href={eersteTikkie} target={rabo ? undefined : '_blank'} rel="noopener noreferrer" className={knopKlasse}>{logo} {rabo ? 'Betalen met iDEAL | Wero' : 'Betaal met Tikkie'}</a>
               ) : (
                 <a href="#betalen" className="od-btn od-btn-licht">Naar betalen <IcoonPijl /></a>
               )}
@@ -235,17 +243,19 @@ export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelli
                     <div className="od-tikkie">
                       <div className="od-tikkie-main">
                         <div className="od-tikkie-kop">
-                          <img src={TIKKIE_LOGO} alt="Tikkie" className="od-tikkie-logo" />
-                          <div className="od-tikkie-titel">Betaal met Tikkie</div>
+                          {!rabo && <img src={TIKKIE_LOGO} alt="Tikkie" className="od-tikkie-logo" />}
+                          <div className="od-tikkie-titel">{rabo ? 'Betalen met iDEAL | Wero' : 'Betaal met Tikkie'}</div>
                         </div>
-                        <p className="od-tikkie-tekst">Eén tik en u betaalt veilig met de app van uw eigen bank. Uw betaling wordt direct verwerkt.</p>
-                        <a href={t.tikkieUrl} target="_blank" rel="noopener noreferrer" className="od-btn od-btn-tikkie">
-                          <img src={TIKKIE_LOGO} alt="" className="od-btn-logo" /> Betaal {formatEuro(t.bedrag)} met Tikkie
+                        <p className="od-tikkie-tekst">{rabo
+                          ? 'U betaalt veilig via de betaalpagina van de Rabobank met de app van uw eigen bank. Uw betaling wordt direct verwerkt.'
+                          : 'Eén tik en u betaalt veilig met de app van uw eigen bank. Uw betaling wordt direct verwerkt.'}</p>
+                        <a href={t.tikkieUrl} target={rabo ? undefined : '_blank'} rel="noopener noreferrer" className={knopKlasse}>
+                          {logo} Betaal {formatEuro(t.bedrag)} met {naam}
                         </a>
                         <div className="od-tikkie-voordelen">
                           <span><IcoonCheck /> Alle banken</span>
                           <span><IcoonCheck /> Direct verwerkt</span>
-                          <span><IcoonCheck /> Via ABN AMRO</span>
+                          <span><IcoonCheck /> {rabo ? 'Via Rabobank' : 'Via ABN AMRO'}</span>
                         </div>
                       </div>
                       {t.tikkieQr && (

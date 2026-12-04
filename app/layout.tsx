@@ -54,7 +54,7 @@ export const metadata: Metadata = {
 
 const THEMA_SCRIPT = `try{var t=localStorage.getItem('ozvolt-thema');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}`
 
-const OPENBAAR = ['/voorwaarden', '/privacy', '/terugbetaling', '/contact']
+const OPENBAAR = ['/voorwaarden', '/privacy', '/terugbetaling', '/contact', '/betalen/']
 const NO_SIDEBAR_PATHS = ['/login', '/api', '/offerte/', '/werkafspraak/', '/klant', '/rapporten/', ...OPENBAAR]
 const BARE_PATHS = ['/offerte/', '/werkafspraak/', '/klant', '/rapporten/', ...OPENBAAR] // volledig kaal — eigen layout
 

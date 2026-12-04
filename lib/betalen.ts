@@ -67,3 +67,12 @@ export async function betaalQrSvg(bedrag: number, kenmerk: string) {
 export async function linkQrSvg(url: string) {
   return QRCode.toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 1, width: 180 })
 }
+
+/**
+ * Welke betaalknop klanten krijgen: 'tikkie' (standaard, ABN AMRO Tikkie per factuur) of
+ * 'rabo' (Rabo Smart Pay OnlineKassa via een eigen betaallink /betalen/<token>).
+ * Env: BETAAL_PROVIDER. Openstaande Tikkies blijven ook na omschakelen via de Tikkie-webhook verwerkt.
+ */
+export function betaalProvider(): 'tikkie' | 'rabo' {
+  return (process.env.BETAAL_PROVIDER ?? '').trim().toLowerCase() === 'rabo' ? 'rabo' : 'tikkie'
+}

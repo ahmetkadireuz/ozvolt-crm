@@ -3,6 +3,7 @@ import { sql } from '@/lib/db'
 import { haalAnalyses, haalRecenteDocumenten } from '@/lib/bonnen/data'
 import { controleerOpenstaandeTikkies } from '@/lib/tikkie'
 import { ensureFactuurKolommen } from '@/lib/facturen'
+import { controleerOpenPogingen } from '@/lib/betaalpogingen'
 
 // Vercel Cron Job — dagelijks uitvoeren
 // Voeg in vercel.json toe: { "crons": [{ "path": "/api/cron", "schedule": "0 8 * * *" }] }
@@ -23,6 +24,13 @@ export async function GET(req: NextRequest) {
     resultaten.push(...await controleerOpenstaandeTikkies())
   } catch (err) {
     console.error('[cron tikkie]', err instanceof Error ? err.message : err)
+  }
+
+  // 0b. Vangnet voor de Rabo-webhook: betaalpogingen zonder uitkomst (ouder dan 15 min) nagaan
+  try {
+    resultaten.push(...await controleerOpenPogingen())
+  } catch (err) {
+    console.error('[cron rabo]', err instanceof Error ? err.message : err)
   }
 
   // 1. Facturen te laat (demo-facturen tellen niet mee)

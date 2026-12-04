@@ -6,6 +6,8 @@ import { genereerFactuurPDF } from '@/lib/pdf-factuur'
 import { zorgVoorMoneybirdFactuur } from '@/lib/moneybird-sync'
 import { idealAan } from '@/lib/betalen'
 import { tikkieAan, zorgVoorTikkie } from '@/lib/tikkie'
+import { betaalProvider } from '@/lib/betalen'
+import { raboBetaalLink } from '@/lib/betaalpogingen'
 import { zetEindfactuurMeeOpen } from '@/lib/facturen'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -41,7 +43,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let tikkieUrl: string | null = null
   let tikkieFout: string | null = null
   const oudeStijl5050 = !!factuur.betaling_50_50 && (factuur.soort ?? 'normaal') === 'normaal'
-  if (tikkieAan() && !oudeStijl5050 && totalen.inclBtw > 0) {
+  const rabo = betaalProvider() === 'rabo'
+  if (rabo && !oudeStijl5050 && totalen.inclBtw > 0) {
+    // Rabo: vaste eigen betaallink; de Rabo-order komt pas bij "Betalen" (voor het actuele bedrag)
+    try {
+      const vers = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]
+      tikkieUrl = await raboBetaalLink(vers)
+      if (!tikkieUrl) tikkieFout = 'Rabo Smart Pay is niet ingesteld (RABO_SMARTPAY_*)'
+    } catch (err) {
+      tikkieFout = err instanceof Error ? err.message : String(err)
+      console.error('[betaallink bij versturen]', tikkieFout)
+    }
+  } else if (!rabo && tikkieAan() && !oudeStijl5050 && totalen.inclBtw > 0) {
     try {
       tikkieUrl = (await zorgVoorTikkie(factuurId)).url
     } catch (err) {
@@ -73,6 +86,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       status: 'verstuurd',
       betaalUrl,
       tikkieUrl,
+      betaalSoort: rabo ? 'rabo' : 'tikkie',
     })
   } catch (e) {
     console.error('[pdf genereren]', e)
@@ -89,6 +103,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         vervaldatum: vervalDatum.toLocaleDateString('nl-NL'),
         betaalUrl: betaalUrl ?? undefined,
         tikkieUrl: tikkieUrl ?? undefined,
+        betaalSoort: rabo ? 'rabo' : 'tikkie',
       }),
       attachments: pdfBuffer
         ? [{ filename: `${factuur.factuurnummer}.pdf`, content: pdfBuffer, contentType: 'application/pdf' }]

@@ -6,6 +6,9 @@ import { sql, formatEuro } from '@/lib/db'
 import CopyKnop from './CopyKnop'
 import TikkieBlok from './TikkieBlok'
 import DemoBlok from './DemoBlok'
+import RaboBlok from './RaboBlok'
+import { raboOmgeving } from '@/lib/rabo-smartpay'
+import { betaalProvider } from '@/lib/betalen'
 import { demoKlantStatus } from '@/lib/demo'
 import { tikkieAan, tikkieOmgeving } from '@/lib/tikkie'
 import Icon from '@/components/Icon'
@@ -21,6 +24,9 @@ export default async function BoekhoudingPage() {
   const siteUrl = process.env.SITE_URL ?? 'https://portaal.ozvoltelektro.nl'
   const webhookUrl = siteUrl.replace(/\/$/, '') + WEBHOOK_PATH
   const tikkieWebhookUrl = siteUrl.replace(/\/$/, '') + '/api/webhooks/tikkie'
+  const raboWebhookUrl = siteUrl.replace(/\/$/, '') + '/api/webhooks/rabo'
+  const raboEnv = ['BETAAL_PROVIDER', 'RABO_SMARTPAY_OMGEVING', 'RABO_SMARTPAY_REFRESH_TOKEN', 'RABO_SMARTPAY_SIGNING_KEY', 'RABO_SMARTPAY_POI_ID']
+    .map(naam => ({ naam, aanwezig: !!process.env[naam] }))
   // Alleen of de variabele bestaat — nooit de waarde naar de browser
   const tikkieEnv = ['TIKKIE_API_KEY', 'TIKKIE_APP_TOKEN', 'TIKKIE_OMGEVING', 'BEDRIJF_IBAN', 'BEDRIJF_BIC']
     .map(naam => ({ naam, aanwezig: !!process.env[naam] }))
@@ -160,6 +166,8 @@ export default async function BoekhoudingPage() {
       </div>
 
       <TikkieBlok env={tikkieEnv} omgeving={tikkieOmgeving()} aan={tikkieAan()} webhookUrl={tikkieWebhookUrl} />
+
+      <RaboBlok env={raboEnv} omgeving={raboOmgeving()} provider={betaalProvider()} webhookUrl={raboWebhookUrl} />
 
       <DemoBlok bestaand={demo} />
 
