@@ -17,6 +17,7 @@ export async function zorgVoorMoneybirdFactuur(factuurId: number): Promise<{ mon
   `
   const f = rows[0]
   if (!f) throw new Error('Factuur niet gevonden')
+  if (f.is_demo) throw new Error('Demo-factuur: wordt niet naar Moneybird gestuurd')
 
   let mb: any
   if (f.moneybird_id) {

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import Link from 'next/link'
+import BedrijfFooter from '@/components/BedrijfFooter'
 import '../globals.css'
 import './klant.css'
 
@@ -31,10 +32,7 @@ export default function KlantLayout({ children }: { children: React.ReactNode })
           </a>
         </header>
         <main className="kp-main">{children}</main>
-        <footer className="kp-footer">
-          <span>© {new Date().getFullYear()} Ozvolt Elektrotechniek</span>
-          <a href="https://ozvoltelektro.nl" target="_blank" rel="noreferrer">ozvoltelektro.nl</a>
-        </footer>
+        <BedrijfFooter style={{ maxWidth: 860, margin: '0 auto', padding: '24px 20px 32px' }} />
       </body>
     </html>
   )

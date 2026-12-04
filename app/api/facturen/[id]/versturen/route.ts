@@ -22,6 +22,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   `
   const factuur = rows[0]
   if (!factuur) return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
+  if (factuur.is_demo) return NextResponse.json({ error: 'Demo-factuur: deze wordt nooit verstuurd' }, { status: 400 })
   if (!factuur.klant_email) return NextResponse.json({ error: 'Geen e-mailadres' }, { status: 400 })
 
   const regels = Array.isArray(factuur.regels) ? factuur.regels : []

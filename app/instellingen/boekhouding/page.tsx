@@ -5,6 +5,8 @@ import type { Metadata } from 'next'
 import { sql, formatEuro } from '@/lib/db'
 import CopyKnop from './CopyKnop'
 import TikkieBlok from './TikkieBlok'
+import DemoBlok from './DemoBlok'
+import { demoKlantStatus } from '@/lib/demo'
 import { tikkieAan, tikkieOmgeving } from '@/lib/tikkie'
 import Icon from '@/components/Icon'
 
@@ -42,14 +44,16 @@ export default async function BoekhoudingPage() {
     }
   }
 
-  // Synchronisatie-overzicht uit CRM
+  const demo = await demoKlantStatus().catch(() => null)
+
+  // Synchronisatie-overzicht uit CRM (zonder demo-facturen)
   const [aantalCRM, gesyncteFacturen, betaaldRecent] = await Promise.all([
-    sql`SELECT COUNT(*)::int AS n FROM facturen WHERE status IN ('verstuurd','te_laat','betaald')`,
+    sql`SELECT COUNT(*)::int AS n FROM facturen WHERE status IN ('verstuurd','te_laat','betaald') AND NOT is_demo`,
     sql`SELECT COUNT(*)::int AS n FROM facturen WHERE moneybird_id IS NOT NULL`,
     sql`
       SELECT f.id, f.factuurnummer, f.regels, f.btw_pct, f.bijgewerkt_op, kt.naam AS klant_naam
       FROM facturen f JOIN klanten kt ON kt.id = f.klant_id
-      WHERE f.status = 'betaald'
+      WHERE f.status = 'betaald' AND NOT f.is_demo
       ORDER BY f.bijgewerkt_op DESC NULLS LAST
       LIMIT 5
     `,
@@ -156,6 +160,8 @@ export default async function BoekhoudingPage() {
       </div>
 
       <TikkieBlok env={tikkieEnv} omgeving={tikkieOmgeving()} aan={tikkieAan()} webhookUrl={tikkieWebhookUrl} />
+
+      <DemoBlok bestaand={demo} />
 
       {/* ── Recent betaald ── */}
       <div className="card">

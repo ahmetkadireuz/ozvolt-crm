@@ -57,3 +57,21 @@ Werking:
   De dagelijkse cron (`/api/cron`) en "Status ophalen" op het factuurscherm controleren openstaande Tikkies als vangnet.
 - Er wordt **geen** betaling in Moneybird geregistreerd: dat loopt via de bankkoppeling ABN AMRO → Moneybird.
 - Instellingen → Boekhouding: "Test Tikkie-koppeling" en (eenmalig) "Tikkie-webhook activeren".
+
+## Openbare pagina's en bedrijfsgegevens
+
+Zonder login bereikbaar: `/voorwaarden`, `/privacy`, `/terugbetaling`, `/contact` (vereist door o.a. Rabo Smart Pay).
+De footer met bedrijfsgegevens en links staat op `/login`, het klantportaal (incl. `/klant/login`) en de offerte-/factuurpagina.
+Bedrijfsgegevens staan op één plek in `lib/bedrijf.ts`.
+
+| Variabele | Betekenis |
+|---|---|
+| `BEDRIJF_ADRES` | Adres zoals getoond, bv. `Voorbeeldstraat 1, 1234 AB Plaats`. Leeg = geen adres tonen. |
+| `BEDRIJF_TELEFOON` | Optioneel; standaard `+31 6 44 99 87 89`. |
+
+### Demo-klant (Rabobank-beoordeling)
+
+Instellingen → Boekhouding → "Demo-klant voor de Rabobank-beoordeling" maakt (idempotent) de klant
+"Demo Rabobank Beoordeling" met project, geaccepteerde 50/50-offerte (nr. 0) en facturen `DEMO-001` (betaald) en `DEMO-002` (open).
+Alles heeft `is_demo = TRUE`: nooit mailen, geen Tikkie, niet naar Moneybird, niet in dashboard/fiscaal/te-laat-meldingen.
+"Portaallink maken" geeft een klantportaallink die je zelf doorstuurt.
