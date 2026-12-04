@@ -15,7 +15,7 @@ const CSS = `
   .uo-wrap { border: 1px solid #E3E8EE; border-radius: 20px; background: #fff; overflow: hidden; }
   .uo-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   .uo-tbl thead tr { background: #F4F6F9; border-bottom: 1px solid #E3E8EE; }
-  .uo-tbl thead th { padding: 12px 24px; text-align: left; font-family: var(--font-mono), 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: #52708E; white-space: nowrap; }
+  .uo-tbl thead th { padding: 12px 24px; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #52708E; white-space: nowrap; }
   .uo-tbl thead th.uo-r { text-align: right; }
   .uo-tbl tbody tr { border-bottom: 1px solid #E3E8EE; }
   .uo-tbl tbody tr:last-child { border-bottom: none; }
@@ -26,7 +26,7 @@ const CSS = `
   .uo-rij { padding: 18px 24px; border-bottom: 1px solid #E3E8EE; }
   .uo-rij:last-child { border-bottom: none; }
   .uo-titel { font-weight: 600; font-size: 16px; color: #1C2A44; }
-  .uo-label { display: inline-block; font-family: var(--font-mono), 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: #1C2A44; background: #F4F6F9; border: 1px solid #E3E8EE; border-radius: 999px; padding: 2px 9px; margin-bottom: 6px; }
+  .uo-label { display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #1C2A44; background: #F4F6F9; border: 1px solid #E3E8EE; border-radius: 999px; padding: 2px 9px; margin-bottom: 6px; }
   .uo-tekst { font-size: 15px; color: #52708E; line-height: 1.6; }
   .uo-titel + .uo-tekst { margin-top: 3px; }
   .uo-tekst p { margin: 0; white-space: pre-wrap; }
