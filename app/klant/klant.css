@@ -292,3 +292,7 @@ a.kp-hero-stat:hover dd { color: var(--kp-accent-light); }
 .kp-body .od { font-family: var(--font-outfit), 'Outfit', system-ui, sans-serif; }
 .kp-body .od-doc-header { background: var(--kp-navy-deep); border-top-color: var(--kp-accent-bright); }
 .kp-body .od-btn, .kp-body .od-pay-btn { border-radius: 999px; font-weight: 500; }
+
+/* Binnen het portaal staat de bedrijfsvoet al onderaan de pagina: de voet van het document zelf niet dubbel tonen */
+@media screen { .kp-main .od-o .od-voet { display: none; } }
+.kp-main .od-o .od-onderaan { padding-top: 8px; }
