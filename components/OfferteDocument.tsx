@@ -3,6 +3,7 @@ import type { OfferteBetaling } from '@/lib/offerte-betalen'
 import { berekenTotalen, betaalplanTermijnen, formatEuro } from '@/lib/utils'
 import Icon from '@/components/Icon'
 import OfferteTekenBalk from '@/components/OfferteTekenBalk'
+import OzvoltLogo from '@/components/OzvoltLogo'
 import { BEDRIJF, ibanLeesbaar } from '@/lib/betalen'
 import UitgangspuntenOptiesWeergave from '@/components/UitgangspuntenOptiesWeergave'
 import { parseUoItems } from '@/lib/uitgangspunten'
@@ -231,11 +232,6 @@ export const OD_OFFERTE_CSS = `
           /* Net getekend zonder herladen: de tekenknop op de omslag is niet meer nodig */
           .od-o:has(.od-getekend) .od-cover-acties .od-pil-wit { display: none; }
 
-          /* Logo (zelfde opbouw als op de website: drie balken + woordmerk) */
-          .od-logo { display: inline-flex; align-items: baseline; gap: 4.5px; }
-          .od-logo-naam { font-weight: 700; font-size: 32px; line-height: 22.4px; height: 22.4px; letter-spacing: -.64px; white-space: nowrap; display: block; color: #fff; }
-          .od-logo-naam span { color: ${SKY}; margin-left: -.8px; }
-          .od-logo-sub { display: flex; justify-content: space-between; margin-top: 4.5px; padding: 0 .6px; font-weight: 600; font-size: 5.1px; line-height: .75; color: ${SKY}; }
 
           /* Hoofdstukken */
           .od-hfd { padding: 88px 0; border-top: 1px solid ${LINE}; }
@@ -468,23 +464,6 @@ const BATTERIJ_INBEGREPEN = [
   'Meetrapport volgens NEN 1010',
 ]
 
-/** Logo zoals op de website (negatief: wit + staalblauw, accentbalk). */
-function OzvoltLogo() {
-  return (
-    <span className="od-logo" role="img" aria-label="Ozvolt Elektrotechniek">
-      <svg viewBox="0 0 46 50" width="20.6" height="22.4" aria-hidden="true">
-        <rect x="10" y="0" width="36" height="10" rx="5" fill="#fff" />
-        <rect x="0" y="20" width="46" height="10" rx="5" fill={SKY} />
-        <rect x="20" y="40" width="26" height="10" rx="5" fill={ACCENT} />
-      </svg>
-      <span aria-hidden="true">
-        <span className="od-logo-naam">Oz<span>volt</span></span>
-        <span className="od-logo-sub">{'ELEKTROTECHNIEK'.split('').map((l, i) => <span key={i}>{l}</span>)}</span>
-      </span>
-    </span>
-  )
-}
-
 function Hoofdstuk({ nr, boven, titel, accent, intro, id, className, children }: {
   nr: number
   boven: string
@@ -588,7 +567,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
         <header className="od-cover">
           <div className="od-wrap">
             <div className="od-cover-top">
-              <OzvoltLogo />
+              <OzvoltLogo variant="neg" size={32} />
               <span className="od-mono od-cover-nr">{offerteNr}</span>
             </div>
 
