@@ -67,3 +67,15 @@ export async function betaalQrSvg(bedrag: number, kenmerk: string) {
 export async function linkQrSvg(url: string) {
   return QRCode.toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 1, width: 180 })
 }
+
+/**
+ * Welke betaalmogelijkheid klanten krijgen (env BETAAL_PROVIDER):
+ * - 'overschrijving' (standaard): geen online betaalknop, alleen IBAN + QR-overschrijving;
+ * - 'rabo': Rabo Smart Pay OnlineKassa via een eigen betaallink /betalen/<token>.
+ * Tikkie wordt niet meer gebruikt: er worden in geen enkele stand nieuwe Tikkies gemaakt. Bestaande,
+ * nog geldige Tikkies worden wel nog getoond en via de Tikkie-webhook/cron verwerkt.
+ * (Een oude waarde 'tikkie' telt als 'overschrijving'.)
+ */
+export function betaalProvider(): 'overschrijving' | 'rabo' {
+  return (process.env.BETAAL_PROVIDER ?? '').trim().toLowerCase() === 'rabo' ? 'rabo' : 'overschrijving'
+}

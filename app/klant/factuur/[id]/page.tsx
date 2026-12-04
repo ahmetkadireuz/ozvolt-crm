@@ -5,7 +5,7 @@ import { redirect, notFound } from 'next/navigation'
 import { getKlantSessie } from '@/lib/klant-sessie'
 import { sql, formatEuro } from '@/lib/db'
 import { BEDRIJF, betaalQrSvg, ibanAanwezig, ibanLeesbaar, idealAan, linkQrSvg } from '@/lib/betalen'
-import { ensureTikkieKolommen, tikkieLinkMetAanmaken } from '@/lib/tikkie'
+import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovider'
 import FactuurDocument, { type Termijn } from '@/components/FactuurDocument'
 import BetaalKnop from './BetaalKnop'
 import Icon from '@/components/Icon'
@@ -16,7 +16,7 @@ export default async function KlantFactuurPagina({ params }: { params: Promise<{
   const klantId = await getKlantSessie()
   if (!klantId) redirect('/klant/geen-toegang')
 
-  await ensureTikkieKolommen()
+  await ensureBetaalKolommen()
   const rows = await sql`
     SELECT f.*, k.naam AS klant_naam, k.email AS klant_email, k.locatie AS klant_locatie
     FROM facturen f
@@ -35,7 +35,8 @@ export default async function KlantFactuurPagina({ params }: { params: Promise<{
   // Oude 50/50-facturen (twee termijnen op één factuur) tonen per termijn, zonder Tikkie
   const bedragen = f.betaling_50_50 ? [totaal / 2, totaal / 2] : [totaal]
   // Query hierboven filtert al op de klant van deze sessie: alleen díe klant ziet de Tikkie-link
-  const tikkieUrl = isBetaald || bedragen.length > 1 || totaal <= 0 ? null : await tikkieLinkMetAanmaken(f)
+  const betaallink = isBetaald || bedragen.length > 1 || totaal <= 0 ? null : await betaalLinkVoorFactuur(f)
+  const tikkieUrl = betaallink?.url ?? null
   const tikkieQr = tikkieUrl ? await linkQrSvg(tikkieUrl).catch(() => null) : null
   const metIdeal = idealAan()
 
@@ -83,7 +84,7 @@ export default async function KlantFactuurPagina({ params }: { params: Promise<{
             {andere && (
               <div className="kp-card-side">
                 <span className={`kp-badge ${andere.status === 'betaald' ? 'kp-badge-green' : andere.status === 'te_laat' ? 'kp-badge-red' : 'kp-badge-amber'}`}>
-                  {andere.status === 'betaald' ? '✓ Betaald' : andere.status === 'te_laat' ? 'Te laat' : 'Openstaand'}
+                  {andere.status === 'betaald' ? 'Betaald' : andere.status === 'te_laat' ? 'Te laat' : 'Openstaand'}
                 </span>
               </div>
             )}
@@ -97,6 +98,7 @@ export default async function KlantFactuurPagina({ params }: { params: Promise<{
         iban={ibanAanwezig() ? ibanLeesbaar() : null}
         tenaamstelling={BEDRIJF.naam}
         termijnen={termijnen}
+        betaalSoort={betaallink?.soort ?? 'tikkie'}
         extra={metIdeal ? (i) => (
           <>
             <div className="kp-alt">Liever met iDEAL betalen?</div>

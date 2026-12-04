@@ -89,6 +89,7 @@
 .lg-form-paneel {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 48px 32px;
@@ -187,7 +188,7 @@
 /* ── Mobiel: alleen het formulier, met logo erboven ───── */
 @media (max-width: 860px) {
   .lg-merk { display: none; }
-  .lg-form-paneel { padding: 32px 16px; align-items: flex-start; padding-top: 12vh; }
+  .lg-form-paneel { padding: 32px 16px; justify-content: flex-start; padding-top: 12vh; }
   .lg-form-wrap { padding: 32px 24px 28px; }
   .lg-mobiel-logo { display: block; }
 }

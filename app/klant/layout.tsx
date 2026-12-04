@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Outfit } from 'next/font/google'
 import Link from 'next/link'
 import OzvoltLogo from '@/components/OzvoltLogo'
+import { BEDRIJF_INFO, OPENBARE_PAGINAS, bedrijfAdres, bedrijfTelefoon, telefoonLink } from '@/lib/bedrijf'
 import '../globals.css'
 import './klant.css'
 
@@ -36,14 +37,18 @@ export default function KlantLayout({ children }: { children: React.ReactNode })
         <footer className="kp-footer">
           <div className="kp-footer-in">
             <div>
-              <div className="kp-footer-naam">Ozvolt Elektrotechniek</div>
-              <div>KvK 99837366 · Btw NL005413208B33</div>
+              <div className="kp-footer-naam">{BEDRIJF_INFO.naam}</div>
+              {bedrijfAdres() && <div>{bedrijfAdres()}</div>}
+              <div>KvK {BEDRIJF_INFO.kvk} · Btw {BEDRIJF_INFO.btw}</div>
             </div>
             <div className="kp-footer-r">
-              <a href="tel:0644998789">06 44 99 87 89</a>
-              <a href="mailto:info@ozvoltelektro.nl">info@ozvoltelektro.nl</a>
+              <a href={telefoonLink()}>{bedrijfTelefoon()}</a>
+              <a href={`mailto:${BEDRIJF_INFO.email}`}>{BEDRIJF_INFO.email}</a>
               <a href="https://www.ozvoltelektro.nl" target="_blank" rel="noreferrer">ozvoltelektro.nl</a>
             </div>
+            <nav className="kp-footer-links" aria-label="Juridische informatie">
+              {OPENBARE_PAGINAS.map(p => <a key={p.href} href={p.href}>{p.label}</a>)}
+            </nav>
           </div>
         </footer>
       </body>

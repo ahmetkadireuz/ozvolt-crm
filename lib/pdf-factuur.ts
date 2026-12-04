@@ -34,7 +34,11 @@ export async function genereerFactuurPDF(params: {
   status: string
   betaalUrl?: string | null
   tikkieUrl?: string | null
+  /** 'rabo' = tikkieUrl is de eigen iDEAL | Wero-betaallink (Rabo Smart Pay) */
+  betaalSoort?: 'tikkie' | 'rabo'
 }): Promise<Buffer> {
+  const rabo = params.betaalSoort === 'rabo'
+  const LINKKLEUR = rabo ? '#cc0066' : TIKKIE
   const tikkieUrl = params.status !== 'betaald' ? params.tikkieUrl ?? null : null
   const tikkieQr = tikkieUrl
     ? await QRCode.toBuffer(tikkieUrl, { type: 'png', errorCorrectionLevel: 'M', margin: 1, width: 240 }).catch(() => null)
@@ -201,11 +205,11 @@ export async function genereerFactuurPDF(params: {
     // ── Betalen met Tikkie (primair) ──────────────────────────────────────
     if (tikkieUrl) {
       const h = 84
-      doc.rect(margin, y, W - 2 * margin, h).fill('#f1f0f8')
-      doc.rect(margin, y, 4, h).fill(TIKKIE)
-      doc.fillColor(TIKKIE).font('Helvetica-Bold').fontSize(7.5).text('BETAAL MET TIKKIE', margin + 14, y + 10)
+      doc.rect(margin, y, W - 2 * margin, h).fill(rabo ? '#fdf0f6' : '#f1f0f8')
+      doc.rect(margin, y, 4, h).fill(LINKKLEUR)
+      doc.fillColor(LINKKLEUR).font('Helvetica-Bold').fontSize(7.5).text(rabo ? 'BETALEN MET IDEAL | WERO' : 'BETAAL MET TIKKIE', margin + 14, y + 10)
       doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(12).text('Scan de QR-code of open de link', margin + 14, y + 24)
-      doc.fillColor(TIKKIE).font('Helvetica').fontSize(8.5)
+      doc.fillColor(LINKKLEUR).font('Helvetica').fontSize(8.5)
          .text(tikkieUrl, margin + 14, y + 44, { width: W - 2 * margin - 110, link: tikkieUrl, underline: true })
       doc.fillColor(MUTED).font('Helvetica').fontSize(8)
          .text('Betalen met uw eigen bank-app, direct verwerkt.', margin + 14, y + 66)

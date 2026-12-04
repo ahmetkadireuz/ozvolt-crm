@@ -5,7 +5,12 @@ import type { Metadata } from 'next'
 import { sql, formatEuro } from '@/lib/db'
 import CopyKnop from './CopyKnop'
 import TikkieBlok from './TikkieBlok'
-import { tikkieAan, tikkieOmgeving } from '@/lib/tikkie'
+import DemoBlok from './DemoBlok'
+import RaboBlok from './RaboBlok'
+import { raboOmgeving } from '@/lib/rabo-smartpay'
+import { betaalProvider } from '@/lib/betalen'
+import { demoKlantStatus } from '@/lib/demo'
+import { tikkieAan, tikkieOmgeving, ensureTikkieKolommen } from '@/lib/tikkie'
 import Icon from '@/components/Icon'
 
 export const metadata: Metadata = { title: 'Boekhouding' }
@@ -19,8 +24,11 @@ export default async function BoekhoudingPage() {
   const siteUrl = process.env.SITE_URL ?? 'https://portaal.ozvoltelektro.nl'
   const webhookUrl = siteUrl.replace(/\/$/, '') + WEBHOOK_PATH
   const tikkieWebhookUrl = siteUrl.replace(/\/$/, '') + '/api/webhooks/tikkie'
+  const raboWebhookUrl = siteUrl.replace(/\/$/, '') + '/api/webhooks/rabo'
+  const raboEnv = ['BETAAL_PROVIDER', 'BEDRIJF_IBAN', 'BEDRIJF_BIC', 'RABO_SMARTPAY_OMGEVING', 'RABO_SMARTPAY_REFRESH_TOKEN', 'RABO_SMARTPAY_SIGNING_KEY', 'RABO_SMARTPAY_POI_ID']
+    .map(naam => ({ naam, aanwezig: !!process.env[naam] }))
   // Alleen of de variabele bestaat — nooit de waarde naar de browser
-  const tikkieEnv = ['TIKKIE_API_KEY', 'TIKKIE_APP_TOKEN', 'TIKKIE_OMGEVING', 'BEDRIJF_IBAN', 'BEDRIJF_BIC']
+  const tikkieEnv = ['TIKKIE_API_KEY', 'TIKKIE_APP_TOKEN', 'TIKKIE_OMGEVING']
     .map(naam => ({ naam, aanwezig: !!process.env[naam] }))
 
   // Live status van Moneybird-koppeling testen
@@ -42,14 +50,22 @@ export default async function BoekhoudingPage() {
     }
   }
 
-  // Synchronisatie-overzicht uit CRM
+  const demo = await demoKlantStatus().catch(() => null)
+  // Tikkie-blok alleen zolang er nog openstaande (vóór de overstap verstuurde) Tikkies zijn
+  await ensureTikkieKolommen()
+  const openTikkies = Number((await sql`
+    SELECT COUNT(*)::int AS n FROM facturen
+    WHERE tikkie_token IS NOT NULL AND tikkie_betaald_op IS NULL AND status IN ('verstuurd', 'te_laat')
+  `)[0]?.n ?? 0)
+
+  // Synchronisatie-overzicht uit CRM (zonder demo-facturen)
   const [aantalCRM, gesyncteFacturen, betaaldRecent] = await Promise.all([
-    sql`SELECT COUNT(*)::int AS n FROM facturen WHERE status IN ('verstuurd','te_laat','betaald')`,
+    sql`SELECT COUNT(*)::int AS n FROM facturen WHERE status IN ('verstuurd','te_laat','betaald') AND NOT is_demo`,
     sql`SELECT COUNT(*)::int AS n FROM facturen WHERE moneybird_id IS NOT NULL`,
     sql`
       SELECT f.id, f.factuurnummer, f.regels, f.btw_pct, f.bijgewerkt_op, kt.naam AS klant_naam
       FROM facturen f JOIN klanten kt ON kt.id = f.klant_id
-      WHERE f.status = 'betaald'
+      WHERE f.status = 'betaald' AND NOT f.is_demo
       ORDER BY f.bijgewerkt_op DESC NULLS LAST
       LIMIT 5
     `,
@@ -155,7 +171,11 @@ export default async function BoekhoudingPage() {
         </ol>
       </div>
 
-      <TikkieBlok env={tikkieEnv} omgeving={tikkieOmgeving()} aan={tikkieAan()} webhookUrl={tikkieWebhookUrl} />
+      {openTikkies > 0 && <TikkieBlok env={tikkieEnv} omgeving={tikkieOmgeving()} aan={tikkieAan()} webhookUrl={tikkieWebhookUrl} openTikkies={openTikkies} />}
+
+      <RaboBlok env={raboEnv} omgeving={raboOmgeving()} provider={betaalProvider()} webhookUrl={raboWebhookUrl} />
+
+      <DemoBlok bestaand={demo} />
 
       {/* ── Recent betaald ── */}
       <div className="card">

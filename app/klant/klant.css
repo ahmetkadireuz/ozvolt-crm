@@ -232,6 +232,7 @@ a.kp-hero-stat:hover dd { color: var(--kp-accent-light); }
 .kp-footer-r { display: flex; flex-direction: column; align-items: flex-end; }
 .kp-footer a { color: var(--kp-text-mute); text-decoration: none; }
 .kp-footer a:hover { color: var(--kp-accent); }
+.kp-footer-links { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 20px; padding-top: 14px; border-top: 1px solid var(--kp-line); font-size: 13px; }
 
 /* Mobiel */
 @media (max-width: 600px) {
@@ -291,3 +292,7 @@ a.kp-hero-stat:hover dd { color: var(--kp-accent-light); }
 .kp-body .od { font-family: var(--font-outfit), 'Outfit', system-ui, sans-serif; }
 .kp-body .od-doc-header { background: var(--kp-navy-deep); border-top-color: var(--kp-accent-bright); }
 .kp-body .od-btn, .kp-body .od-pay-btn { border-radius: 999px; font-weight: 500; }
+
+/* Binnen het portaal staat de bedrijfsvoet al onderaan de pagina: de voet van het document zelf niet dubbel tonen */
+@media screen { .kp-main .od-o .od-voet { display: none; } }
+.kp-main .od-o .od-onderaan { padding-top: 8px; }

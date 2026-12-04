@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
 import Icon, { type IconName } from '@/components/Icon'
 import Logo, { Bars } from '@/components/Logo'
+import BedrijfFooter from '@/components/BedrijfFooter'
 import './login.css'
 
 export const metadata: Metadata = { title: 'Inloggen — Ozvolt CRM' }
@@ -108,6 +109,7 @@ export default async function LoginPage({
             <a href="mailto:info@ozvoltelektro.nl">info@ozvoltelektro.nl</a>
           </p>
         </div>
+        <BedrijfFooter style={{ paddingTop: 28 }} />
       </main>
     </div>
   )

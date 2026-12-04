@@ -4,7 +4,7 @@ import { berekenTotalen, formatEuro } from '@/lib/utils'
 import { requireSession } from '@/lib/session'
 import { getKlantSessie } from '@/lib/klant-sessie'
 import { BEDRIJF, betaalQrSvg, ibanAanwezig, ibanLeesbaar, linkQrSvg } from '@/lib/betalen'
-import { ensureTikkieKolommen, tikkieLinkMetAanmaken } from '@/lib/tikkie'
+import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovider'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const klantId = isAdmin ? null : await getKlantSessie()
   if (!isAdmin && !klantId) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
 
-  await ensureTikkieKolommen()
+  await ensureBetaalKolommen()
   const rows = await sql`
     SELECT f.*, k.naam AS klant_naam, k.email AS klant_email,
            k.telefoon AS klant_telefoon, k.locatie AS klant_adres
@@ -41,7 +41,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   // QR voor directe overschrijving (EPC-QR, scanbaar met de meeste bank-apps)
   const metIban = ibanAanwezig()
   // Tikkie als eerste betaaloptie (alleen een geldige link voor een openstaande factuur)
-  const tikkieUrl = await tikkieLinkMetAanmaken(f)
+  const betaallink = await betaalLinkVoorFactuur(f)
+  const tikkieUrl = betaallink?.url ?? null
+  const rabo = betaallink?.soort === 'rabo'
+  const linkNaam = rabo ? 'iDEAL | Wero' : 'Tikkie'
   // Eén QR-code: met Tikkie alleen die van Tikkie, anders de bank-QR
   const betaalQr = f.status !== 'betaald' && !tikkieUrl ? await betaalQrSvg(Math.round(totalen.inclBtw * 100) / 100, f.factuurnummer) : null
   const tikkieQr = tikkieUrl ? await linkQrSvg(tikkieUrl).catch(() => null) : null
@@ -132,6 +135,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   .betaal-right .bl { font-size: 9px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; color: var(--blue); margin-bottom: 4px; text-align: right; }
   .tikkiebox { border-left-color: #413f80; background: #f1f0f8; }
   .tikkiebox .bl { color: #413f80; }
+  .rabobox { border-left-color: #cc0066; background: #fdf0f6; }
+  .rabobox .bl { color: #cc0066; }
+  .rabobox .tikkie-btn { background: #cc0066 !important; }
   .tikkie-btn { display: inline-block; background: #413f80; color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 9px 18px; border-radius: 8px; margin: 2px 0 6px; }
   .betaal-amount { font-size: 24px; font-weight: 800; color: var(--navy); }
 
@@ -248,13 +254,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 
     ${tikkieUrl ? `
-    <div class="betaalbox tikkiebox">
+    <div class="betaalbox tikkiebox${rabo ? ' rabobox' : ''}">
       <div class="betaal-left">
-        <div class="bl" style="display:flex;align-items:center;gap:8px;"><img src="https://portaal.ozvoltelektro.nl/tikkie-logo.png" alt="Tikkie" style="width:26px;height:26px;"> Betaal met Tikkie</div>
-        <a class="tikkie-btn" href="${tikkieUrl}" target="_blank" rel="noopener noreferrer">Betaal met Tikkie — ${formatEuro(totalen.inclBtw)}</a>
+        <div class="bl" style="display:flex;align-items:center;gap:8px;">${rabo ? '' : '<img src="https://portaal.ozvoltelektro.nl/tikkie-logo.png" alt="Tikkie" style="width:26px;height:26px;"> '}${rabo ? 'Betalen met iDEAL | Wero' : 'Betaal met Tikkie'}</div>
+        <a class="tikkie-btn" href="${tikkieUrl}" target="_blank" rel="noopener noreferrer">${rabo ? 'Betalen met iDEAL | Wero' : 'Betaal met Tikkie'} — ${formatEuro(totalen.inclBtw)}</a>
         <div class="iban-sub" style="word-break:break-all;">${tikkieUrl}</div>
       </div>
-      ${tikkieQr ? `<div class="betaal-qr">${tikkieQr}<div class="qr-t">Scan om te betalen met Tikkie</div></div>` : ''}
+      ${tikkieQr ? `<div class="betaal-qr">${tikkieQr}<div class="qr-t">Scan om te betalen met ${linkNaam}</div></div>` : ''}
     </div>` : ''}
 
     ${metIban ? `<div class="betaalbox">

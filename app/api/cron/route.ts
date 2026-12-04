@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { haalAnalyses, haalRecenteDocumenten } from '@/lib/bonnen/data'
 import { controleerOpenstaandeTikkies } from '@/lib/tikkie'
+import { ensureFactuurKolommen } from '@/lib/facturen'
+import { controleerOpenPogingen } from '@/lib/betaalpogingen'
 
 // Vercel Cron Job — dagelijks uitvoeren
 // Voeg in vercel.json toe: { "crons": [{ "path": "/api/cron", "schedule": "0 8 * * *" }] }
@@ -24,12 +26,20 @@ export async function GET(req: NextRequest) {
     console.error('[cron tikkie]', err instanceof Error ? err.message : err)
   }
 
-  // 1. Facturen te laat
+  // 0b. Vangnet voor de Rabo-webhook: betaalpogingen zonder uitkomst (ouder dan 15 min) nagaan
+  try {
+    resultaten.push(...await controleerOpenPogingen())
+  } catch (err) {
+    console.error('[cron rabo]', err instanceof Error ? err.message : err)
+  }
+
+  // 1. Facturen te laat (demo-facturen tellen niet mee)
+  await ensureFactuurKolommen()
   const teLaat = await sql`
     SELECT f.id, f.factuurnummer, k.naam AS klant_naam
     FROM facturen f
     JOIN klanten k ON k.id = f.klant_id
-    WHERE f.status = 'verstuurd'
+    WHERE f.status = 'verstuurd' AND NOT f.is_demo
     AND f.factuurdatum + (f.betalingstermijn || ' days')::interval < NOW()
     AND NOT EXISTS (
       SELECT 1 FROM admin_notifications
@@ -52,7 +62,7 @@ export async function GET(req: NextRequest) {
     SELECT k.id, k.type_werk, kt.naam AS klant_naam
     FROM klussen k
     JOIN klanten kt ON kt.id = k.klant_id
-    WHERE k.status NOT IN ('afgerond')
+    WHERE k.status NOT IN ('afgerond') AND NOT kt.is_demo
     AND k.bijgewerkt_op < NOW() - INTERVAL '7 days'
     AND NOT EXISTS (
       SELECT 1 FROM admin_notifications

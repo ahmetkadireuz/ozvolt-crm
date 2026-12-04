@@ -264,8 +264,11 @@ export function factuurMailHtml(params: {
   vervaldatum: string
   betaalUrl?: string
   tikkieUrl?: string
+  /** 'rabo' = tikkieUrl is de eigen iDEAL | Wero-betaallink (Rabo Smart Pay) */
+  betaalSoort?: 'tikkie' | 'rabo'
 }) {
   const { klantNaam, factuurNr, bedrag, vervaldatum, betaalUrl, tikkieUrl } = params
+  const rabo = params.betaalSoort === 'rabo'
   const metIban = ibanAanwezig()
   const voornaam = klantNaam.split(' ')[0]
 
@@ -287,7 +290,9 @@ export function factuurMailHtml(params: {
       vóór <strong style="color:#c0392b;">${vervaldatum}</strong> te voldoen.
     </p>
 
-    ${tikkieUrl ? primaryBtn(tikkieUrl, `Betaal met Tikkie — ${bedrag}`, TIKKIE, '<img src="https://portaal.ozvoltelektro.nl/tikkie-logo.png" width="22" height="22" alt="" style="vertical-align:middle;border:0;margin-top:-3px;">') : ''}
+    ${tikkieUrl ? (rabo
+      ? primaryBtn(tikkieUrl, `Betalen met iDEAL | Wero — ${bedrag}`, '#cc0066', '💳')
+      : primaryBtn(tikkieUrl, `Betaal met Tikkie — ${bedrag}`, TIKKIE, '<img src="https://portaal.ozvoltelektro.nl/tikkie-logo.png" width="22" height="22" alt="" style="vertical-align:middle;border:0;margin-top:-3px;">')) : ''}
     ${betaalUrl ? primaryBtn(betaalUrl, tikkieUrl ? 'Betalen met iDEAL' : 'Nu online betalen', GREEN, '💳') : ''}
 
     ${infoBox([
