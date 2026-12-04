@@ -84,7 +84,7 @@ export default async function KlantFactuurPagina({ params }: { params: Promise<{
             {andere && (
               <div className="kp-card-side">
                 <span className={`kp-badge ${andere.status === 'betaald' ? 'kp-badge-green' : andere.status === 'te_laat' ? 'kp-badge-red' : 'kp-badge-amber'}`}>
-                  {andere.status === 'betaald' ? '✓ Betaald' : andere.status === 'te_laat' ? 'Te laat' : 'Openstaand'}
+                  {andere.status === 'betaald' ? 'Betaald' : andere.status === 'te_laat' ? 'Te laat' : 'Openstaand'}
                 </span>
               </div>
             )}

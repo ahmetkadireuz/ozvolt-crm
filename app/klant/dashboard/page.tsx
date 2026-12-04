@@ -143,15 +143,28 @@ export default async function KlantDashboard() {
   return (
     <div>
       <section className="kp-hero">
-        <h1>Goedendag, {voornaam}</h1>
-        <p>Hier vindt u alles over uw projecten, offertes en facturen bij Ozvolt.</p>
-        <div className="kp-hero-chips">
-          {klussen.length > 0 && <span className="kp-chip"><strong>{klussen.length}</strong> {klussen.length === 1 ? 'project' : 'projecten'}</span>}
-          {totaalOpen > 0
-            ? <a href="#facturen" className="kp-chip">Openstaand <strong>{formatEuro(totaalOpen)}</strong></a>
-            : facturen.length > 0 && <span className="kp-chip">Alles betaald ✓</span>}
-          {totaalBetaald > 0 && <span className="kp-chip">Voldaan <strong>{formatEuro(totaalBetaald)}</strong></span>}
-        </div>
+        <div className="kp-eyebrow">Klantportaal</div>
+        <h1>Goedendag, {voornaam}. <span>Alles op één plek.</span></h1>
+        <p>Uw projecten, offertes en facturen bij Ozvolt Elektrotechniek.</p>
+        {(() => {
+          const stats = [
+            klussen.length > 0 && { k: klussen.length === 1 ? 'Project' : 'Projecten', v: String(klussen.length) },
+            totaalOpen > 0
+              ? { k: 'Openstaand', v: formatEuro(totaalOpen), href: '#facturen' }
+              : facturen.length > 0 && { k: 'Facturen', v: 'Alles betaald' },
+            totaalBetaald > 0 && { k: 'Voldaan', v: formatEuro(totaalBetaald) },
+          ].filter(Boolean) as { k: string; v: string; href?: string }[]
+          if (stats.length === 0) return <div style={{ height: 40 }} />
+          return (
+            <dl className="kp-hero-stats" style={{ ['--kp-n' as any]: stats.length }}>
+              {stats.map(st => st.href ? (
+                <a key={st.k} href={st.href} className="kp-hero-stat"><dt>{st.k}</dt><dd>{st.v}</dd></a>
+              ) : (
+                <div key={st.k} className="kp-hero-stat"><dt>{st.k}</dt><dd>{st.v}</dd></div>
+              ))}
+            </dl>
+          )
+        })()}
       </section>
 
       {/* ── Wat u nu kunt doen ── */}
@@ -318,8 +331,8 @@ export default async function KlantDashboard() {
                     <div className="kp-card-side">
                       <div className="kp-card-amount">{formatEuro(totaalFactuur(t))}</div>
                       {betaald
-                        ? <span className="kp-badge kp-badge-green">✓ Betaald</span>
-                        : <a href={url} className="kp-btn kp-btn-primary" style={{ padding: '8px 14px' }}>Betalen</a>}
+                        ? <span className="kp-badge kp-badge-green">Betaald</span>
+                        : <a href={url} className="kp-btn kp-btn-primary" style={{ padding: "9px 20px" }}>Betalen</a>}
                     </div>
                   </div>
                 )

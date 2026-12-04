@@ -2,87 +2,93 @@ import { OPENBARE_PAGINAS, bedrijfAdres } from '@/lib/bedrijf'
 import type { ReactNode } from 'react'
 import { formatEuro } from '@/lib/utils'
 import KopieerKnop from '@/components/KopieerKnop'
-import { OD_CSS, IcoonCheck, IcoonPijl, IcoonTelefoon, IcoonWhatsApp } from '@/components/OfferteDocument'
+import OzvoltLogo from '@/components/OzvoltLogo'
+import { OD_CSS, OD_OFFERTE_CSS, IcoonCheck, IcoonPijl, IcoonTelefoon, IcoonWhatsApp, IcoonMail } from '@/components/OfferteDocument'
 
-// Factuur zoals de klant hem ziet in het klantportaal: zelfde opmaak als de offerte
-// (OfferteDocument, od-klassen), met Tikkie als eerste betaaloptie en de
-// bankoverschrijving (IBAN + EPC-QR) als tweede.
+// Factuur zoals de klant hem ziet in het klantportaal, in dezelfde huisstijl als de offerte
+// (website: Outfit, navy, blauw accent). Tikkie is de eerste betaaloptie, de bankoverschrijving
+// (IBAN + EPC-QR) de tweede. De opbouw: donkere omslag, werkzaamheden en prijs, betalen, contact, voet.
 
-const SITE = 'https://portaal.ozvoltelektro.nl'
-const NAVY = '#1b2d4a'
 const TIKKIE = '#413f80'
 const TIKKIE_LOGO = '/tikkie-logo.png'
 const OZVOLT_TEL = '+31644998789'
+const OZVOLT_TEL_LEESBAAR = '06 44 99 87 89'
 const OZVOLT_WA = '31644998789'
+const OZVOLT_MAIL = 'financien@ozvoltelektro.nl'
+const INK = '#1C2A44'
+const STEEL = '#52708E'
+const SKY = '#9DB8D3'
+const ACCENT = '#3E8EDE'
+const ACCENT_DONKER = '#2A6FB5'
+const ACCENT_LICHT = '#8EC1F0'
+const MIST = '#F4F6F9'
+const LINE = '#E3E8EE'
 
 const CSS = `
-  .od-btn-tikkie { background: ${TIKKIE}; color: #fff; box-shadow: 0 4px 14px rgba(65,63,128,.30); }
-  .od-btn-tikkie:hover { background: #36346b; }
-  .od-btn-rabo { background: #cc0066; box-shadow: 0 4px 14px rgba(204,0,102,.28); }
-  .od-btn-rabo:hover { background: #a80054; }
-  .od-btn-logo { width: 26px; height: 26px; flex-shrink: 0; display: block; }
-  .od-status-open { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; }
-  .od-status-open.amber { background: #fff7e6; color: #b45309; border: 1px solid #fde4b0; }
-  .od-status-open.red { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
-  .od-chip.laat b { color: #b91c1c; }
+  .od-f .od-cover-status.laat { background: #FDEEEC; color: #B42318; }
+  .od-f .od-stat dd.laat { color: #FFB4A9; }
 
-  /* Tikkie-kaart */
-  .od-tikkie { position: relative; overflow: hidden; border-radius: 16px; padding: 24px; display: flex; gap: 24px; align-items: center;
-    background: linear-gradient(135deg, #f1f0f8 0%, #ffffff 70%); border: 1px solid #d9d8ea; }
+  /* Betaalkaarten */
+  .od-betaal { display: grid; gap: 16px; }
+  .od-termijn { color: ${ACCENT_DONKER}; font-size: 11px; margin: 0 0 12px; }
+  .od-termijn-blok + .od-termijn-blok { margin-top: 36px; }
+  .od-tikkie { background: #fff; border: 1px solid ${LINE}; border-radius: 22px; padding: 28px; display: flex; gap: 28px; align-items: center; box-shadow: 0 24px 60px -30px rgba(28,42,68,.35); }
   .od-tikkie-main { flex: 1; min-width: 0; }
-  .od-tikkie-kop { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .od-tikkie-kop { display: flex; align-items: center; gap: 12px; }
   .od-tikkie-logo { width: 40px; height: 40px; flex-shrink: 0; display: block; }
-  .od-tikkie-titel { font-size: 17px; font-weight: 800; color: ${NAVY}; letter-spacing: -.2px; }
-  .od-tikkie-tekst { font-size: 14px; color: #475569; line-height: 1.6; margin-bottom: 16px; max-width: 420px; }
-  .od-tikkie .od-btn { width: 100%; max-width: 360px; }
-  .od-tikkie-voordelen { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: #64748b; }
-  .od-tikkie-voordelen span { display: inline-flex; align-items: center; gap: 5px; }
-  .od-tikkie-voordelen svg { color: #15803d; width: 14px; height: 14px; }
-  .od-qr { width: 150px; flex-shrink: 0; text-align: center; }
-  .od-qr-img { background: #fff; border: 1px solid #e3e9f1; border-radius: 12px; padding: 8px; line-height: 0; }
+  .od-kaart-titel { font-size: 22px; font-weight: 600; letter-spacing: -.02em; color: ${INK}; line-height: 1.2; }
+  .od-kaart-tekst { margin-top: 8px; font-size: 15px; color: ${STEEL}; line-height: 1.6; max-width: 440px; }
+  .od-pil-tikkie { background: ${TIKKIE}; color: #fff; margin-top: 20px; }
+  .od-pil-tikkie:hover { background: #36346b; }
+  .od-pil-rabo { background: #cc0066; }
+  .od-pil-rabo:hover { background: #a80054; }
+  .od-pil-logo { width: 24px; height: 24px; flex-shrink: 0; display: block; }
+  .od-voordelen { display: flex; gap: 8px 18px; flex-wrap: wrap; margin-top: 14px; font-size: 14px; color: ${STEEL}; }
+  .od-voordelen span { display: inline-flex; align-items: center; gap: 6px; }
+  .od-voordelen svg { color: ${ACCENT}; width: 15px; height: 15px; }
+  .od-qr { width: 156px; flex-shrink: 0; text-align: center; }
+  .od-qr-img { background: #fff; border: 1px solid ${LINE}; border-radius: 16px; padding: 10px; line-height: 0; }
   .od-qr-img svg { width: 100%; height: auto; }
-  .od-qr-tekst { font-size: 11.5px; color: #64748b; margin-top: 6px; line-height: 1.4; }
+  .od-qr-tekst { font-size: 13px; color: ${STEEL}; margin-top: 8px; line-height: 1.4; }
 
-  /* "of" scheiding */
-  .od-of { display: flex; align-items: center; gap: 12px; margin: 18px 0; font-size: 12px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .1em; }
-  .od-of::before, .od-of::after { content: ''; flex: 1; height: 1px; background: #e8edf3; }
+  .od-of { display: flex; align-items: center; gap: 14px; margin: 4px 0; font-size: 11px; font-weight: 600; color: ${STEEL}; text-transform: uppercase; letter-spacing: .14em; }
+  .od-of::before, .od-of::after { content: ''; flex: 1; height: 1px; background: ${LINE}; }
 
-  /* Bankoverschrijving */
-  .od-bank { border: 1px solid #e3e9f1; border-radius: 16px; padding: 20px 22px; display: flex; gap: 24px; align-items: flex-start; background: #fff; }
+  .od-bank { background: #fff; border: 1px solid ${LINE}; border-radius: 22px; padding: 28px; display: flex; gap: 28px; align-items: flex-start; }
   .od-bank-main { flex: 1; min-width: 0; }
-  .od-bank-kop { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-  .od-bank-icoon { width: 34px; height: 34px; border-radius: 10px; background: #eef3fb; color: ${NAVY}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .od-bank-titel { font-size: 15px; font-weight: 800; color: ${NAVY}; }
-  .od-bank-sub { font-size: 12.5px; color: #64748b; margin-top: 1px; }
-  /* Gegevens als nette tabel: label | waarde | kopieer */
-  .od-bank-lijst { border: 1px solid #eef2f7; border-radius: 12px; overflow: hidden; }
-  .od-bank-rij { display: grid; grid-template-columns: 130px 1fr auto; align-items: center; gap: 12px; padding: 11px 14px; }
-  .od-bank-rij + .od-bank-rij { border-top: 1px solid #eef2f7; }
-  .od-bank-rij:nth-child(odd) { background: #fafbfd; }
-  .od-bank-label { font-size: 13px; color: #64748b; }
-  .od-bank-waarde { font-size: 15px; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; word-break: break-word; }
-  .od-bank-waarde.mono { letter-spacing: .03em; white-space: nowrap; }
-  .od-kopieer { flex-shrink: 0; background: #fff; border: 1px solid #d6dee9; color: ${NAVY}; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; min-width: 84px; }
-  .od-kopieer:hover { background: #eef3fb; }
-  .od-bank-noot { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: #64748b; margin-top: 12px; line-height: 1.5; }
-  .od-bank-noot svg { flex-shrink: 0; margin-top: 1px; color: #94a3b8; }
+  .od-bank-kop { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .od-bank-icoon { width: 44px; height: 44px; border-radius: 50%; border: 2px solid ${INK}; color: ${INK}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .od-bank-sub { font-size: 14px; color: ${STEEL}; margin-top: 2px; }
+  .od-bank-lijst { border: 1px solid ${LINE}; border-radius: 16px; overflow: hidden; }
+  .od-bank-rij { display: grid; grid-template-columns: 140px 1fr auto; align-items: center; gap: 12px; padding: 12px 16px; }
+  .od-bank-rij + .od-bank-rij { border-top: 1px solid ${LINE}; }
+  .od-bank-label { font-size: 14px; color: ${STEEL}; }
+  .od-bank-waarde { font-size: 16px; font-weight: 600; color: ${INK}; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .od-bank-waarde.iban { letter-spacing: .03em; white-space: nowrap; }
+  .od-kopieer { flex-shrink: 0; white-space: nowrap; background: #fff; border: 1px solid ${LINE}; color: ${INK}; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; min-width: 88px; }
+  .od-kopieer:hover { background: ${MIST}; }
+  .od-bank-noot { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: ${STEEL}; margin-top: 14px; line-height: 1.5; }
+  .od-bank-noot svg { flex-shrink: 0; margin-top: 2px; color: ${ACCENT}; }
 
-  .od-termijn { font-size: 13px; font-weight: 700; color: ${NAVY}; margin: 0 0 10px; }
-  .od-termijn + .od-termijn, .od-termijn-blok + .od-termijn-blok { margin-top: 22px; }
-  .od-betaald { display: flex; align-items: center; gap: 12px; background: #ecfdf3; color: #15803d; border: 1px solid #bbf7d0; border-radius: 14px; padding: 16px 18px; font-weight: 700; font-size: 15px; }
-  .od-extra { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .od-betaald { display: flex; align-items: center; gap: 14px; background: #fff; border: 1px solid ${LINE}; border-radius: 22px; padding: 22px 26px; font-weight: 600; font-size: 17px; color: ${INK}; }
+  .od-betaald-icoon { width: 44px; height: 44px; border-radius: 50%; background: rgba(62,142,222,.1); color: ${ACCENT_DONKER}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .od-extra { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .od-f .kp-btn { border-radius: 999px; }
 
   @media (max-width: 600px) {
-    .od-tikkie { padding: 20px 18px; }
-    .od-tikkie .od-btn { max-width: none; }
+    .od-tikkie, .od-bank { padding: 22px 20px; border-radius: 20px; }
+    .od-tikkie .od-pil { width: 100%; }
     .od-qr { display: none; } /* op de telefoon tik je gewoon op de knop */
-    .od-bank { padding: 18px; }
-    .od-bank-rij { grid-template-columns: 1fr auto; row-gap: 2px; padding: 10px 12px; }
-    .od-bank-label { grid-column: 1 / -1; font-size: 12px; }
-    .od-bank-waarde { font-size: 14px; }
-    .od-bank-waarde.mono { letter-spacing: 0; }
+    .od-bank-rij { grid-template-columns: 1fr auto; row-gap: 2px; padding: 11px 14px; }
+    .od-bank-label { grid-column: 1 / -1; font-size: 13px; }
+    .od-bank-waarde { font-size: 15px; }
+    .od-bank-waarde { min-width: 0; }
+    .od-bank-waarde.iban { letter-spacing: 0; white-space: normal; }
     .od-kopieer { min-width: 0; }
-    .od-hero-kaart .od-status-open { align-self: flex-start; }
+  }
+  @media print {
+    .od-tikkie, .od-of, .od-kopieer, .od-extra { display: none !important; }
+    .od-bank { break-inside: avoid; }
   }
 `
 
@@ -94,6 +100,21 @@ export type Termijn = {
   epcQr: string | null
   tikkieUrl: string | null
   tikkieQr: string | null
+}
+
+function Sectie({ boven, titel, accent, intro, id, mist, children }: {
+  boven: string; titel: string; accent: string; intro?: ReactNode; id?: string; mist?: boolean; children: ReactNode
+}) {
+  return (
+    <section id={id} className={`od-hfd${mist ? ' od-hfd-mist' : ''}`} style={id ? { scrollMarginTop: 16 } : undefined}>
+      <div className="od-wrap">
+        <div className="od-mono od-eyebrow">{boven}</div>
+        <h2 className="od-hfd-titel">{titel} <span>{accent}</span></h2>
+        {intro && <p className="od-hfd-intro">{intro}</p>}
+        <div className="od-hfd-inhoud">{children}</div>
+      </div>
+    </section>
+  )
 }
 
 export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelling, termijnen, extra, onderaan, betaalSoort = 'tikkie' }: {
@@ -111,226 +132,247 @@ export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelli
   const btwPct = Number(f.btw_pct ?? 21)
   const isBetaald = f.status === 'betaald'
   const fmtDatum = (d: any) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Amsterdam' })
+  const fmtKort = (d: any) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Amsterdam' }).replace('.', '')
   const verval = new Date(f.factuurdatum)
   verval.setDate(verval.getDate() + (Number(f.betalingstermijn) || 14))
   const teLaat = !isBetaald && (f.status === 'te_laat' || verval < new Date())
-  const voornaam = String(f.klant_naam ?? '').trim().split(' ')[0]
+  const klantNaam = String(f.klant_naam ?? '').trim()
+  const klantAdres = String(f.klant_locatie ?? '').trim()
   const fmtAantal = (n: any) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 2 })
   const eersteTikkie = termijnen.length === 1 ? termijnen[0].tikkieUrl : null
   const rabo = betaalSoort === 'rabo'
-  const knopKlasse = rabo ? 'od-btn od-btn-tikkie od-btn-rabo' : 'od-btn od-btn-tikkie'
-  const logo = rabo ? null : <img src={TIKKIE_LOGO} alt="" className="od-btn-logo" />
   const naam = rabo ? 'iDEAL | Wero' : 'Tikkie'
+  const doel = rabo ? undefined : '_blank'
   const waLink = `https://wa.me/${OZVOLT_WA}?text=${encodeURIComponent(`Hallo Ozvolt, ik heb een vraag over factuur ${f.factuurnummer}.`)}`
+  const mailLink = `mailto:${OZVOLT_MAIL}?subject=${encodeURIComponent(`Vraag over factuur ${f.factuurnummer}`)}`
+
+  const coverTekst = isBetaald
+    ? 'Hartelijk dank voor uw betaling. Hieronder vindt u de factuur nog eens terug.'
+    : eersteTikkie
+      ? `Hartelijk dank voor uw opdracht. Met ${naam} betaalt u in een paar seconden met de app van uw eigen bank.`
+      : 'Hartelijk dank voor uw opdracht. Hieronder vindt u de factuur en de gegevens om te betalen.'
+
+  const stats = [
+    { k: `${isBetaald ? 'Betaald' : 'Te betalen'} incl. ${btwPct}% btw`, v: formatEuro(totalen.totaal) },
+    !isBetaald && { k: teLaat ? 'Vervallen op' : 'Te betalen vóór', v: fmtKort(verval), laat: teLaat },
+    { k: 'Factuurdatum', v: fmtKort(f.factuurdatum) },
+  ].filter(Boolean) as { k: string; v: string; laat?: boolean }[]
 
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: OD_CSS + CSS }} />
-      <div className="od od-page">
-        <div className="od-doc">
+      <style dangerouslySetInnerHTML={{ __html: OD_CSS + OD_OFFERTE_CSS + CSS }} />
+      <div className="od od-o od-f">
 
-          {/* Header */}
-          <div className="od-doc-header">
-            <img src={`${SITE}/logo-wit.png?v=3`} alt="Ozvolt Elektrotechniek" className="od-doc-logo" />
-            <div className="od-doc-meta">
-              <div className="od-doc-type">Factuur</div>
-              <div className="od-doc-nr">{f.factuurnummer}</div>
+        {/* Omslag */}
+        <header className="od-cover">
+          <div className="od-wrap">
+            <div className="od-cover-top">
+              <OzvoltLogo variant="neg" size={32} />
+              <span className="od-mono od-cover-nr">{f.factuurnummer}</span>
             </div>
-          </div>
+            <div>
+              <div className="od-mono od-cover-boven">Factuur</div>
+              <h1 className="od-cover-titel">
+                Factuur {f.factuurnummer}
+                <br />
+                <span>{isBetaald ? 'Betaald, dank u.' : klantNaam ? `voor ${klantNaam}` : 'Openstaand'}</span>
+              </h1>
+              <p className="od-cover-tekst">{coverTekst}</p>
 
-          {/* Hero */}
-          <div className="od-hero">
-            <div className="od-hero-groet">{voornaam ? `Beste ${voornaam},` : 'Beste klant,'}</div>
-            <p className="od-hero-tekst">
-              {isBetaald
-                ? 'Hartelijk dank voor uw betaling! Hieronder vindt u de factuur nog eens terug.'
-                : eersteTikkie
-                  ? `Hartelijk dank voor uw opdracht. Hieronder vindt u de factuur. Met ${naam} betaalt u in een paar seconden met uw eigen bank-app.`
-                  : 'Hartelijk dank voor uw opdracht. Hieronder vindt u de factuur en de gegevens om te betalen.'}
-            </p>
-            <div className="od-hero-kaart">
-              <div>
-                <div className="od-hero-label">{isBetaald ? 'Betaald' : 'Te betalen'} incl. {btwPct}% btw</div>
-                <div className="od-hero-bedrag">{formatEuro(totalen.totaal)}</div>
+              <div className="od-cover-acties">
+                {isBetaald ? (
+                  <span className="od-cover-status ok"><IcoonCheck /> Betaald</span>
+                ) : (
+                  <>
+                    {eersteTikkie ? (
+                      <a href={eersteTikkie} target={doel} rel="noopener noreferrer" className="od-pil od-pil-wit">Betalen met {naam} <IcoonPijl /></a>
+                    ) : (
+                      <a href="#betalen" className="od-pil od-pil-wit">Naar betalen <IcoonPijl /></a>
+                    )}
+                    {teLaat && <span className="od-cover-status laat">Vervaldatum verstreken</span>}
+                  </>
+                )}
               </div>
-              {isBetaald ? (
-                <span className="od-status-ok"><IcoonCheck /> Betaald</span>
-              ) : eersteTikkie ? (
-                <a href={eersteTikkie} target={rabo ? undefined : '_blank'} rel="noopener noreferrer" className={knopKlasse}>{logo} {rabo ? 'Betalen met iDEAL | Wero' : 'Betaal met Tikkie'}</a>
-              ) : (
-                <a href="#betalen" className="od-btn od-btn-licht">Naar betalen <IcoonPijl /></a>
-              )}
-            </div>
-            <div className="od-chips">
-              <span className="od-chip">Factuurdatum <b>{fmtDatum(f.factuurdatum)}</b></span>
-              {!isBetaald && <span className={`od-chip${teLaat ? ' laat' : ''}`}>{teLaat ? 'Vervallen op' : 'Te betalen vóór'} <b>{fmtDatum(verval)}</b></span>}
-              {!isBetaald && <span className={`od-status-open ${teLaat ? 'red' : 'amber'}`}>{teLaat ? 'Te laat' : 'Openstaand'}</span>}
-            </div>
-            <p className="od-hero-vragen">
-              Vragen? <a href={waLink}>App ons</a> of <a href={`tel:${OZVOLT_TEL}`} style={{ whiteSpace: 'nowrap' }}>bel +31 6 44 99 87 89</a>.
-            </p>
-          </div>
 
-          <div className="od-doc-body">
+              <dl className="od-cover-meta">
+                {klantNaam && <div><dt className="od-mono">Factuur aan</dt><dd>{klantNaam}</dd></div>}
+                <div><dt className="od-mono">Factuurnummer</dt><dd>{f.factuurnummer}</dd></div>
+                <div><dt className="od-mono">Betalingstermijn</dt><dd>{Number(f.betalingstermijn) || 14} dagen</dd></div>
+                {klantAdres && <div><dt className="od-mono">Adres</dt><dd>{klantAdres}</dd></div>}
+              </dl>
 
-            {/* Gegevens */}
-            <div className="od-blok">
-              <div className="od-info-row">
-                <div className="od-info-kaart">
-                  <div className="od-sec" style={{ marginBottom: 8 }}>Factuur aan</div>
-                  <div className="od-info-naam">{f.klant_naam}</div>
-                  <div className="od-info-line">
-                    {f.klant_locatie && <>{f.klant_locatie}<br /></>}
-                    {f.klant_email}
-                  </div>
-                </div>
-                <div className="od-info-kaart">
-                  <div className="od-sec" style={{ marginBottom: 8 }}>Factuurgegevens</div>
-                  <div className="od-info-meta-row"><span className="od-info-meta-k">Nummer</span><span className="od-info-meta-v">{f.factuurnummer}</span></div>
-                  <div className="od-info-meta-row"><span className="od-info-meta-k">Factuurdatum</span><span className="od-info-meta-v">{fmtDatum(f.factuurdatum)}</span></div>
-                  <div className="od-info-meta-row"><span className="od-info-meta-k">Vervaldatum</span><span className="od-info-meta-v" style={teLaat ? { color: '#b91c1c' } : undefined}>{fmtDatum(verval)}</span></div>
-                  <div className="od-info-meta-row"><span className="od-info-meta-k">Betalingstermijn</span><span className="od-info-meta-v">{Number(f.betalingstermijn) || 14} dagen</span></div>
-                </div>
-              </div>
-            </div>
-
-            {/* Regels */}
-            <div className="od-blok">
-              <div className="od-sec">Gefactureerde werkzaamheden</div>
-              <div className="od-regels">
-                <div className="od-regel od-regel-kop">
-                  <span>Omschrijving</span><span className="od-r">Aantal</span><span className="od-r">Stukprijs</span><span className="od-r">Totaal</span>
-                </div>
-                {regels.map((r, i) => (
-                  <div className="od-regel" key={i}>
-                    <div>
-                      <div className="od-regel-titel">{r.omschrijving || '—'}</div>
-                      {r.beschrijving && <div className="od-regel-sub">{r.beschrijving}</div>}
-                      <div className="od-regel-mobiel">
-                        <span>{fmtAantal(r.aantal)} × {formatEuro(Number(r.prijs))}</span>
-                        <b>{formatEuro(Number(r.aantal) * Number(r.prijs))}</b>
-                      </div>
-                    </div>
-                    <span className="od-r">{fmtAantal(r.aantal)}</span>
-                    <span className="od-r">{formatEuro(Number(r.prijs))}</span>
-                    <span className="od-r od-regel-totaal">{formatEuro(Number(r.aantal) * Number(r.prijs))}</span>
+              <dl className="od-stats" style={{ ['--od-n' as any]: stats.length }}>
+                {stats.map(s => (
+                  <div className="od-stat" key={s.k}>
+                    <dt className="od-mono">{s.k}</dt>
+                    <dd className={s.laat ? 'laat' : undefined}>{s.v}</dd>
                   </div>
                 ))}
-              </div>
+              </dl>
+            </div>
+          </div>
+        </header>
 
-              <div className="od-totals">
-                <div className="od-totals-box">
-                  <div className="od-tot-row"><span className="od-tot-l">Subtotaal (ex. BTW)</span><span className="od-tot-v">{formatEuro(totalen.sub)}</span></div>
-                  <div className="od-tot-row"><span className="od-tot-l">BTW {btwPct}%</span><span className="od-tot-v">{formatEuro(totalen.btw)}</span></div>
-                  <div className="od-tot-final">
-                    <span className="od-l">{isBetaald ? 'Betaald' : 'Te betalen'} incl. BTW</span>
-                    <span className="od-v">{formatEuro(totalen.totaal)}</span>
+        {/* Werkzaamheden en prijs */}
+        <Sectie boven="Gefactureerd" titel="Werkzaamheden" accent="en prijs.">
+          <div className="od-regels">
+            <div className="od-regel od-regel-kop">
+              <span>Omschrijving</span><span className="od-r">Aantal</span><span className="od-r">Stukprijs</span><span className="od-r">Totaal</span>
+            </div>
+            {regels.map((r, i) => (
+              <div className="od-regel" key={i}>
+                <div>
+                  <div className="od-regel-titel">{String(r.omschrijving ?? '').trim() || 'Werkzaamheden'}</div>
+                  {r.beschrijving && <div className="od-regel-sub">{r.beschrijving}</div>}
+                  <div className="od-regel-mobiel">
+                    <span>{fmtAantal(r.aantal)} × {formatEuro(Number(r.prijs))}</span>
+                    <b>{formatEuro(Number(r.aantal) * Number(r.prijs))}</b>
                   </div>
                 </div>
+                <span className="od-r">{fmtAantal(r.aantal)}</span>
+                <span className="od-r">{formatEuro(Number(r.prijs))}</span>
+                <span className="od-r od-regel-totaal">{formatEuro(Number(r.aantal) * Number(r.prijs))}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="od-totals">
+            <div className="od-totals-box">
+              <div className="od-tot-row"><span className="od-tot-l">Subtotaal excl. btw</span><span className="od-tot-v">{formatEuro(totalen.sub)}</span></div>
+              <div className="od-tot-row"><span className="od-tot-l">Btw {btwPct}%</span><span className="od-tot-v">{formatEuro(totalen.btw)}</span></div>
+              <div className="od-tot-final">
+                <span className="od-l od-mono">{isBetaald ? 'Betaald' : 'Te betalen'} incl. btw</span>
+                <span className="od-v">{formatEuro(totalen.totaal)}</span>
               </div>
             </div>
+          </div>
+        </Sectie>
 
-            {/* Betalen */}
-            <div id="betalen" className="od-blok" style={{ scrollMarginTop: 16 }}>
-              <div className="od-sec" style={{ marginBottom: 14 }}>Betalen</div>
-              {isBetaald ? (
-                <div className="od-betaald"><IcoonCheck /> Deze factuur is betaald. Hartelijk dank!</div>
-              ) : termijnen.map((t, i) => (
-                <div key={i} className="od-termijn-blok">
-                  {t.titel && <div className="od-termijn">{t.titel} — {formatEuro(t.bedrag)}</div>}
+        {/* Betalen */}
+        <Sectie
+          id="betalen"
+          mist
+          boven="Betalen"
+          titel={isBetaald ? 'Deze factuur' : 'Betalen,'}
+          accent={isBetaald ? 'is betaald.' : 'zo gaat het.'}
+          intro={isBetaald ? undefined : `Graag vóór ${fmtDatum(verval)}.`}
+        >
+          {isBetaald ? (
+            <div className="od-betaald"><span className="od-betaald-icoon"><IcoonCheck /></span> Deze factuur is betaald. Hartelijk dank.</div>
+          ) : termijnen.map((t, i) => (
+            <div key={i} className="od-termijn-blok">
+              {t.titel && <div className="od-mono od-termijn">{t.titel} · {formatEuro(t.bedrag)}</div>}
+              <div className="od-betaal">
+                {t.tikkieUrl && (
+                  <div className="od-tikkie">
+                    <div className="od-tikkie-main">
+                      <div className="od-tikkie-kop">
+                        {!rabo && <img src={TIKKIE_LOGO} alt="Tikkie" className="od-tikkie-logo" />}
+                        <div className="od-kaart-titel">Betalen met {naam}</div>
+                      </div>
+                      <p className="od-kaart-tekst">{rabo
+                        ? 'U betaalt veilig via de betaalpagina van de Rabobank met de app van uw eigen bank. Uw betaling wordt direct verwerkt.'
+                        : 'Eén tik en u betaalt veilig met de app van uw eigen bank. Uw betaling wordt direct verwerkt.'}</p>
+                      <a href={t.tikkieUrl} target={doel} rel="noopener noreferrer" className={`od-pil od-pil-tikkie${rabo ? ' od-pil-rabo' : ''}`}>
+                        {!rabo && <img src={TIKKIE_LOGO} alt="" className="od-pil-logo" />} Betaal {formatEuro(t.bedrag)} met {naam}
+                      </a>
+                      <div className="od-voordelen">
+                        <span><IcoonCheck /> Alle banken</span>
+                        <span><IcoonCheck /> Direct verwerkt</span>
+                        {rabo && <span><IcoonCheck /> Via Rabobank</span>}
+                      </div>
+                    </div>
+                    {t.tikkieQr && (
+                      <div className="od-qr">
+                        <div className="od-qr-img" dangerouslySetInnerHTML={{ __html: t.tikkieQr }} />
+                        <div className="od-qr-tekst">Of scan met uw telefoon</div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
-                  {t.tikkieUrl && (
-                    <div className="od-tikkie">
-                      <div className="od-tikkie-main">
-                        <div className="od-tikkie-kop">
-                          {!rabo && <img src={TIKKIE_LOGO} alt="Tikkie" className="od-tikkie-logo" />}
-                          <div className="od-tikkie-titel">{rabo ? 'Betalen met iDEAL | Wero' : 'Betaal met Tikkie'}</div>
-                        </div>
-                        <p className="od-tikkie-tekst">{rabo
-                          ? 'U betaalt veilig via de betaalpagina van de Rabobank met de app van uw eigen bank. Uw betaling wordt direct verwerkt.'
-                          : 'Eén tik en u betaalt veilig met de app van uw eigen bank. Uw betaling wordt direct verwerkt.'}</p>
-                        <a href={t.tikkieUrl} target={rabo ? undefined : '_blank'} rel="noopener noreferrer" className={knopKlasse}>
-                          {logo} Betaal {formatEuro(t.bedrag)} met {naam}
-                        </a>
-                        <div className="od-tikkie-voordelen">
-                          <span><IcoonCheck /> Alle banken</span>
-                          <span><IcoonCheck /> Direct verwerkt</span>
-                          <span><IcoonCheck /> {rabo ? 'Via Rabobank' : 'Via ABN AMRO'}</span>
+                {t.tikkieUrl && iban && <div className="od-of">of maak het zelf over</div>}
+
+                {iban && (
+                  <div className="od-bank">
+                    <div className="od-bank-main">
+                      <div className="od-bank-kop">
+                        <div className="od-bank-icoon"><IcoonBank /></div>
+                        <div>
+                          <div className="od-kaart-titel">{t.tikkieUrl ? 'Zelf overmaken' : 'Betalen via uw bank-app'}</div>
+                          <div className="od-bank-sub">Binnen enkele seconden bij ons binnen.</div>
                         </div>
                       </div>
-                      {t.tikkieQr && (
-                        <div className="od-qr">
-                          <div className="od-qr-img" dangerouslySetInnerHTML={{ __html: t.tikkieQr }} />
-                          <div className="od-qr-tekst">Of scan met uw telefoon</div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {t.tikkieUrl && iban && <div className="od-of">of maak het zelf over</div>}
-
-                  {iban && (
-                    <div className="od-bank">
-                      <div className="od-bank-main">
-                        <div className="od-bank-kop">
-                          <div className="od-bank-icoon"><IcoonBank /></div>
-                          <div>
-                            <div className="od-bank-titel">{t.tikkieUrl ? 'Zelf overmaken' : 'Betalen via uw bank-app'}</div>
-                            <div className="od-bank-sub">Binnen enkele seconden bij ons binnen.</div>
-                          </div>
-                        </div>
-                        <div className="od-bank-lijst">
-                          <BankRij label="IBAN" waarde={iban} kopie={iban.replace(/\s+/g, '')} mono />
-                          <BankRij label="Ten name van" waarde={tenaamstelling} kopie={tenaamstelling} />
-                          <BankRij label="Bedrag" waarde={formatEuro(t.bedrag)} kopie={t.bedrag.toFixed(2).replace('.', ',')} />
-                          <BankRij label="Omschrijving" waarde={f.factuurnummer} kopie={f.factuurnummer} />
-                        </div>
-                        <p className="od-bank-noot"><IcoonInfo /> Vermeld de omschrijving, dan verwerken we uw betaling automatisch.</p>
+                      <div className="od-bank-lijst">
+                        <BankRij label="IBAN" waarde={iban} kopie={iban.replace(/\s+/g, '')} mono />
+                        <BankRij label="Ten name van" waarde={tenaamstelling} kopie={tenaamstelling} />
+                        <BankRij label="Bedrag" waarde={formatEuro(t.bedrag)} kopie={t.bedrag.toFixed(2).replace('.', ',')} />
+                        <BankRij label="Omschrijving" waarde={f.factuurnummer} kopie={f.factuurnummer} />
                       </div>
-                      {/* Eén QR-code per factuur: met Tikkie alleen die van Tikkie, anders de bank-QR */}
-                      {t.epcQr && !t.tikkieUrl && (
-                        <div className="od-qr">
-                          <div className="od-qr-img" dangerouslySetInnerHTML={{ __html: t.epcQr }} />
-                          <div className="od-qr-tekst">Scan met de app van uw bank</div>
-                        </div>
-                      )}
+                      <p className="od-bank-noot"><IcoonInfo /> Vermeld de omschrijving, dan verwerken we uw betaling automatisch.</p>
                     </div>
-                  )}
+                    {/* Eén QR-code per factuur: met Tikkie alleen die van Tikkie, anders de bank-QR */}
+                    {t.epcQr && !t.tikkieUrl && (
+                      <div className="od-qr">
+                        <div className="od-qr-img" dangerouslySetInnerHTML={{ __html: t.epcQr }} />
+                        <div className="od-qr-tekst">Scan met de app van uw bank</div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
-                  {extra && <div className="od-extra">{extra(i)}</div>}
-                </div>
-              ))}
+              {extra && <div className="od-extra">{extra(i)}</div>}
             </div>
+          ))}
+        </Sectie>
 
-            {/* Contact */}
-            <div className="od-contact">
+        {/* Contact */}
+        <section className="od-hfd">
+          <div className="od-wrap">
+            <div className="od-cta">
               <div>
-                <div className="od-contact-titel">Vragen over deze factuur?</div>
-                <div className="od-contact-tekst">App of bel ons, we helpen u graag.</div>
+                <div className="od-mono" style={{ color: ACCENT_LICHT }}>Contact</div>
+                <h2 className="od-cta-titel" style={{ marginTop: 20 }}>Vragen over <span>deze factuur?</span></h2>
+                <p className="od-cta-tekst">
+                  Bel, app of mail Ahmet. Bereikbaar van maandag t/m vrijdag, 08:00 tot 18:00 uur.
+                  <span className="od-printonly"> {OZVOLT_TEL_LEESBAAR} · {OZVOLT_MAIL}</span>
+                </p>
+                <div className="od-cta-knoppen">
+                  <a href={`tel:${OZVOLT_TEL}`} className="od-pil od-pil-wit"><IcoonTelefoon /> Bel {OZVOLT_TEL_LEESBAAR}</a>
+                  <a href={waLink} className="od-pil od-pil-glas"><IcoonWhatsApp /> WhatsApp</a>
+                  <a href={mailLink} className="od-pil od-pil-glas"><IcoonMail /> Mail</a>
+                </div>
               </div>
-              <div className="od-contact-knoppen">
-                <a href={waLink} className="od-btn od-btn-wa"><IcoonWhatsApp /> WhatsApp</a>
-                <a href={`tel:${OZVOLT_TEL}`} className="od-btn od-btn-licht"><IcoonTelefoon /> Bellen</a>
+              <div className="od-balken" aria-hidden="true">
+                <i style={{ marginLeft: '22%', background: '#fff' }} />
+                <i style={{ background: SKY }} />
+                <i style={{ marginLeft: '44%', background: ACCENT }} />
               </div>
             </div>
           </div>
+        </section>
 
-          {/* Footer */}
-          <div className="od-doc-footer">
+        {/* Voet */}
+        <footer className="od-voet">
+          <div className="od-wrap od-voet-rij">
             <div>
-              <div className="od-footer-brand">Ozvolt Elektrotechniek</div>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>KVK 99837366 · BTW NL005413208B33</div>
-            {bedrijfAdres() && <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{bedrijfAdres()}</div>}
+              <div className="od-voet-naam">Ozvolt Elektrotechniek</div>
+              <div>KvK 99837366 · Btw NL005413208B33</div>
+              {bedrijfAdres() && <div>{bedrijfAdres()}</div>}
             </div>
-            <div className="od-footer-details">
-              <a href="mailto:financien@ozvoltelektro.nl">financien@ozvoltelektro.nl</a><br />
-              <a href={`tel:${OZVOLT_TEL}`}><span style={{ whiteSpace: 'nowrap' }}>+31 6 44 99 87 89</span></a> · <a href="https://ozvoltelektro.nl">ozvoltelektro.nl</a><br />
-            {OPENBARE_PAGINAS.map((p, i) => <span key={p.href}>{i > 0 && ' · '}<a href={p.href}>{p.label}</a></span>)}
+            <div className="od-voet-r">
+              <div><a href={`tel:${OZVOLT_TEL}`} className="od-nb">{OZVOLT_TEL_LEESBAAR}</a></div>
+              <div><a href={`mailto:${OZVOLT_MAIL}`}>{OZVOLT_MAIL}</a></div>
+              <div><a href="https://www.ozvoltelektro.nl">ozvoltelektro.nl</a></div>
             </div>
           </div>
+          <nav className="od-wrap od-voet-links od-noprint" aria-label="Juridische informatie">
+            {OPENBARE_PAGINAS.map((p, i) => <span key={p.href}>{i > 0 && ' · '}<a href={p.href}>{p.label}</a></span>)}
+          </nav>
+        </footer>
 
-        </div>
-        {onderaan}
+        {onderaan && <div className="od-wrap od-noprint od-onderaan">{onderaan}</div>}
       </div>
     </>
   )
@@ -340,7 +382,7 @@ function BankRij({ label, waarde, kopie, mono }: { label: string; waarde: string
   return (
     <div className="od-bank-rij">
       <span className="od-bank-label">{label}</span>
-      <span className={`od-bank-waarde${mono ? ' mono' : ''}`}>{waarde}</span>
+      <span className={`od-bank-waarde${mono ? ' iban' : ''}`}>{waarde}</span>
       <KopieerKnop waarde={kopie} label={label} className="od-kopieer" />
     </div>
   )
