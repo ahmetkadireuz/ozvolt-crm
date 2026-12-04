@@ -15,7 +15,7 @@ import ToelichtingTekst from '@/components/ToelichtingTekst'
 // Opbouw: omslag, genummerde hoofdstukken (alleen als ze inhoud hebben), voet.
 // OD_CSS is de gedeelde basis (ook gebruikt door FactuurDocument); OD_OFFERTE_CSS is de
 // opmaak van het offertevoorstel zelf, in de huisstijl van de website. De pagina's zetten de
-// fonts (--font-outfit, --font-mono) via lib/offerte-fonts.ts; zonder die variabelen valt de
+// font (--font-outfit) via lib/offerte-fonts.ts; zonder die variabelen valt de
 // tekst terug op de systeemletter.
 
 const SITE = 'https://portaal.ozvoltelektro.nl'
@@ -188,13 +188,14 @@ export const OD_CSS = `
         `
 
 // Opmaak van het offertevoorstel in de huisstijl van ozvoltelektro.nl: donkere omslag met
-// tweekleurige kop, hoofdstukken met mono-label en tweekleurige kop, ronde knoppen, kaarten
+// tweekleurige kop, hoofdstukken met klein label en tweekleurige kop, ronde knoppen, kaarten
 // met ruime afronding en de drie balken uit het logo.
 // Breekpunt blijft 600px, gelijk aan OD_CSS (een A4-printpagina is breder en krijgt dus de tabel).
 export const OD_OFFERTE_CSS = `
           .od-o { font-family: var(--font-outfit), 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif; background: #fff; color: ${INK}; font-size: 16px; line-height: 1.6; overflow-wrap: break-word; }
           .od-wrap { max-width: 1040px; margin: 0 auto; padding: 0 32px; }
-          .od-mono { font-family: var(--font-mono), 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace; font-weight: 500; text-transform: uppercase; letter-spacing: .18em; font-size: 11px; }
+          /* Kleine labels: zelfde letter als de rest (Outfit), in hoofdletters met ruime spatiëring */
+          .od-mono { font-weight: 600; text-transform: uppercase; letter-spacing: .14em; font-size: 12px; }
           .od-nb { white-space: nowrap; }
 
           /* Knoppen: pilvorm zoals op de website */
@@ -220,12 +221,12 @@ export const OD_OFFERTE_CSS = `
           .od-cover-status.ok { background: #fff; color: ${INK}; }
           .od-cover-status.ok svg { color: ${ACCENT}; }
           .od-cover-meta { margin-top: 44px; display: flex; flex-wrap: wrap; gap: 18px 44px; }
-          .od-cover-meta dt { color: rgba(255,255,255,.5); font-size: 10px; letter-spacing: .16em; }
+          .od-cover-meta dt { color: rgba(255,255,255,.5); font-size: 11px; letter-spacing: .12em; }
           .od-cover-meta dd { margin-top: 4px; font-size: 15px; color: rgba(255,255,255,.9); }
           .od-stats { margin-top: 44px; display: grid; grid-template-columns: repeat(var(--od-n, 3), minmax(0, 1fr)); border-top: 1px solid rgba(255,255,255,.15); }
           .od-stat { display: flex; flex-direction: column-reverse; padding: 26px 24px 30px 0; }
           .od-stat + .od-stat { padding-left: 24px; border-left: 1px solid rgba(255,255,255,.15); }
-          .od-stat dt { margin-top: 10px; color: rgba(255,255,255,.55); font-size: 10px; letter-spacing: .16em; }
+          .od-stat dt { margin-top: 10px; color: rgba(255,255,255,.55); font-size: 11px; letter-spacing: .12em; }
           .od-stat dd { font-size: 38px; font-weight: 600; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
           /* Net getekend zonder herladen: de tekenknop op de omslag is niet meer nodig */
           .od-o:has(.od-getekend) .od-cover-acties .od-pil-wit { display: none; }
@@ -245,7 +246,7 @@ export const OD_OFFERTE_CSS = `
           .od-hfd-titel span { color: ${ACCENT_DONKER}; }
           .od-hfd-intro { margin-top: 20px; max-width: 560px; font-size: 17px; line-height: 1.6; color: ${STEEL}; }
           .od-hfd-inhoud { margin-top: 44px; }
-          .od-sub { color: ${ACCENT_DONKER}; margin: 40px 0 14px; font-size: 10px; }
+          .od-sub { color: ${ACCENT_DONKER}; margin: 40px 0 14px; font-size: 11px; }
           .od-sub:first-child { margin-top: 0; }
           .od-klein { font-size: 14px; color: ${STEEL}; margin-top: 10px; }
 
@@ -254,7 +255,7 @@ export const OD_OFFERTE_CSS = `
           .od-kaart { padding: 24px 26px; }
           .od-kaart-schaduw { box-shadow: 0 24px 60px -30px rgba(28,42,68,.35); border-radius: 22px; }
           .od-o .od-regel { grid-template-columns: 1fr 80px 120px 120px; padding: 18px 24px; border-bottom-color: ${LINE}; font-size: 15px; }
-          .od-o .od-regel-kop { background: ${MIST}; border-bottom-color: ${LINE}; color: ${STEEL}; padding-top: 12px; padding-bottom: 12px; font-family: var(--font-mono), 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 500; letter-spacing: .16em; }
+          .od-o .od-regel-kop { background: ${MIST}; border-bottom-color: ${LINE}; color: ${STEEL}; padding-top: 12px; padding-bottom: 12px; font-size: 11px; font-weight: 600; letter-spacing: .12em; }
           .od-o .od-regel-titel { font-size: 16px; font-weight: 600; color: ${INK}; }
           .od-o .od-regel-sub { font-size: 14px; color: ${STEEL}; line-height: 1.6; }
           .od-o .od-regel-totaal { font-weight: 600; }
@@ -263,12 +264,12 @@ export const OD_OFFERTE_CSS = `
           .od-o .od-tot-row { border-bottom-color: ${LINE}; font-size: 15px; padding: 10px 4px; }
           .od-o .od-tot-l { color: ${STEEL}; }
           .od-o .od-tot-final { background: ${INK}; border-radius: 18px; padding: 20px 24px; margin-top: 14px; align-items: flex-end; }
-          .od-o .od-tot-final .od-l { color: ${SKY}; font-size: 10px; }
+          .od-o .od-tot-final .od-l { color: ${SKY}; font-size: 11px; }
           .od-o .od-tot-final .od-v { font-size: 32px; font-weight: 600; letter-spacing: -.03em; line-height: 1; }
           .od-o .od-plan-rij, .od-o .od-wa-item { padding: 18px 24px; border-bottom-color: ${LINE}; font-size: 15px; }
           .od-o .od-plan-rij b { font-weight: 600; font-size: 17px; }
           .od-o .od-plan-sub, .od-wa-tekst { font-size: 14px; color: ${STEEL}; margin-top: 3px; line-height: 1.5; }
-          .od-o .od-wa-door { font-family: var(--font-mono), 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; padding: 5px 12px; }
+          .od-o .od-wa-door { font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; padding: 5px 12px; }
           .od-o .od-wa-door-ozvolt { background: ${INK}; color: #fff; }
           .od-o .od-wa-door-klant { background: ${MIST}; color: ${INK}; border: 1px solid ${LINE}; }
           .od-o .od-wa-door-gezamenlijk { background: #EAF2FC; color: ${ACCENT_DONKER}; }
@@ -281,7 +282,7 @@ export const OD_OFFERTE_CSS = `
           .od-stap-kop { display: flex; align-items: center; gap: 16px; }
           .od-stap-icoon { flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; border: 2px solid ${INK}; color: ${INK}; display: flex; align-items: center; justify-content: center; }
           .od-stap-balk { display: block; height: 8px; flex: 1; border-radius: 4px; }
-          .od-stap-label { margin-top: 24px; color: ${ACCENT_DONKER}; font-size: 10px; }
+          .od-stap-label { margin-top: 24px; color: ${ACCENT_DONKER}; font-size: 11px; }
           .od-stap-titel { margin-top: 8px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; color: ${INK}; line-height: 1.2; }
           .od-stap-tekst { margin-top: 8px; font-size: 15px; line-height: 1.6; color: ${STEEL}; }
           .od-twee { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 32px; }
@@ -315,7 +316,6 @@ export const OD_OFFERTE_CSS = `
           .od-voet-naam { font-size: 17px; font-weight: 600; color: ${INK}; letter-spacing: -.01em; }
           .od-voet a { text-decoration: none; }
           .od-voet-r { text-align: right; }
-          .od-voet .od-mono { font-size: 11px; letter-spacing: .08em; text-transform: none; }
           .od-onderaan { padding-bottom: 32px; }
 
           /* Vaste tekenbalk (alleen telefoon, zie media query) */
@@ -365,7 +365,7 @@ export const OD_OFFERTE_CSS = `
             .od-balk { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; align-items: center; justify-content: space-between; gap: 12px; background: rgba(255,255,255,.95); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-top: 1px solid ${LINE}; padding: 10px 16px; padding-bottom: max(10px, env(safe-area-inset-bottom)); transition: transform .2s ease; }
             .od-balk[data-verborgen='1'] { transform: translateY(110%); }
             .od-o:has(.od-getekend) .od-balk { display: none; }
-            .od-balk-k { color: ${STEEL}; font-size: 9px; letter-spacing: .14em; line-height: 1.3; }
+            .od-balk-k { color: ${STEEL}; font-size: 10px; letter-spacing: .14em; line-height: 1.3; }
             .od-balk-v { font-size: 21px; font-weight: 600; color: ${INK}; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
             .od-balk .od-pil { padding: 13px 28px; }
           }
@@ -569,7 +569,6 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   const stats = [
     heeftBedrag && { k: `Totaal incl. ${btwPct}% btw`, v: formatEuro(totalen.inclBtw) },
     o.geldig_tot && { k: 'Geldig tot', v: new Date(o.geldig_tot).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Amsterdam' }).replace('.', '') },
-    is5050 && heeftBedrag && { k: 'Betaling: bij start en na oplevering', v: '50 / 50' },
   ].filter(Boolean) as { k: string; v: string }[]
 
   const coverTekst = isVervangen
@@ -882,8 +881,8 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
             <div className="od-wrap od-voet-rij">
               <div>
                 <div className="od-voet-naam">{BEDRIJF.naam}</div>
-                <div className="od-mono">KvK 99837366 · Btw NL005413208B33</div>
-                {BEDRIJF.iban && <div className="od-mono">IBAN <span className="od-nb">{ibanLeesbaar()}</span></div>}
+                <div>KvK 99837366 · Btw NL005413208B33</div>
+                {BEDRIJF.iban && <div>IBAN <span className="od-nb">{ibanLeesbaar()}</span></div>}
               </div>
               <div className="od-voet-r">
                 <div><a href={`tel:${OZVOLT_TEL}`} className="od-nb">{OZVOLT_TEL_LEESBAAR}</a></div>
