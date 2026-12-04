@@ -5,23 +5,28 @@ import type { OfferteBetaling, OfferteTermijn } from '@/lib/offerte-betalen'
 
 const fmtEuro = (n: number) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(n)
 
+const NAVY = '#1C2A44'
+const RAND = '#E3E8EE'
+const labelStijl = { fontSize: 14, fontWeight: 500, color: NAVY, display: 'block', marginBottom: 6 } as const
+const veldStijl = { width: '100%', padding: '13px 14px', border: `1px solid ${RAND}`, borderRadius: 12, fontSize: 16, fontFamily: 'inherit', outline: 'none', background: '#fff', color: NAVY } as const
+
 function TermijnKnop({ t, titel, kleur }: { t: OfferteTermijn; titel: string; kleur: string }) {
   if (t.status === 'betaald') {
     return (
-      <div style={{ flex: 1, minWidth: 160, background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#15803d', borderRadius: 10, padding: '12px 16px', textAlign: 'center', fontWeight: 700, fontSize: 13 }}>
-        {titel}<br /><strong>✓ Betaald</strong>
+      <div style={{ flex: 1, minWidth: 160, background: '#EAF2FC', border: '1px solid #cfe1f5', color: '#2A6FB5', borderRadius: 16, padding: '12px 16px', textAlign: 'center', fontWeight: 600, fontSize: 13 }}>
+        {titel}<br /><strong>Betaald</strong>
       </div>
     )
   }
   if (t.status === 'link' && t.url) {
     return (
-      <a href={t.url} style={{ flex: 1, minWidth: 160, display: 'block', background: kleur, color: '#fff', borderRadius: 10, padding: '12px 16px', textDecoration: 'none', textAlign: 'center', fontWeight: 700, fontSize: 13 }}>
-        {titel} betalen<br /><strong>{fmtEuro(t.bedrag)}</strong>
+      <a href={t.url} style={{ flex: 1, minWidth: 160, display: 'block', background: kleur, color: '#fff', borderRadius: 16, padding: '12px 16px', textDecoration: 'none', textAlign: 'center', fontWeight: 600, fontSize: 13 }}>
+        {titel} betalen<br /><strong style={{ fontSize: 16 }}>{fmtEuro(t.bedrag)}</strong>
       </a>
     )
   }
   return (
-    <div style={{ flex: 1, minWidth: 160, fontSize: 12, color: '#64748b', alignSelf: 'center', lineHeight: 1.5 }}>
+    <div style={{ flex: 1, minWidth: 160, fontSize: 13, color: '#52708E', alignSelf: 'center', lineHeight: 1.5, textAlign: 'left' }}>
       {titel}: {t.status === 'na_oplevering' ? 'u ontvangt de eindfactuur na oplevering.' : 'u ontvangt de factuur binnenkort.'}
     </div>
   )
@@ -29,29 +34,31 @@ function TermijnKnop({ t, titel, kleur }: { t: OfferteTermijn; titel: string; kl
 
 export function BetaalLinks({ betaling }: { betaling: OfferteBetaling | null }) {
   if (!betaling || betaling.termijnen.length === 0) return null
+  const kop = { fontSize: 14, fontWeight: 600, color: NAVY, marginBottom: 10 } as const
+  const blok = { marginTop: 20, paddingTop: 18, borderTop: `1px solid ${RAND}` } as const
   if (betaling.is50_50) {
     return (
-      <div style={{ marginTop: 20 }}>
-        <div style={{ fontSize: 12, color: '#64748b', marginBottom: 8 }}>Betaling in twee termijnen:</div>
+      <div className="od-pay" style={blok}>
+        <div style={kop}>Betaling in twee termijnen</div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <TermijnKnop t={betaling.termijnen[0]} titel="Eerste termijn" kleur="#1d2f4c" />
-          {betaling.termijnen[1] && <TermijnKnop t={betaling.termijnen[1]} titel="Tweede termijn" kleur="#4c7191" />}
+          <TermijnKnop t={betaling.termijnen[0]} titel="Eerste termijn" kleur={NAVY} />
+          {betaling.termijnen[1] && <TermijnKnop t={betaling.termijnen[1]} titel="Tweede termijn" kleur="#2A6FB5" />}
         </div>
       </div>
     )
   }
   const t = betaling.termijnen[0]
   if (t.status === 'betaald') {
-    return <div style={{ marginTop: 20, fontSize: 15, fontWeight: 700, color: '#15803d' }}>✓ Betaald</div>
+    return <div className="od-pay" style={{ ...blok, fontSize: 15, fontWeight: 700, color: '#2A6FB5' }}>Betaald</div>
   }
   if (t.status !== 'link' || !t.url) {
-    return <div style={{ marginTop: 20, fontSize: 13, color: '#64748b' }}>U ontvangt de factuur binnenkort.</div>
+    return <div className="od-pay" style={{ ...blok, fontSize: 14, color: '#52708E' }}>U ontvangt de factuur binnenkort.</div>
   }
   return (
-    <div style={{ marginTop: 20 }}>
-      <div style={{ fontSize: 12, color: '#64748b', marginBottom: 8 }}>U kunt nu direct betalen:</div>
-      <a href={t.url} style={{ display: 'inline-block', background: '#16a34a', color: '#fff', borderRadius: 10, padding: '13px 28px', textDecoration: 'none', fontWeight: 700, fontSize: 15 }}>
-        Nu betalen → {fmtEuro(t.bedrag)}
+    <div className="od-pay" style={blok}>
+      <div style={kop}>Online betalen</div>
+      <a href={t.url} style={{ display: 'inline-block', background: NAVY, color: '#fff', borderRadius: 999, padding: '14px 28px', textDecoration: 'none', fontWeight: 700, fontSize: 16 }}>
+        Nu betalen: {fmtEuro(t.bedrag)}
       </a>
     </div>
   )
@@ -148,16 +155,21 @@ export default function SignForm({ token, isGeaccepteerd, acceptedName, accepted
 
   if (done) {
     return (
-      <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 14, padding: '28px 20px', textAlign: 'center' }}>
-        <div style={{ fontSize: 48, marginBottom: 8 }}>✅</div>
-        <div style={{ fontSize: 20, fontWeight: 800, color: '#15803d', marginBottom: 8 }}>Offerte geaccepteerd!</div>
-        <div style={{ fontSize: 14, color: '#4a5568', marginBottom: 4 }}>
-          {acceptedName ? `Ondertekend door ${acceptedName}` : `Ondertekend door ${naam}`}
-        </div>
-        {acceptedAt && <div style={{ fontSize: 12, color: '#94a3b8' }}>{acceptedAt}</div>}
-        <div style={{ marginTop: 16, padding: '14px 18px', background: '#fff', borderRadius: 10, display: 'inline-block', textAlign: 'left' }}>
-          <div style={{ fontSize: 11, color: '#64748b', marginBottom: 4 }}>Ozvolt neemt spoedig contact met u op om de werkzaamheden in te plannen.</div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: '#1d2f4c' }}>financien@ozvoltelektro.nl</div>
+      <div className="od-getekend" style={{ background: '#fff', border: `1px solid ${RAND}`, borderRadius: 22, padding: '28px 26px', boxShadow: '0 24px 60px -30px rgba(28,42,68,.35)' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
+          <span aria-hidden="true" style={{ flexShrink: 0, width: 48, height: 48, borderRadius: '50%', background: 'rgba(62,142,222,.1)', color: '#2A6FB5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em', color: NAVY, lineHeight: 1.15, marginBottom: 6 }}>Offerte getekend</div>
+            <div style={{ fontSize: 15, color: NAVY }}>
+              Ondertekend door <strong>{acceptedName || naam}</strong>{acceptedAt ? ` op ${acceptedAt}` : ''}
+            </div>
+            <div style={{ fontSize: 14, color: '#52708E', marginTop: 8, lineHeight: 1.6 }}>
+              Ozvolt neemt spoedig contact met u op om de werkzaamheden in te plannen.
+              Vragen? Mail naar <a href="mailto:financien@ozvoltelektro.nl" style={{ color: NAVY, fontWeight: 600 }}>financien@ozvoltelektro.nl</a>.
+            </div>
+          </div>
         </div>
         <BetaalLinks betaling={dynamischeBetaling ?? betaling ?? null} />
       </div>
@@ -165,42 +177,44 @@ export default function SignForm({ token, isGeaccepteerd, acceptedName, accepted
   }
 
   return (
-    <div style={{ border: '1px solid #e3e9f1', background: '#f9fafc', borderRadius: 14, padding: '22px 20px' }}>
-      <p style={{ fontSize: 14, color: '#64748b', lineHeight: 1.7, marginBottom: 20 }}>
+    <div className="od-sign-form" style={{ border: `1px solid ${RAND}`, background: '#fff', borderRadius: 22, padding: '28px 26px', boxShadow: '0 24px 60px -30px rgba(28,42,68,.35)' }}>
+      <p style={{ fontSize: 14, color: '#52708E', lineHeight: 1.7, marginBottom: 20 }}>
         Door te ondertekenen gaat u akkoord met de uitvoering van bovenstaande werkzaamheden door
-        Ozvolt Elektrotechniek tegen de vermelde bedragen (incl. {btwPct}% BTW).<br />
+        Ozvolt Elektrotechniek tegen de vermelde bedragen (incl. {btwPct}% btw).
         Op al onze werkzaamheden zijn onze algemene voorwaarden van toepassing.
       </p>
 
       <div className="od-sign-grid">
         <div>
-          <label style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.08em', display: 'block', marginBottom: 6 }}>Uw naam *</label>
+          <label htmlFor="od-sign-naam" style={labelStijl}>Uw naam *</label>
           <input
+            id="od-sign-naam"
             value={naam}
             onChange={e => setNaam(e.target.value)}
             placeholder="Voor- en achternaam"
             autoComplete="name"
-            style={{ width: '100%', padding: '12px 14px', border: '1.5px solid #d0dce8', borderRadius: 10, fontSize: 16, fontFamily: 'inherit', outline: 'none', background: '#fff' }}
+            style={veldStijl}
           />
         </div>
         <div>
-          <label style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.08em', display: 'block', marginBottom: 6 }}>E-mailadres</label>
+          <label htmlFor="od-sign-email" style={labelStijl}>E-mailadres</label>
           <input
+            id="od-sign-email"
             value={email}
             onChange={e => setEmail(e.target.value)}
             placeholder="uw@email.nl"
             type="email"
             inputMode="email"
             autoComplete="email"
-            style={{ width: '100%', padding: '12px 14px', border: '1.5px solid #d0dce8', borderRadius: 10, fontSize: 16, fontFamily: 'inherit', outline: 'none', background: '#fff' }}
+            style={veldStijl}
           />
         </div>
       </div>
 
       <div style={{ marginBottom: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <label style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.08em' }}>Handtekening *</label>
-          <button onClick={clearSign} type="button" style={{ fontSize: 11, color: '#64748b', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 6px' }}>Wissen</button>
+          <label style={{ ...labelStijl, marginBottom: 0 }}>Handtekening *</label>
+          <button onClick={clearSign} type="button" style={{ fontSize: 13, color: '#52708E', background: 'none', border: 'none', cursor: 'pointer', padding: '6px 8px', fontFamily: 'inherit', textDecoration: 'underline' }}>Wissen</button>
         </div>
         <canvas
           aria-label="Handtekeningvak"
@@ -214,20 +228,20 @@ export default function SignForm({ token, isGeaccepteerd, acceptedName, accepted
           onTouchStart={startDraw}
           onTouchMove={draw}
           onTouchEnd={stopDraw}
-          style={{ width: '100%', height: 130, border: '1.5px solid #d0dce8', borderRadius: 10, cursor: 'crosshair', background: '#fff', touchAction: 'none' }}
+          style={{ width: '100%', height: 130, border: `1px dashed #b9c6d6`, borderRadius: 12, cursor: 'crosshair', background: '#F4F6F9', touchAction: 'none', display: 'block' }}
         />
-        <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>Teken hierboven met uw vinger of muis</div>
+        <div style={{ fontSize: 13, color: '#52708E', marginTop: 6 }}>Teken hierboven met uw vinger of muis</div>
       </div>
 
-      {error && <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 8, padding: '10px 14px', color: '#dc2626', fontSize: 13, marginBottom: 16 }}>{error}</div>}
+      {error && <div role="alert" style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 10, padding: '10px 14px', color: '#b91c1c', fontSize: 14, marginBottom: 16 }}>{error}</div>}
 
       <button
         onClick={submit}
         disabled={loading}
         type="button"
-        style={{ width: '100%', background: '#1a7a3c', color: '#fff', border: 'none', borderRadius: 12, padding: '16px 24px', fontSize: 16, fontWeight: 700, boxShadow: '0 4px 14px rgba(26,122,60,.28)', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? .7 : 1, fontFamily: 'inherit' }}
+        style={{ width: '100%', background: NAVY, color: '#fff', border: 'none', borderRadius: 999, padding: '17px 24px', fontSize: 16, fontWeight: 500, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? .7 : 1, fontFamily: 'inherit' }}
       >
-        {loading ? 'Bezig met verwerken...' : `✓ Akkoord gaan — ${totaal}`}
+        {loading ? 'Bezig met verwerken...' : `Akkoord en ondertekenen: ${totaal}`}
       </button>
     </div>
   )

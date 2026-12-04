@@ -9,12 +9,14 @@ import SignForm from '@/components/OfferteSignForm'
 import OfferteGeopendMelder from '@/components/OfferteGeopendMelder'
 import { offerteBetaling } from '@/lib/offerte-betalen'
 import OfferteDocument, { offerteNummer, offerteTotalen } from '@/components/OfferteDocument'
+import { offerteFonts } from '@/lib/offerte-fonts'
 
 const SITE = 'https://portaal.ozvoltelektro.nl'
 const PAGINA_CSS = `
           html, body { min-height: 100%; margin: 0; padding: 0; }
-          body { background: #eef1f6; -webkit-text-size-adjust: 100%; }
-          @media (max-width: 600px) { body { background: #fff; } }
+          body { background: #fff; -webkit-text-size-adjust: 100%; }
+          html { scroll-behavior: smooth; }
+          @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
         `
 
 const OG_TEKST = 'Bekijk uw offerte en accepteer deze eenvoudig online.'
@@ -63,9 +65,9 @@ export default async function OffertePage({ params }: { params: Promise<{ token:
 
   return (
     <>
-      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
       <style dangerouslySetInnerHTML={{ __html: PAGINA_CSS }} />
       <OfferteGeopendMelder token={token} />
+      <div className={offerteFonts}>
         <OfferteDocument
           o={o}
           betaling={betaling}
@@ -82,6 +84,7 @@ export default async function OffertePage({ params }: { params: Promise<{ token:
             />
           }
         />
+      </div>
     </>
   )
 }

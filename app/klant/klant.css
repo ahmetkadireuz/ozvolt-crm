@@ -274,6 +274,11 @@ a.kp-chip:hover { background: rgba(255, 255, 255, .16); }
 @media (max-width: 600px) {
   .kp-main .od-doc { border-radius: 14px; box-shadow: var(--kp-shadow); }
 }
+/* Offertevoorstel (od-o): als afgeronde kaart binnen het portaal */
+.kp-main .od-o { border-radius: 22px; overflow: hidden; border: 1px solid var(--kp-line); }
+@media (max-width: 600px) {
+  .kp-main .od-o { margin: 0 -6px; border-radius: 18px; }
+}
 
 /* Factuur (zelfde od-opmaak als de offerte): portaalknoppen binnen .od niet laten resetten */
 .od .kp-btn { padding: 11px 16px; width: 100%; }
