@@ -22,9 +22,13 @@ export async function ensureFactuurKolommen(): Promise<void> {
     const ok = await sql`
       SELECT COUNT(*)::int AS n FROM information_schema.columns
       WHERE table_name = 'facturen'
-        AND column_name IN ('betaal_url', 'betaal_url_2', 'betaling_50_50', 'soort', 'gekoppelde_factuur_id')
+        AND column_name IN ('betaal_url', 'betaal_url_2', 'betaling_50_50', 'soort', 'gekoppelde_factuur_id', 'is_demo')
     `
-    if (ok[0]?.n === 5) { _ensured = true; await migreerFactuurnummers(); return }
+    const demo = await sql`
+      SELECT COUNT(*)::int AS n FROM information_schema.columns
+      WHERE table_name IN ('klanten', 'offertes') AND column_name = 'is_demo'
+    `
+    if (ok[0]?.n === 6 && demo[0]?.n === 2) { _ensured = true; await migreerFactuurnummers(); return }
   } catch { /* val terug op de volledige migratie */ }
   await sql`ALTER TABLE facturen ADD COLUMN IF NOT EXISTS betaal_url TEXT`
   await sql`ALTER TABLE facturen ADD COLUMN IF NOT EXISTS betaal_url_2 TEXT`
@@ -32,6 +36,11 @@ export async function ensureFactuurKolommen(): Promise<void> {
   // soort: 'normaal' | 'voorschot' | 'eind'; gekoppelde_factuur_id wijst naar de andere helft
   await sql`ALTER TABLE facturen ADD COLUMN IF NOT EXISTS soort VARCHAR(20) NOT NULL DEFAULT 'normaal'`
   await sql`ALTER TABLE facturen ADD COLUMN IF NOT EXISTS gekoppelde_factuur_id INTEGER`
+  // Demo-gegevens (bv. de demo-klant voor de Rabobank-beoordeling): nooit versturen, niet naar
+  // Moneybird, geen Tikkie en niet meetellen in dashboard/fiscaal. Zie lib/demo.ts.
+  await sql`ALTER TABLE facturen ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT FALSE`
+  await sql`ALTER TABLE klanten ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT FALSE`
+  await sql`ALTER TABLE offertes ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT FALSE`
   // Uniek factuurnummer (wettelijk verplicht). Faalt stil als er al dubbele nummers bestaan.
   try {
     await sql`CREATE UNIQUE INDEX IF NOT EXISTS ux_facturen_factuurnummer ON facturen(factuurnummer)`

@@ -1,3 +1,4 @@
+import { OPENBARE_PAGINAS, bedrijfAdres } from '@/lib/bedrijf'
 import type { ReactNode } from 'react'
 import type { OfferteBetaling } from '@/lib/offerte-betalen'
 import { berekenTotalen, betaalplanTermijnen, formatEuro } from '@/lib/utils'
@@ -312,6 +313,8 @@ export const OD_OFFERTE_CSS = `
           .od-voet-naam { font-size: 17px; font-weight: 600; color: ${INK}; letter-spacing: -.01em; }
           .od-voet a { text-decoration: none; }
           .od-voet-r { text-align: right; }
+          .od-voet-links { margin-top: 14px; font-size: 13px; color: ${STEEL}; }
+          .od-voet-links a { color: ${STEEL}; text-decoration: underline; text-underline-offset: 2px; }
           .od-onderaan { padding-bottom: 32px; }
 
           /* Vaste tekenbalk (alleen telefoon, zie media query) */
@@ -861,6 +864,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
               <div>
                 <div className="od-voet-naam">{BEDRIJF.naam}</div>
                 <div>KvK 99837366 · Btw NL005413208B33</div>
+                {bedrijfAdres() && <div>{bedrijfAdres()}</div>}
                 {BEDRIJF.iban && <div>IBAN <span className="od-nb">{ibanLeesbaar()}</span></div>}
               </div>
               <div className="od-voet-r">
@@ -869,6 +873,9 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
                 <div><a href="https://www.ozvoltelektro.nl">ozvoltelektro.nl</a></div>
               </div>
             </div>
+            <nav className="od-wrap od-voet-links od-noprint" aria-label="Juridische informatie">
+              {OPENBARE_PAGINAS.map((p, i) => <span key={p.href}>{i > 0 && ' · '}<a href={p.href}>{p.label}</a></span>)}
+            </nav>
           </footer>
         </div>
 

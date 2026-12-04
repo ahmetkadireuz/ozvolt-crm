@@ -1,3 +1,4 @@
+import { OPENBARE_PAGINAS, bedrijfAdres } from '@/lib/bedrijf'
 import type { ReactNode } from 'react'
 import { formatEuro } from '@/lib/utils'
 import KopieerKnop from '@/components/KopieerKnop'
@@ -309,10 +310,12 @@ export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelli
             <div>
               <div className="od-footer-brand">Ozvolt Elektrotechniek</div>
               <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>KVK 99837366 · BTW NL005413208B33</div>
+            {bedrijfAdres() && <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>{bedrijfAdres()}</div>}
             </div>
             <div className="od-footer-details">
               <a href="mailto:financien@ozvoltelektro.nl">financien@ozvoltelektro.nl</a><br />
-              <a href={`tel:${OZVOLT_TEL}`}><span style={{ whiteSpace: 'nowrap' }}>+31 6 44 99 87 89</span></a> · <a href="https://ozvoltelektro.nl">ozvoltelektro.nl</a>
+              <a href={`tel:${OZVOLT_TEL}`}><span style={{ whiteSpace: 'nowrap' }}>+31 6 44 99 87 89</span></a> · <a href="https://ozvoltelektro.nl">ozvoltelektro.nl</a><br />
+            {OPENBARE_PAGINAS.map((p, i) => <span key={p.href}>{i > 0 && ' · '}<a href={p.href}>{p.label}</a></span>)}
             </div>
           </div>
 

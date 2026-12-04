@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
         SELECT EXTRACT(QUARTER FROM factuurdatum)::int AS kwartaal, regels, btw_pct
         FROM facturen
         WHERE EXTRACT(YEAR FROM factuurdatum) = ${jaar} AND status <> 'concept'
+          AND NOT COALESCE((to_jsonb(facturen) ->> 'is_demo')::boolean, false)
       `,
     ])
 

@@ -236,6 +236,7 @@ export async function zorgVoorTikkie(factuurId: number, opts: { forceer?: boolea
   `
   const f = rows[0]
   if (!f) throw new TikkieFout('Factuur niet gevonden', 404)
+  if (f.is_demo) throw new TikkieFout('Demo-factuur: hiervoor wordt geen Tikkie gemaakt', 400)
   if (f.status === 'betaald') throw new TikkieFout('Deze factuur is al betaald', 400)
   if (f.betaling_50_50 && (f.soort ?? 'normaal') === 'normaal') {
     throw new TikkieFout('Oude 50/50-factuur (twee termijnen op één factuur): hiervoor wordt geen Tikkie gemaakt', 400)
@@ -366,7 +367,7 @@ export async function verwerkTikkieBetaling(token: string): Promise<{ factuurId:
 export async function tikkieLinkMetAanmaken(f: any): Promise<string | null> {
   const bestaand = tikkieLinkVoorKlant(f)
   if (bestaand) return bestaand
-  if (!tikkieAan() || f?.status === 'betaald' || f?.status === 'concept') return null
+  if (!tikkieAan() || f?.status === 'betaald' || f?.status === 'concept' || f?.is_demo) return null
   if (f?.betaling_50_50 && (f?.soort ?? 'normaal') === 'normaal') return null
   if (factuurBedragCenten(f) <= 0) return null
   try {
