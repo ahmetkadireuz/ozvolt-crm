@@ -23,6 +23,9 @@ const PUBLIC_PATHS = [
   '/privacy',
   '/terugbetaling',
   '/contact',
+  // Betaallink per factuur (token in de URL) en het starten van een betaling
+  '/betalen',
+  '/api/betalen',
 ]
 
 // Routes die een klant-sessie vereisen (ozvolt_klant cookie)

@@ -1,6 +1,7 @@
 import { sql, berekenTotalen } from '@/lib/db'
 import { idealAan } from '@/lib/betalen'
-import { ensureTikkieKolommen, factuurBedragCenten, tikkieLinkMetAanmaken } from '@/lib/tikkie'
+import { factuurBedragCenten } from '@/lib/tikkie'
+import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovider'
 
 /* ============================================================
    Betaalknoppen op een offerte
@@ -35,7 +36,8 @@ async function termijnVoorFactuur(f: any | undefined, bedragFallback: number, le
   }
   const bedrag = factuurBedragCenten(f) / 100
   if (f.status === 'betaald') return { status: 'betaald', bedrag, factuurnummer: f.factuurnummer }
-  const tikkie = await tikkieLinkMetAanmaken(f)
+  // Betaallink via de providerlaag (Tikkie of de eigen iDEAL | Wero-link)
+  const tikkie = (await betaalLinkVoorFactuur(f))?.url ?? null
   // Tikkie gelukt → Tikkie; anders oude iDEAL-link (alleen als iDEAL aan staat);
   // anders de factuurpagina in het klantportaal (IBAN + QR)
   const url = tikkie ?? legacyUrl ?? `/klant/factuur/${f.id}`
@@ -44,7 +46,7 @@ async function termijnVoorFactuur(f: any | undefined, bedragFallback: number, le
 
 /** Bepaalt de betaalknoppen voor een offerte op basis van de bijbehorende facturen. */
 export async function offerteBetaling(o: any): Promise<OfferteBetaling> {
-  await ensureTikkieKolommen()
+  await ensureBetaalKolommen()
   const facturen = await sql`
     SELECT f.*, o.offertenummer
     FROM facturen f LEFT JOIN offertes o ON o.id = f.offerte_id

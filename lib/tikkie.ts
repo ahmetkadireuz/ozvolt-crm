@@ -1,6 +1,14 @@
 import { sql, berekenTotalen } from '@/lib/db'
 import { offerteNummer } from '@/lib/facturen'
 
+/**
+ * Tikkie wordt uitgefaseerd: er worden GEEN nieuwe Tikkies meer gemaakt (niet bij versturen,
+ * niet bij openen van portaal/PDF, niet na splitsen of een bedragcorrectie, niet via de knop).
+ * Bestaande Tikkies blijven zichtbaar zolang ze geldig zijn en worden via webhook + cron verwerkt.
+ * De code blijft staan tot ABN AMRO is opgezegd (latere opruim-PR).
+ */
+export const NIEUWE_TIKKIES = false
+
 /* ============================================================
    Tikkie Zakelijk (ABN AMRO Tikkie API v2)
 
@@ -242,6 +250,7 @@ export async function zorgVoorTikkie(factuurId: number, opts: { forceer?: boolea
     throw new TikkieFout('Oude 50/50-factuur (twee termijnen op één factuur): hiervoor wordt geen Tikkie gemaakt', 400)
   }
   if (!opts.forceer && tikkieGeldig(f)) return { url: f.tikkie_url, nieuw: false }
+  if (!NIEUWE_TIKKIES) throw new TikkieFout('Tikkie wordt niet meer gebruikt: er worden geen nieuwe Tikkies aangemaakt', 400)
 
   const bedragCenten = factuurBedragCenten(f)
   if (bedragCenten <= 0) throw new TikkieFout('Factuurbedrag is € 0; geen Tikkie nodig', 400)
@@ -276,7 +285,8 @@ export async function zorgVoorTikkie(factuurId: number, opts: { forceer?: boolea
  * Faalt stil: tikkieLinkMetAanmaken maakt de nieuwe Tikkie anders alsnog bij het eerste bezoek.
  */
 export async function vervangTikkieNaBedragwijziging(factuurId: number): Promise<void> {
-  if (!tikkieAan()) return
+  // Geen nieuwe Tikkies meer: de oude (voor het oude bedrag) wordt door tikkieGeldig() al niet meer getoond
+  if (!tikkieAan() || !NIEUWE_TIKKIES) return
   try {
     await ensureTikkieKolommen()
     const f = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]
@@ -366,7 +376,7 @@ export async function verwerkTikkieBetaling(token: string): Promise<{ factuurId:
  */
 export async function tikkieLinkMetAanmaken(f: any): Promise<string | null> {
   const bestaand = tikkieLinkVoorKlant(f)
-  if (bestaand) return bestaand
+  if (bestaand || !NIEUWE_TIKKIES) return bestaand
   if (!tikkieAan() || f?.status === 'betaald' || f?.status === 'concept' || f?.is_demo) return null
   if (f?.betaling_50_50 && (f?.soort ?? 'normaal') === 'normaal') return null
   if (factuurBedragCenten(f) <= 0) return null

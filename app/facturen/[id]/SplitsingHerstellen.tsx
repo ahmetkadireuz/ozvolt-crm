@@ -20,7 +20,7 @@ export default function SplitsingHerstellen({ factuurId, controle }: { factuurId
   const isHelft = Math.abs(controle.voorschotWordt - controle.voorschotHoort) < 0.005
 
   async function herstel() {
-    if (!confirm(`Splitsing herstellen?\n\n${samenvatting}.\n\nEen eerder aangemaakte Tikkie voor het oude bedrag wordt niet meer getoond; er komt een nieuwe voor het juiste bedrag.`)) return
+    if (!confirm(`Splitsing herstellen?\n\n${samenvatting}.\n\nEen eerder aangemaakte Tikkie voor het oude bedrag wordt niet meer getoond (er komt geen nieuwe Tikkie).`)) return
     setBezig(true)
     setFout(null)
     const res = await fetch(`/api/facturen/${factuurId}/50-50`, {

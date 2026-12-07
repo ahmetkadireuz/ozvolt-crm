@@ -8,10 +8,11 @@ type Props = {
   omgeving: 'sandbox' | 'productie'
   aan: boolean
   webhookUrl: string
+  openTikkies: number
 }
 
 // Tikkie-koppeling: alleen ja/nee per env-variabele, nooit de waarden zelf
-export default function TikkieBlok({ env, omgeving, aan, webhookUrl }: Props) {
+export default function TikkieBlok({ env, omgeving, aan, webhookUrl, openTikkies }: Props) {
   const [bezig, setBezig] = useState<'test' | 'webhook' | null>(null)
   const [test, setTest] = useState<{ ok: boolean; melding: string } | null>(null)
   const [webhook, setWebhook] = useState<{ ok: boolean; melding: string } | null>(null)
@@ -39,9 +40,10 @@ export default function TikkieBlok({ env, omgeving, aan, webhookUrl }: Props) {
     <div className="card" style={{ marginBottom: 16, borderLeft: '4px solid #413f80' }}>
       <div className="section-label">Tikkie</div>
       <p style={{ fontSize: '.86rem', color: 'var(--text-2)', lineHeight: 1.7, margin: '0 0 12px' }}>
-        Bij het versturen van een (deel)factuur maakt het CRM automatisch een Tikkie voor dat bedrag.
-        De klant ziet &quot;Betaal met Tikkie&quot; in de mail, op de PDF en in het portaal. Betalingen zetten de factuur
-        via de webhook automatisch op betaald; de boeking in Moneybird loopt via de bankkoppeling.
+        Tikkie wordt niet meer gebruikt: er worden geen nieuwe Tikkies aangemaakt. Er {openTikkies === 1 ? 'staat' : 'staan'} nog{' '}
+        <strong>{openTikkies}</strong> openstaande Tikkie{openTikkies === 1 ? '' : 's'} van eerder verstuurde facturen; die blijven
+        zichtbaar zolang ze geldig zijn en worden via de webhook en de dagelijkse controle automatisch op betaald gezet.
+        Dit blok verdwijnt zodra er geen open Tikkies meer zijn.
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 6, marginBottom: 12 }}>

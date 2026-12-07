@@ -75,3 +75,31 @@ Instellingen → Boekhouding → "Demo-klant voor de Rabobank-beoordeling" maakt
 "Demo Rabobank Beoordeling" met project, geaccepteerde 50/50-offerte (nr. 0) en facturen `DEMO-001` (betaald) en `DEMO-002` (open).
 Alles heeft `is_demo = TRUE`: nooit mailen, geen Tikkie, niet naar Moneybird, niet in dashboard/fiscaal/te-laat-meldingen.
 "Portaallink maken" geeft een klantportaallink die je zelf doorstuurt.
+
+## Betalen: Rabo Smart Pay (OnlineKassa)
+
+Schakelaar `BETAAL_PROVIDER` = `overschrijving` (standaard: geen online knop, alleen IBAN + QR) of `rabo`.
+
+**Tikkie wordt niet meer gebruikt.** In geen enkele stand worden nog nieuwe Tikkies gemaakt (niet bij versturen,
+openen van portaal/PDF, splitsen of een bedragcorrectie; de knoppen zijn weg). Een al bestaande, nog geldige Tikkie
+wordt nog getoond en via `/api/webhooks/tikkie` + de cron verwerkt. De Tikkie-code wordt later opgeruimd.
+
+| Variabele | Betekenis |
+|---|---|
+| `BETAAL_PROVIDER` | `overschrijving` (standaard) of `rabo` |
+| `RABO_SMARTPAY_OMGEVING` | `sandbox` (standaard) of `productie` |
+| `RABO_SMARTPAY_REFRESH_TOKEN` | Refresh token uit het Smart Pay Dashboard |
+| `RABO_SMARTPAY_SIGNING_KEY` | Signing key uit het Smart Pay Dashboard (webhook-handtekening) |
+| `RABO_SMARTPAY_POI_ID` | Optioneel: alleen meldingen van dit verkooppunt accepteren |
+
+Werking met `rabo`:
+
+- Elke (deel)factuur heeft één vaste betaallink `/betalen/<token>` (portaal, mail, PDF, offertepagina).
+- Pas bij **Betalen met iDEAL | Wero** maakt de server een Rabo-order voor het bedrag dat op dat moment op de factuur staat
+  (tabel `betaalpogingen`, max. één actieve poging per factuur; dubbelklik hergebruikt de checkout).
+- `POST /api/webhooks/rabo`: handtekening (HMAC-SHA512) + verloop + poiId gecontroleerd, resultaten opgehaald (ook vervolgpagina's),
+  ook die handtekening gecontroleerd. Factuur op betaald alleen bij `COMPLETED` en betaald bedrag = bedrag van de poging = huidig factuurbedrag;
+  anders een melding "Betaling wijkt af".
+- Vangnet: terugkeer van de klant (returnUrl), knop "Status nagaan bij Rabo" op het factuurscherm en de dagelijkse cron.
+- Openstaande Tikkies blijven via `/api/webhooks/tikkie` en de cron verwerkt (laat de Tikkie-env dus nog even staan).
+- Diagnose: Instellingen → Boekhouding (blok Rabo Smart Pay) en `GET /api/bot/rabo`.
