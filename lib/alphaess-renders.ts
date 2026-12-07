@@ -23,8 +23,8 @@ const getalNl = (n: number) => n.toLocaleString('nl-NL', { maximumFractionDigits
  */
 export function alphaessOmslag(s: Systeem): Foto | null {
   const omvormer = s.omvormer?.model ?? ''
-  const module = s.module?.model ?? ''
-  if (!/^SMILE-G3-T\d+$/i.test(omvormer) || !/^SMILE-G3-BAT-9\.3S$/i.test(module)) return null
+  const batterij = s.module?.model ?? ''
+  if (!/^SMILE-G3-T\d+$/i.test(omvormer) || !/^SMILE-G3-BAT-9\.3S$/i.test(batterij)) return null
   const url = OPSTELLING[s.modules]
   if (!url) return null
   return {
