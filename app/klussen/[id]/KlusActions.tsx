@@ -11,9 +11,11 @@ interface Props {
   statusLabels: Record<string, string>
   klusId: number
   documenten?: { id: number; naam: string; url: string; aangemaakt_op: string }[]
+  /** Projectpagina met dossier: notities en oplevering staan elders op de pagina */
+  compact?: boolean
 }
 
-export default function KlusActions({ klus, statuses, statusLabels, klusId, documenten: initialDocumenten = [] }: Props) {
+export default function KlusActions({ klus, statuses, statusLabels, klusId, documenten: initialDocumenten = [], compact = false }: Props) {
   const router = useRouter()
   const [notities, setNotities] = useState(klus.notities ?? '')
 
@@ -137,6 +139,7 @@ export default function KlusActions({ klus, statuses, statusLabels, klusId, docu
       </div>
 
       {/* ── Interne notities (auto-save) ── */}
+      {!compact && (
       <div className="card">
         <div className="section-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>Interne notities</span>
@@ -152,6 +155,7 @@ export default function KlusActions({ klus, statuses, statusLabels, klusId, docu
           placeholder="Notities voor intern gebruik…"
         />
       </div>
+      )}
 
       {/* ── Klantenportaal ── */}
       <div className="card">
@@ -272,6 +276,7 @@ export default function KlusActions({ klus, statuses, statusLabels, klusId, docu
       </div>
 
       {/* ── Opleveringsrapport ── */}
+      {!compact && (
       <div className="card">
         <div className="section-label">Oplevering</div>
         <a
@@ -283,6 +288,7 @@ export default function KlusActions({ klus, statuses, statusLabels, klusId, docu
           Opleveringsrapport
         </a>
       </div>
+      )}
     </div>
   )
 }

@@ -921,3 +921,53 @@ html.crm[data-theme="dark"] .chip-groen { background: var(--tint-green-bg); colo
   .lijst-tegels .vd-tegel-label { font-size: .7rem; }
   .lijst-tegels .vd-tegel-waarde { font-size: 1rem; }
 }
+
+/* ── Projectpagina: dossier ── */
+.pd-stappen ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.pd-stap-knop { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: inherit; }
+button.pd-stap-knop { cursor: pointer; }
+button.pd-stap-knop:hover .pd-stap-label { color: var(--accent) !important; }
+.pd-stap-balk { display: block; height: 6px; border-radius: 3px; }
+.pd-stap-label { font-size: .8rem; line-height: 1.25; }
+.pd-velden { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 14px; }
+.pd-veld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pd-veld > span { font-size: .74rem; color: var(--text-soft); }
+.pd-veld > span em { font-style: normal; color: var(--green); }
+.pd-veld .form-ctrl { padding: 6px 9px; font-size: .86rem; font-weight: 600; }
+.pd-subkop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: .9rem; font-weight: 600; color: var(--navy); }
+.pd-subkop small { font-weight: 400; color: var(--text-soft); font-size: .76rem; }
+.pd-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.pd-fotos figure { margin: 0; min-width: 0; }
+.pd-fotos img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--surface-mute); }
+.pd-fotos figcaption { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: .74rem; color: var(--text-mute); margin-top: 3px; }
+.pd-fotos figcaption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-fotos figcaption button, .pd-notitie-kop button { background: none; border: 0; padding: 2px; cursor: pointer; color: var(--text-soft); display: inline-flex; }
+.pd-notitie { background: var(--surface-mute); border-radius: 9px; padding: 8px 11px; font-size: .86rem; margin-top: 6px; }
+.pd-notitie-kop { display: flex; justify-content: space-between; align-items: center; font-size: .72rem; color: var(--text-soft); margin-bottom: 1px; }
+.pd-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pd-check label { display: flex; gap: 8px; align-items: flex-start; font-size: .86rem; }
+.pd-check input[type="checkbox"] { width: 17px; height: 17px; margin-top: 1px; flex-shrink: 0; accent-color: var(--green); }
+.pd-tabel { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.pd-tabel th { font-size: .72rem; font-weight: 500; color: var(--text-soft); text-align: right; padding: 0 0 6px; border-bottom: 1px solid var(--line); }
+.pd-tabel th:first-child, .pd-tabel td:first-child { text-align: left; }
+.pd-tabel td { padding: 8px 0; border-bottom: 1px solid var(--line-soft); text-align: right; vertical-align: top; }
+.pd-tabel td + td, .pd-tabel th + th { padding-left: 10px; white-space: nowrap; }
+.pd-tabel tfoot td { font-weight: 700; border-bottom: 0; padding-top: 10px; }
+.pd-tijdlijn { list-style: none; margin: 0; padding: 0; font-size: .84rem; }
+.pd-tijdlijn li { padding: 4px 0; }
+.pd-tijdlijn li span { color: var(--text-soft); display: inline-block; min-width: 52px; }
+.pd-lijst { display: none; }
+@media (max-width: 900px) {
+  .pd-stappen ol { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 4px; scroll-snap-type: x proximity; }
+  .pd-stappen li { flex: 0 0 86px; scroll-snap-align: start; }
+  .pd-stap-label { font-size: .74rem; }
+  .pd-velden { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+  .pd-tabel-wrap { display: none; }
+  .pd-lijst { display: block; }
+}
+.pd-lijst-regel { padding: 7px 0; border-bottom: 1px solid var(--line-soft); font-size: .84rem; }
+.pd-lijst-regel div + div { font-size: .76rem; color: var(--text-mute); margin-top: 1px; }
+/* Oudere kaarten binnen offerte-/factuur-/projectpagina's in dezelfde stijl */
+.doc-grid .card { border-radius: 14px; padding: 14px 16px; box-shadow: none; }
+.doc-grid .card .section-label { text-transform: none; letter-spacing: 0; font-size: .95rem; font-weight: 600; color: var(--navy); margin-bottom: 8px; }
+@media (max-width: 900px) { .doc-grid .card { padding: 12px 14px; border-radius: 12px; } }

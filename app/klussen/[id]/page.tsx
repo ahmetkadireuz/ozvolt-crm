@@ -3,7 +3,7 @@ export const revalidate = 0
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 import { sql } from '@/lib/db'
 import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
 import StatusBadge from '@/components/StatusBadge'
@@ -14,18 +14,30 @@ import KlusKebabMenu from './KlusKebabMenu'
 import PuntenEditor from './PuntenEditor'
 import OfferteKoppelen from './OfferteKoppelen'
 import FactuurKoppelen from './FactuurKoppelen'
-import ProjectbeheerPaneel from './ProjectbeheerPaneel'
 import ProjectKlantWijzigen from './ProjectKlantWijzigen'
+import { Stappenbalk, SchouwingKaart, OpleveringKaart, FactuurUitOfferteKnop } from './ProjectDossier'
 import { klantOpties } from '@/lib/klanten'
 import { AFGESLOTEN_OFFERTE_STATUSSEN } from '@/lib/offertes'
+import { berekenTotalen, formatEuro } from '@/lib/utils'
+import { getSession } from '@/lib/session'
+import { isEigenaar, margeOverRegels, rolUitSessie } from '@/lib/producten-shared'
+import {
+  OPLEVER_PUNTEN, RAPPORT_GETEKEND, SCHOUWING_VELDEN, SOORT_LABEL, STAPPEN,
+  haalAantekeningen, haalDossier, projectSoort,
+} from '@/lib/project-dossier'
 
-export const metadata: Metadata = { title: 'Project detail' }
+export const metadata: Metadata = { title: 'Project' }
 
 const STATUSES = ['nieuw','in_behandeling','offerte_gestuurd','gepland','afgerond']
 const STATUS_LABELS: Record<string, string> = {
   nieuw: 'Nieuw', in_behandeling: 'In behandeling',
   offerte_gestuurd: 'Offerte gestuurd', gepland: 'Gepland', afgerond: 'Afgerond',
 }
+
+const offerteNr = (n: number) => `OZVT-${String(n).padStart(4, '0')}`
+const datumKort = (d: string | Date) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })
+const regelsVan = (v: unknown): any[] => (Array.isArray(v) ? v : [])
+const soortFactuur = (f: any) => (f.soort === 'voorschot' ? 'Voorschot 50%' : f.soort === 'eind' ? 'Eindfactuur' : 'Factuur')
 
 export default async function KlusDetailPage({
   params,
@@ -43,7 +55,7 @@ export default async function KlusDetailPage({
   await ensureProjectbeheerTables()
   const leeg = () => [] as any[]
   const [klusRows, offertesRows, facturenRows, ongekoppeldeOffertes, ongekoppeldeFacturen, siblingRows,
-         documentenRows, portaalRows, rapporten, omzetRows, kostenRows, klanten] = await Promise.all([
+         documentenRows, portaalRows, rapporten, inkoopRows, klanten, dossier, aantekeningen, session] = await Promise.all([
     sql`
       SELECT k.*, kt.id AS klant_id, kt.naam AS klant_naam,
              kt.email AS klant_email, kt.telefoon AS klant_tel,
@@ -51,8 +63,8 @@ export default async function KlusDetailPage({
       FROM klussen k JOIN klanten kt ON kt.id = k.klant_id
       WHERE k.id = ${klusId}
     `,
-    sql`SELECT id, offertenummer, status, datum, accepted_at FROM offertes WHERE klus_id = ${klusId} ORDER BY datum DESC, id DESC`,
-    sql`SELECT id, factuurnummer, status, factuurdatum FROM facturen WHERE klus_id = ${klusId} ORDER BY factuurdatum DESC`,
+    sql`SELECT * FROM offertes WHERE klus_id = ${klusId} ORDER BY datum DESC, id DESC`,
+    sql`SELECT * FROM facturen WHERE klus_id = ${klusId} ORDER BY factuurdatum ASC, id ASC`,
     sql`SELECT id, offertenummer FROM offertes WHERE klus_id IS NULL AND klant_id = (SELECT klant_id FROM klussen WHERE id = ${klusId}) ORDER BY datum DESC`,
     sql`SELECT id, factuurnummer FROM facturen WHERE (klus_id IS NULL OR klus_id <> ${klusId}) AND klant_id = (SELECT klant_id FROM klussen WHERE id = ${klusId}) ORDER BY factuurdatum DESC`,
     sql`SELECT id, type_werk, status, aangemaakt_op FROM klussen WHERE klant_id = (SELECT klant_id FROM klussen WHERE id = ${klusId}) AND id != ${klusId} ORDER BY aangemaakt_op DESC LIMIT 5`,
@@ -61,185 +73,341 @@ export default async function KlusDetailPage({
     sql`SELECT portaal_punten FROM klussen WHERE id = ${klusId}`.catch(leeg),
     sql`SELECT id, titel, type, getekend_op, aangemaakt_op FROM opleveringsrapporten WHERE klus_id = ${klusId} ORDER BY aangemaakt_op DESC`,
     sql`
-      SELECT COALESCE(SUM(
-        GREATEST((SELECT COALESCE(SUM((r->>'aantal')::numeric * (r->>'prijs')::numeric), 0)
-         FROM jsonb_array_elements(regels) r)
-        - COALESCE(korting_pct, 0), 0)
-      ), 0) AS omzet
-      FROM offertes WHERE klus_id = ${klusId} AND status = 'geaccepteerd'
-    `,
-    sql`SELECT COALESCE(SUM(bedrag), 0) AS totaal FROM kosten WHERE klus_id = ${klusId}`,
+      SELECT COUNT(*)::int AS totaal, COUNT(*) FILTER (WHERE i.afgevinkt)::int AS klaar
+      FROM inkoop_items i JOIN inkoop_lijsten l ON l.id = i.lijst_id WHERE l.klus_id = ${klusId}
+    `.catch(leeg),
     klantOpties(),
+    haalDossier(klusId),
+    haalAantekeningen(klusId),
+    getSession(),
   ])
-  const documenten: any[] = documentenRows
-  const portaalPunten: any[] = Array.isArray(portaalRows[0]?.portaal_punten) ? portaalRows[0].portaal_punten : []
-  const omzet = Number(omzetRows[0]?.omzet ?? 0)
-  const kostenTotaal = Number(kostenRows[0]?.totaal ?? 0)
-
   const klus = klusRows[0]
   if (!klus) notFound()
-  // Eén actieve offerte per project: een nieuwe offerte wordt dan een nieuwe versie
-  const actieveOfferte = offertesRows.find((o: any) => !o.accepted_at && !AFGESLOTEN_OFFERTE_STATUSSEN.includes(o.status))
 
+  const eigenaar = isEigenaar(rolUitSessie(session))
+  const documenten: any[] = documentenRows
+  const portaalPunten: any[] = Array.isArray(portaalRows[0]?.portaal_punten) ? portaalRows[0].portaal_punten : []
+  const soort = projectSoort(klus)
+
+  // Leidende offerte: de getekende, anders de lopende, anders de nieuwste die niet vervangen is
+  const offertes = offertesRows as any[]
+  const getekend = offertes.find(o => o.accepted_at || o.status === 'geaccepteerd')
+  const actieveOfferte = offertes.find(o => !o.accepted_at && !AFGESLOTEN_OFFERTE_STATUSSEN.includes(o.status))
+  const leidend = getekend ?? actieveOfferte ?? offertes.find(o => o.status !== 'vervangen') ?? null
+  const leidendRegels = regelsVan(leidend?.regels)
+  const leidendTotaal = leidend ? berekenTotalen(leidendRegels, Number(leidend.korting_pct ?? 0), Number(leidend.btw_pct ?? 21)) : null
+  const facturen = facturenRows as any[]
+
+  // Leveranciers van de producten in de offerte (alleen eigenaar)
+  const productIds = Array.from(new Set(leidendRegels.map(r => Number(r?.product_id)).filter(n => Number.isFinite(n) && n > 0)))
+  const leveranciers: Record<number, string | null> = {}
+  if (eigenaar && productIds.length) {
+    const rows = await sql`SELECT id, leverancier FROM producten WHERE id = ANY(${productIds}::int[])`.catch(leeg)
+    for (const r of rows as any[]) leveranciers[r.id] = r.leverancier ?? null
+  }
+  const marge = margeOverRegels(leidendRegels)
+
+  // ── Stappen ──
+  const voorschot = facturen.find(f => f.soort === 'voorschot')
+  const akkoordKlaar = !!getekend && (!getekend.betaling_50_50 || voorschot?.status === 'betaald' || !!voorschot?.tikkie_betaald_op)
+  const inkoop = inkoopRows[0] as { totaal: number; klaar: number } | undefined
+  const rapportGetekend = (rapporten as any[]).find(r => r.getekend_op)
+  const punten = OPLEVER_PUNTEN[soort].map(p => {
+    const stand = dossier.oplevering[p.sleutel] ?? { gedaan: false }
+    const automatisch = p.sleutel === RAPPORT_GETEKEND
+    return {
+      ...p,
+      automatisch,
+      gedaan: automatisch ? !!rapportGetekend : !!stand.gedaan,
+      waarde: stand.waarde ?? '',
+      op: automatisch ? (rapportGetekend?.getekend_op ? new Date(rapportGetekend.getekend_op).toISOString() : undefined) : stand.op,
+    }
+  })
+  const gedaan: Record<string, { klaar: boolean; uitleg: string }> = {
+    aanvraag: { klaar: true, uitleg: `Binnengekomen op ${datumKort(klus.aangemaakt_op)}` },
+    schouwing: { klaar: !!dossier.schouwing_op, uitleg: dossier.schouwing_op ? `Gedaan op ${datumKort(dossier.schouwing_op)}` : 'Zet "Schouwing" op gedaan in het blok Schouwing' },
+    offerte: { klaar: offertes.some(o => o.sent_at || ['gestuurd', 'geaccepteerd'].includes(o.status)), uitleg: 'Klaar zodra een offerte verstuurd is' },
+    akkoord: { klaar: akkoordKlaar, uitleg: getekend?.betaling_50_50 ? 'Klaar zodra de offerte getekend en het voorschot betaald is' : 'Klaar zodra de klant de offerte getekend heeft' },
+    inkoop: { klaar: !!dossier.stappen.inkoop || (!!inkoop && inkoop.totaal > 0 && inkoop.klaar === inkoop.totaal), uitleg: 'Tik om af te vinken (of vink alle inkoopregels van dit project af)' },
+    installatie: { klaar: !!dossier.stappen.installatie, uitleg: 'Tik om af te vinken' },
+    oplevering: { klaar: punten.every(p => p.gedaan), uitleg: 'Klaar zodra de opleverlijst helemaal is afgevinkt' },
+    nazorg: { klaar: !!dossier.stappen.nazorg, uitleg: 'Tik om af te vinken' },
+  }
+  const eersteOpen = STAPPEN.findIndex(s => !gedaan[s.sleutel].klaar)
+  const stappen = STAPPEN.map((s, i) => ({
+    sleutel: s.sleutel, label: s.label, handmatig: s.handmatig,
+    // Een handmatige stap die door de inkooplijst al klaar is, hoeft niet afgevinkt te worden
+    gedaan: gedaan[s.sleutel].klaar, huidig: i === eersteOpen, uitleg: gedaan[s.sleutel].uitleg,
+  }))
+
+  // ── Tijdlijn ──
+  const tijdlijn: { op: string; tekst: string }[] = [
+    { op: new Date(klus.aangemaakt_op).toISOString(), tekst: `Aanvraag${klus.bron && klus.bron !== 'handmatig' ? ` via ${klus.bron}` : ''}` },
+  ]
+  if (dossier.schouwing_op) tijdlijn.push({ op: dossier.schouwing_op, tekst: 'Schouwing gedaan' })
+  for (const o of offertes) {
+    if (o.sent_at) tijdlijn.push({ op: new Date(o.sent_at).toISOString(), tekst: `Offerte ${offerteNr(o.offertenummer)} verstuurd` })
+    if (o.accepted_at) tijdlijn.push({ op: new Date(o.accepted_at).toISOString(), tekst: `Offerte ${offerteNr(o.offertenummer)} getekend` })
+  }
+  for (const f of facturen) tijdlijn.push({ op: new Date(f.factuurdatum).toISOString(), tekst: `${soortFactuur(f)} ${f.factuurnummer} gemaakt` })
+  for (const [k, op] of Object.entries(dossier.stappen)) {
+    const s = STAPPEN.find(x => x.sleutel === k)
+    if (s && op) tijdlijn.push({ op: String(op), tekst: `${s.label} afgevinkt` })
+  }
+  if (rapportGetekend?.getekend_op) tijdlijn.push({ op: new Date(rapportGetekend.getekend_op).toISOString(), tekst: 'Opleverrapport getekend' })
+  tijdlijn.sort((a, b) => b.op.localeCompare(a.op))
+
+  // ── Kop ──
   const tel = (klus.klant_tel ?? '').replace(/[^0-9+]/g, '')
   const telWA = tel.startsWith('0') ? '31' + tel.slice(1) : tel.replace(/^\+/, '')
   const waUrl = `https://wa.me/${telWA}?text=${encodeURIComponent(`Hallo ${klus.klant_naam}, hier is Ozvolt Elektrotechniek over uw aanvraag.`)}`
+  const titel = klus.type_werk ? `${klus.type_werk} — ${klus.klant_naam}` : klus.klant_naam
 
   return (
     <div>
-      <div className="topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Link href="/klussen" className="btn btn-ghost btn-sm">
-            <Icon name="arrow-left" size={16} />
-          </Link>
-          <div>
-            <h1 className="page-title" style={{ marginBottom: 2 }}>{klus.klant_naam}</h1>
-            <span className="mono" style={{ color: 'var(--text-soft)' }}>Project #{klus.id} · {new Date(klus.aangemaakt_op).toLocaleDateString('nl-NL')}</span>
+      <header className="doc-kop">
+        <div style={{ minWidth: 0 }}>
+          <Link href="/klussen" className="doc-terug"><Icon name="arrow-left" size={14} /> Projecten</Link>
+          <h1 className="doc-titel">
+            {titel}
+            {soort !== 'standaard' && <span className="vd-chip chip-blauw">{SOORT_LABEL[soort]}</span>}
+            <StatusBadge status={klus.status} />
+          </h1>
+          <div className="doc-sub">
+            {[
+              klus.klant_locatie,
+              klus.klant_tel && <a key="t" href={`tel:${klus.klant_tel}`}>{klus.klant_tel}</a>,
+              klus.klant_email && <a key="e" href={`mailto:${klus.klant_email}`}>{klus.klant_email}</a>,
+              <Link key="k" href={`/klanten/${klus.klant_id}`}>klantprofiel</Link>,
+            ].filter(Boolean).map((x, i) => <span key={i}>{i > 0 ? ' · ' : ''}{x}</span>)}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="doc-kop-acties">
           {klus.klant_tel && (
-            <>
-              <a href={waUrl} target="_blank" rel="noopener" className="btn btn-success btn-sm" title="WhatsApp">
-                <Icon name="whatsapp" size={16} />
-                WhatsApp
-              </a>
-              <a href={`tel:${klus.klant_tel}`} className="btn btn-ghost btn-sm" title="Bellen">
-                <Icon name="phone" size={16} />
-              </a>
-            </>
+            <a href={waUrl} target="_blank" rel="noopener" className="btn btn-ghost btn-sm" title="WhatsApp">
+              <Icon name="whatsapp" size={16} />
+              WhatsApp
+            </a>
           )}
+          <Link href={`/offertes/nieuw?klus=${klusId}`} className="btn btn-primary btn-sm"
+            title={actieveOfferte ? `Nieuwe versie van ${offerteNr(actieveOfferte.offertenummer)}` : undefined}>
+            <Icon name="file-text" size={15} />
+            {actieveOfferte ? 'Nieuwe offerteversie' : 'Offerte maken'}
+          </Link>
           <KlusKebabMenu klusId={klusId} klantNaam={klus.klant_naam} />
         </div>
-      </div>
+      </header>
 
       {msg && <div className="alert alert-ok">{decodeURIComponent(msg)}</div>}
 
-      <div className="detail-grid">
-        {/* Links */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Klant info */}
-          <div className="card">
-            <div className="section-label">Klantgegevens</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 20px', fontSize: '.84rem' }}>
-              <div><span style={{ color: 'var(--text-soft)', display: 'block', fontSize: '.72rem' }}>Naam</span>{klus.klant_naam}</div>
-              <div><span style={{ color: 'var(--text-soft)', display: 'block', fontSize: '.72rem' }}>Type</span>{klus.klant_type}</div>
-              <div><span style={{ color: 'var(--text-soft)', display: 'block', fontSize: '.72rem' }}>Telefoon</span>
-                {klus.klant_tel ? <a href={`tel:${klus.klant_tel}`} style={{ color: 'var(--text)', textDecoration: 'none', fontWeight: 600 }}>{klus.klant_tel}</a> : '—'}
-              </div>
-              <div><span style={{ color: 'var(--text-soft)', display: 'block', fontSize: '.72rem' }}>E-mail</span>
-                {klus.klant_email ? <a href={`mailto:${klus.klant_email}`} style={{ color: '#3b82f6', textDecoration: 'none' }}>{klus.klant_email}</a> : '—'}
-              </div>
-              <div style={{ gridColumn: '1/-1' }}><span style={{ color: 'var(--text-soft)', display: 'block', fontSize: '.72rem' }}>Locatie</span>{klus.klant_locatie || '—'}</div>
-            </div>
-            <Link href={`/klanten/${klus.klant_id}`} className="btn btn-ghost btn-sm" style={{ marginTop: 14, marginRight: 8 }}>
-              Klantprofiel →
-            </Link>
-            <ProjectKlantWijzigen klusId={klusId} klantId={klus.klant_id} klanten={JSON.parse(JSON.stringify(klanten))} />
-          </div>
+      <div style={{ marginBottom: 12 }}>
+        <Stappenbalk klusId={klusId} stappen={stappen} />
+      </div>
 
-          {/* Aanvraagdetails — inline editable met auto-save */}
+      <div className="doc-grid">
+        {/* Links: werk */}
+        <div className="doc-hoofd">
+          <SchouwingKaart
+            klusId={klusId}
+            velden={SCHOUWING_VELDEN[soort]}
+            waarden={dossier.schouwing}
+            schouwingOp={dossier.schouwing_op}
+            fotos={dossier.fotos}
+            aantekeningen={aantekeningen}
+            oudeNotities={klus.notities || null}
+          />
+
+          {/* Producten uit de offerte, met inkoop en marge (alleen eigenaar) */}
+          {eigenaar && leidend && leidendRegels.length > 0 && (
+            <section className="zk" aria-label="Producten">
+              <div className="zk-kop">
+                <span>Producten</span>
+                <Link href={`/offertes/${leidend.id}`} className="vd-meer" style={{ fontSize: '.8rem' }}>{offerteNr(leidend.offertenummer)} →</Link>
+              </div>
+              <div className="table-wrap pd-tabel-wrap">
+                <table className="pd-tabel">
+                  <thead>
+                    <tr><th>Product</th><th>Inkoop</th><th>Verkoop</th><th>Marge</th></tr>
+                  </thead>
+                  <tbody>
+                    {leidendRegels.map((r, i) => {
+                      const aantal = Number(r.aantal ?? 0)
+                      const verkoop = aantal * Number(r.prijs ?? 0)
+                      const inkoop = typeof r.inkoop_ex === 'number' ? aantal * r.inkoop_ex : null
+                      const pct = inkoop !== null && verkoop > 0 ? Math.round(((verkoop - inkoop) / verkoop) * 1000) / 10 : null
+                      const lev = r.product_id ? leveranciers[Number(r.product_id)] : null
+                      return (
+                        <tr key={i}>
+                          <td>
+                            <div style={{ fontWeight: 600 }}>{aantal !== 1 ? `${aantal.toLocaleString('nl-NL')} × ` : ''}{r.omschrijving || '—'}</div>
+                            {lev && <div style={{ fontSize: '.74rem', color: 'var(--text-soft)' }}>Leverancier {lev}</div>}
+                          </td>
+                          <td>{inkoop !== null ? formatEuro(inkoop) : <span style={{ color: 'var(--text-faint)' }}>—</span>}</td>
+                          <td style={{ fontWeight: 600 }}>{formatEuro(verkoop)}</td>
+                          <td style={{ color: pct === null ? 'var(--text-faint)' : pct >= 0 ? 'var(--green)' : 'var(--red)' }}>
+                            {pct !== null ? `${String(pct).replace('.', ',')}%` : '—'}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td>Totaal ex btw</td>
+                      <td>{marge.aantalRegels ? formatEuro(marge.inkoop) : '—'}</td>
+                      <td>{formatEuro(leidendTotaal?.naTotaal ?? 0)}</td>
+                      <td style={{ color: 'var(--green)' }}>{marge.aantalRegels ? formatEuro(marge.marge) : '—'}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              {/* Telefoon: één regel per product */}
+              <div className="pd-lijst">
+                {leidendRegels.map((r, i) => {
+                  const aantal = Number(r.aantal ?? 0)
+                  const verkoop = aantal * Number(r.prijs ?? 0)
+                  const inkoop = typeof r.inkoop_ex === 'number' ? aantal * r.inkoop_ex : null
+                  const pct = inkoop !== null && verkoop > 0 ? Math.round(((verkoop - inkoop) / verkoop) * 1000) / 10 : null
+                  return (
+                    <div key={i} className="pd-lijst-regel">
+                      <div style={{ fontWeight: 600 }}>{aantal !== 1 ? `${aantal.toLocaleString('nl-NL')} × ` : ''}{r.omschrijving || '—'}</div>
+                      <div>
+                        verkoop <strong style={{ color: 'var(--text)' }}>{formatEuro(verkoop)}</strong>
+                        {inkoop !== null && <> · inkoop {formatEuro(inkoop)} · <span style={{ color: pct !== null && pct >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>{pct !== null ? `${String(pct).replace('.', ',')}%` : ''}</span></>}
+                      </div>
+                    </div>
+                  )
+                })}
+                <div className="pd-lijst-regel" style={{ borderBottom: 0, fontWeight: 700 }}>
+                  <div>Totaal ex btw {formatEuro(leidendTotaal?.naTotaal ?? 0)}</div>
+                  {marge.aantalRegels > 0 && <div>inkoop {formatEuro(marge.inkoop)} · marge <span style={{ color: 'var(--green)' }}>{formatEuro(marge.marge)}</span></div>}
+                </div>
+              </div>
+              <div className="zk-uitleg">
+                Marge over de regels met een inkoopprijs ({marge.aantalRegels} van {leidendRegels.length}). Inkoop en marge zijn alleen voor jou; de klant ziet alleen de verkoopprijs.
+              </div>
+            </section>
+          )}
+
           <KlusInlineEditor
             klusId={klusId}
             initial={{ type_werk: klus.type_werk, product: klus.product, omschrijving: klus.omschrijving }}
           />
 
-          {/* Documenten: Offertes, Facturen & Werkafspraken */}
-          <div className="card">
-            <div className="section-label">Gekoppelde documenten</div>
-
-            {offertesRows.length === 0 && facturenRows.length === 0 && (
-              <p style={{ color: 'var(--text-soft)', fontSize: '.84rem', margin: '0 0 12px' }}>Nog geen documenten voor dit project.</p>
-            )}
-
-            {offertesRows.map((o: any) => (
-              <Link key={o.id} href={`/offertes/${o.id}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', textDecoration: 'none', marginBottom: 8, opacity: o.status === 'vervangen' ? 0.6 : 1 }}>
-                <div>
-                  <span style={{ fontWeight: 600, color: 'var(--text)', fontSize: '.84rem' }}>Offerte OZVT-{String(o.offertenummer).padStart(4,'0')}</span>
-                  <span style={{ color: 'var(--text-soft)', fontSize: '.75rem', marginLeft: 8 }}>{new Date(o.datum).toLocaleDateString('nl-NL')}</span>
-                </div>
-                <StatusBadge status={o.status} />
-              </Link>
-            ))}
-
-            {facturenRows.map((f: any) => (
-              <Link key={f.id} href={`/facturen/${f.id}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', textDecoration: 'none', marginBottom: 8 }}>
-                <div>
-                  <span style={{ fontWeight: 600, color: 'var(--text)', fontSize: '.84rem' }}>Factuur {f.factuurnummer}</span>
-                  <span style={{ color: 'var(--text-soft)', fontSize: '.75rem', marginLeft: 8 }}>{new Date(f.factuurdatum).toLocaleDateString('nl-NL')}</span>
-                </div>
-                <StatusBadge status={f.status} />
-              </Link>
-            ))}
-
-
-            <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-              <Link href={`/offertes/nieuw?klus=${klusId}`} className="btn btn-primary btn-sm" style={{ flex: 1, justifyContent: 'center', minWidth: 120 }}
-                title={actieveOfferte ? `Nieuwe versie van OZVT-${String(actieveOfferte.offertenummer).padStart(4,'0')}` : undefined}>
-                <Icon name="file-text" size={15} />
-                {actieveOfferte ? 'Nieuwe versie' : 'Offerte'}
-              </Link>
-              <Link href={`/facturen/nieuw?klus=${klusId}`} className="btn btn-ghost btn-sm" style={{ flex: 1, justifyContent: 'center', minWidth: 120 }}>
-                <Icon name="receipt" size={15} />
-                Factuur
-              </Link>
-              <Link href={`/afspraken/nieuw?klus=${klusId}`} className="btn btn-ghost btn-sm" style={{ flex: 1, justifyContent: 'center', minWidth: 120 }}>
-                <Icon name="check" size={15} />
-                Werkafspraken
-              </Link>
-            </div>
-          </div>
-
-          {/* Afspraken voor klant portaal */}
+          {/* Afspraken voor klantportaal */}
           <PuntenEditor klusId={klusId} initialPunten={portaalPunten} />
 
-          {/* Bestaande offerte koppelen */}
           {ongekoppeldeOffertes.length > 0 && (
-            <OfferteKoppelen
-              klusId={klusId}
-              offertes={ongekoppeldeOffertes as { id: number; offertenummer: number }[]}
-            />
+            <OfferteKoppelen klusId={klusId} offertes={ongekoppeldeOffertes as { id: number; offertenummer: number }[]} />
           )}
-
-          {/* Bestaande factuur koppelen */}
           {ongekoppeldeFacturen.length > 0 && (
-            <FactuurKoppelen
-              klusId={klusId}
-              facturen={ongekoppeldeFacturen as { id: number; factuurnummer: string }[]}
-            />
-          )}
-
-          {/* Andere klussen van klant */}
-          {siblingRows.length > 0 && (
-            <div className="card">
-              <div className="section-label">Andere projecten van {klus.klant_naam}</div>
-              {siblingRows.map((s: any) => (
-                <Link key={s.id} href={`/klussen/${s.id}`} style={{ display: 'flex', justifyContent: 'space-between', textDecoration: 'none', marginBottom: 8, alignItems: 'center' }}>
-                  <span style={{ fontSize: '.84rem', color: 'var(--text)' }}>{s.type_werk || `Project #${s.id}`}</span>
-                  <StatusBadge status={s.status} />
-                </Link>
-              ))}
-            </div>
+            <FactuurKoppelen klusId={klusId} facturen={ongekoppeldeFacturen as { id: number; factuurnummer: string }[]} />
           )}
         </div>
 
-        {/* Rechts: acties */}
-        <KlusActions
-          klus={klus}
-          statuses={STATUSES}
-          statusLabels={STATUS_LABELS}
-          klusId={klusId}
-          documenten={documenten}
-        />
-      </div>
+        {/* Rechts: geld, oplevering, tijdlijn, status */}
+        <div className="doc-zij">
+          <section className="zk" aria-label="Geld">
+            <h2 className="zk-kop">Geld</h2>
+            {leidend ? (
+              <>
+                <Link href={`/offertes/${leidend.id}`} className="zk-regel" style={{ textDecoration: 'none' }}>
+                  <span>Offerte {offerteNr(leidend.offertenummer)}</span>
+                  <span><StatusBadge status={leidend.status} /></span>
+                </Link>
+                <div className="zk-regel"><span>Bedrag incl. btw</span><span>{formatEuro(leidendTotaal?.inclBtw ?? 0)}</span></div>
+                <div className="zk-regel"><span>Betaalplan</span><span>{leidend.betaling_50_50 ? '50% / 50%' : 'In één keer'}</span></div>
+                {eigenaar && marge.aantalRegels > 0 && (
+                  <div className="zk-regel"><span>Marge producten</span><span style={{ color: 'var(--green)' }}>{formatEuro(marge.marge)}{marge.margePct !== null ? ` (${String(marge.margePct).replace('.', ',')}%)` : ''}</span></div>
+                )}
+              </>
+            ) : (
+              <div style={{ fontSize: '.84rem', color: 'var(--text-soft)' }}>Nog geen offerte.</div>
+            )}
 
-      {/* Financieel overzicht + opleveringsrapporten */}
-      <ProjectbeheerPaneel
-        klusId={klusId}
-        rapporten={rapporten as any}
-        omzet={omzet}
-        kosten={kostenTotaal}
-      />
+            {facturen.length > 0 && (
+              <>
+                <div className="zk-label" style={{ marginTop: 10 }}>Facturen</div>
+                {facturen.map(f => (
+                  <Link key={f.id} href={`/facturen/${f.id}`} className="zk-link">
+                    <span>
+                      <strong>{soortFactuur(f)}</strong>
+                      <span style={{ display: 'block', fontSize: '.74rem', color: 'var(--text-soft)' }}>{f.factuurnummer} · {formatEuro(berekenTotalen(regelsVan(f.regels), 0, Number(f.btw_pct ?? 21)).inclBtw)}</span>
+                    </span>
+                    <StatusBadge status={f.status} />
+                  </Link>
+                ))}
+              </>
+            )}
+
+            <div className="zk-knoppen" style={{ marginTop: 10 }}>
+              {leidend && facturen.length === 0 && (getekend || ['gestuurd', 'verlopen'].includes(leidend.status)) && (
+                <FactuurUitOfferteKnop offerteId={leidend.id} geaccepteerd={!!getekend}
+                  label={leidend.betaling_50_50 ? 'Facturen maken uit offerte' : 'Factuur maken uit offerte'} />
+              )}
+              <div style={{ display: 'flex', gap: 6 }}>
+                <Link href={`/facturen/nieuw?klus=${klusId}`} className="btn btn-ghost btn-sm" style={{ flex: 1, justifyContent: 'center' }}>
+                  <Icon name="receipt" size={14} /> Losse factuur
+                </Link>
+                <Link href={`/afspraken/nieuw?klus=${klusId}`} className="btn btn-ghost btn-sm" style={{ flex: 1, justifyContent: 'center' }}>
+                  <Icon name="check" size={14} /> Werkafspraken
+                </Link>
+              </div>
+            </div>
+
+            {offertes.length > 1 && (
+              <details className="mini-meer" style={{ marginTop: 10 }}>
+                <summary>Alle offertes ({offertes.length})</summary>
+                {offertes.map(o => (
+                  <Link key={o.id} href={`/offertes/${o.id}`} className="zk-link" style={{ opacity: o.status === 'vervangen' ? .6 : 1 }}>
+                    <span>{offerteNr(o.offertenummer)} <span style={{ color: 'var(--text-soft)', fontSize: '.76rem' }}>{datumKort(o.datum)}</span></span>
+                    <StatusBadge status={o.status} />
+                  </Link>
+                ))}
+              </details>
+            )}
+          </section>
+
+          <OpleveringKaart
+            klusId={klusId}
+            punten={punten}
+            rapporten={JSON.parse(JSON.stringify(rapporten)) as any}
+          />
+
+          <section className="zk" aria-label="Tijdlijn">
+            <h2 className="zk-kop">Tijdlijn</h2>
+            <ul className="pd-tijdlijn">
+              {tijdlijn.slice(0, 8).map((t, i) => (
+                <li key={i}><span>{datumKort(t.op)}</span> {t.tekst}</li>
+              ))}
+            </ul>
+          </section>
+
+          <KlusActions
+            klus={klus}
+            statuses={STATUSES}
+            statusLabels={STATUS_LABELS}
+            klusId={klusId}
+            documenten={documenten}
+            compact
+          />
+
+          <details className="zk zk-meer">
+            <summary>Klant &amp; andere projecten</summary>
+            <div className="zk-regel"><span>Klant</span><Link href={`/klanten/${klus.klant_id}`}>{klus.klant_naam}</Link></div>
+            <div className="zk-regel"><span>Type</span><span>{klus.klant_type || '—'}</span></div>
+            {(siblingRows as any[]).map(s => (
+              <Link key={s.id} href={`/klussen/${s.id}`} className="zk-link">
+                <span>{s.type_werk || `Project #${s.id}`}</span>
+                <StatusBadge status={s.status} />
+              </Link>
+            ))}
+            <div style={{ marginTop: 8 }}>
+              <ProjectKlantWijzigen klusId={klusId} klantId={klus.klant_id} klanten={JSON.parse(JSON.stringify(klanten))} />
+            </div>
+          </details>
+        </div>
+      </div>
     </div>
   )
 }
