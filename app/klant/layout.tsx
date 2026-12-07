@@ -16,6 +16,7 @@ const outfit = Outfit({
 export const metadata: Metadata = {
   title: { default: 'Mijn Ozvolt Portaal', template: '%s — Ozvolt' },
   themeColor: '#FFFFFF',
+  robots: { index: false, follow: false },
 }
 
 export default function KlantLayout({ children }: { children: React.ReactNode }) {

@@ -3,22 +3,19 @@ export const dynamic = 'force-dynamic'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
-import Icon, { type IconName } from '@/components/Icon'
+import Icon from '@/components/Icon'
 import Logo, { Bars } from '@/components/Logo'
 import BedrijfFooter from '@/components/BedrijfFooter'
 import './login.css'
 
-export const metadata: Metadata = { title: 'Inloggen — Ozvolt CRM' }
+export const metadata: Metadata = {
+  title: { absolute: 'Inloggen — Ozvolt Elektrotechniek' },
+  description: 'Ozvolt Elektrotechniek',
+  robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
+}
 
 // Huisstijl 2026 (zie ozvolt-website/CLAUDE.md): navy #1C2A44, staalblauw #5B7A99,
 // accent #3E8EDE, Outfit + JetBrains Mono. De inlogpagina is altijd licht, ook in donkere modus.
-
-const PUNTEN: { icon: IconName; text: string }[] = [
-  { icon: 'construction', text: 'Klussen & klanten beheren' },
-  { icon: 'file-text',    text: 'Offertes & facturen versturen' },
-  { icon: 'calendar',     text: 'Agenda & afspraken plannen' },
-  { icon: 'sparkles',     text: 'AI-gestuurde mails opstellen' },
-]
 
 export default async function LoginPage({
   searchParams,
@@ -32,33 +29,13 @@ export default async function LoginPage({
 
   return (
     <div className="lg">
-      {/* Linker paneel — merk */}
+      {/* Linker paneel — alleen het logo (bewust geen tekst over het systeem) */}
       <aside className="lg-merk">
         <Bars variant="neg" thickness={34} gap={26} className="lg-deco" />
 
-        <div className="lg-merk-top">
-          <Logo size={46} variant="neg" />
-          <p className="lg-label">CRM · Beheerportaal</p>
+        <div className="lg-merk-logo">
+          <Logo size={56} variant="neg" />
         </div>
-
-        <div className="lg-merk-midden">
-          <h1 className="lg-kop">
-            Alles voor je klussen,<br />
-            <span>op één plek.</span>
-          </h1>
-          <ul className="lg-punten">
-            {PUNTEN.map(p => (
-              <li key={p.icon}>
-                <span className="lg-punt-ico"><Icon name={p.icon} size={18} /></span>
-                {p.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <p className="lg-voet">
-          © {new Date().getFullYear()} Ozvolt Elektrotechniek · KVK 99837366 · BTW NL005413208B33
-        </p>
       </aside>
 
       {/* Rechter paneel — inlogformulier */}
@@ -66,11 +43,7 @@ export default async function LoginPage({
         <div className="lg-form-wrap">
           <div className="lg-mobiel-logo"><Logo size={36} variant="pos" /></div>
 
-          <p className="lg-label lg-label-licht">Inloggen</p>
-          <h2 className="lg-welkom">
-            Welkom <span>terug</span>
-          </h2>
-          <p className="lg-sub">Log in om het CRM-portaal te openen.</p>
+          <h1 className="lg-welkom">Inloggen</h1>
 
           {error && (
             <div className="lg-fout" role="alert">

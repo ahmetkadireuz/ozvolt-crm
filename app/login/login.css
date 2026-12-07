@@ -25,10 +25,9 @@
   width: 46%;
   max-width: 640px;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 48px;
-  padding: 56px 56px 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 56px;
   background: radial-gradient(120% 90% at 0% 0%, #23345A 0%, var(--lg-ink) 45%, var(--lg-deep) 100%);
   color: #fff;
 }
@@ -40,50 +39,7 @@
   opacity: .08;
   pointer-events: none;
 }
-.lg-merk-top, .lg-merk-midden, .lg-voet { position: relative; }
-
-.lg-label {
-  margin: 18px 0 0;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: .72rem;
-  font-weight: 500;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--lg-sky);
-}
-.lg-label-licht { margin: 0 0 10px; color: var(--lg-steel); }
-
-.lg-kop {
-  margin: 0 0 32px;
-  font-size: clamp(1.9rem, 2.6vw, 2.5rem);
-  font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -.02em;
-}
-.lg-kop span { color: var(--lg-accent); }
-
-.lg-punten { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.lg-punten li {
-  display: flex; align-items: center; gap: 14px;
-  font-size: .98rem;
-  color: rgba(255, 255, 255, .78);
-}
-.lg-punt-ico {
-  width: 38px; height: 38px; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 12px;
-  background: rgba(157, 184, 211, .12);
-  border: 1px solid rgba(157, 184, 211, .18);
-  color: var(--lg-sky);
-}
-
-.lg-voet {
-  margin: 0;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: .68rem;
-  letter-spacing: .04em;
-  color: rgba(157, 184, 211, .55);
-}
+.lg-merk-logo { position: relative; }
 
 /* ── Formulier ────────────────────────────────────────── */
 .lg-form-paneel {
@@ -106,15 +62,13 @@
 .lg-mobiel-logo { display: none; margin-bottom: 28px; }
 
 .lg-welkom {
-  margin: 0 0 6px;
+  margin: 0 0 28px;
   font-size: 2rem;
   font-weight: 600;
   letter-spacing: -.02em;
   line-height: 1.1;
   color: var(--lg-ink);
 }
-.lg-welkom span { color: var(--lg-accent); }
-.lg-sub { margin: 0 0 28px; font-size: .95rem; color: var(--lg-steel); }
 
 .lg-fout {
   display: flex; align-items: center; gap: 8px;

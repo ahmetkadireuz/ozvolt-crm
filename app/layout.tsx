@@ -33,7 +33,9 @@ const mono = localFont({
 
 export const metadata: Metadata = {
   title: { default: 'Ozvolt CRM', template: '%s — Ozvolt CRM' },
-  description: 'Ozvolt Elektrotechniek CRM-portaal',
+  description: 'Ozvolt Elektrotechniek',
+  // Beheergedeelte niet in zoekmachines; openbare pagina's zetten dit zelf weer aan
+  robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
   viewport: 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover',
   manifest: '/manifest.webmanifest',
   themeColor: '#1C2A44',
@@ -85,7 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <html lang="nl" className={`${inter.variable} ${outfit.variable} ${mono.variable} crm`} suppressHydrationWarning>
+    <html lang="nl" className={`${inter.variable} ${outfit.variable} ${mono.variable}${pathname.startsWith('/login') ? '' : ' crm'}`} suppressHydrationWarning>
       <head>
         {/* Gekozen thema toepassen vóór het tekenen (geen witte flits in donkere modus) */}
         <script dangerouslySetInnerHTML={{ __html: THEMA_SCRIPT }} />
