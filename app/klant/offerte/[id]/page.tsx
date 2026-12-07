@@ -12,6 +12,8 @@ import SignForm from '@/components/OfferteSignForm'
 import OfferteGeopendMelder from '@/components/OfferteGeopendMelder'
 import { offerteFonts } from '@/lib/offerte-fonts'
 import { batterijVoorWeergave } from '@/lib/thuisbatterij-server'
+import { batterijIngevuld } from '@/lib/thuisbatterij'
+import OffertePdfKnop from '@/components/OffertePdfKnop'
 import crypto from 'crypto'
 
 export default async function KlantOffertePagina({ params }: { params: Promise<{ id: string }> }) {
@@ -60,12 +62,12 @@ export default async function KlantOffertePagina({ params }: { params: Promise<{
             betaling={betaling}
           />
         }
-        onderaan={
+        onderaan={batterijIngevuld(o.batterij) ? <OffertePdfKnop /> : (
           <a href={`/api/offertes/${o.id}/pdf?klant=1`} target="_blank" rel="noopener noreferrer" className="kp-pdf-knop">
             <Icon name="download" size={16} />
             PDF downloaden
           </a>
-        }
+        )}
       />
     </div>
   )

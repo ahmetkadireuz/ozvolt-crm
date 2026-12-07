@@ -15,7 +15,7 @@ import {
   heeftSpecs, noodstroomLabel, omslagFoto, systeemTekst,
 } from '@/components/OfferteBatterij'
 import {
-  batterijIngevuld, berekenRekenvoorbeeld, berekenSysteem, fmtGetal, fmtKwh, leesBatterij, nettoInvestering, terugverdientijd,
+  batterijIngevuld, berekenRekenvoorbeeld, berekenSysteem, fmtGetal, fmtKwh, leesBatterij, nettoInvestering,
 } from '@/lib/thuisbatterij'
 
 // Offerte zoals de klant hem ziet. Gedeeld door de publieke link (/offerte/<token>)
@@ -500,7 +500,6 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   const toonSituatie = uitgangspunten.length > 0
   const rv = volledig && systeem && volledig.rekenvoorbeeld.aan ? berekenRekenvoorbeeld(volledig, systeem) : null
   const netto = volledig ? nettoInvestering(volledig, totalen.inclBtw) : null
-  const tvt = volledig?.rekenvoorbeeld.aan ? terugverdientijd(volledig, netto ?? totalen.inclBtw, rv) : null
   const fotoOmslag = volledig ? omslagFoto(volledig) : null
   const renderOmslag = !!fotoOmslag?.vrijstaand
   const sysTekst = systeem ? systeemTekst(systeem) : ''
@@ -615,7 +614,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
         {/* Uw situatie: de uitgangspunten waarop de offerte is gebaseerd */}
         {volledig && systeem && (
           <>
-            <HfdSituatie nr={volgende()} c={volledig} s={systeem} rv={rv} tvt={tvt}
+            <HfdSituatie nr={volgende()} c={volledig} s={systeem}
               uitgangspunten={toonSituatie ? <UitgangspuntenOptiesWeergave items={uitgangspunten} btwPct={btwPct} toon="uitgangspunten" /> : null} />
             {rv && <HfdVerdienen nr={volgende()} rv={rv} />}
             <HfdSysteem nr={volgende()} s={systeem} />
@@ -673,7 +672,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
                     </div>
                   </div>
                 </div>
-                {volledig && <BatterijNetto c={volledig} netto={netto} tvt={tvt} />}
+                {volledig && <BatterijNetto c={volledig} netto={netto} />}
               </>
             )}
 
