@@ -2,6 +2,7 @@
 export const TYPE_WERK_OPTIES = [
   'Groepenkast vervangen',
   'Laadpaal installeren',
+  'Thuisbatterij plaatsen',
   'Elektra renoveren',
   'Nieuwbouw elektra',
   'Verduurzaming',
