@@ -68,7 +68,95 @@ export async function ensureProductenTabel(): Promise<void> {
     }
     await sql`INSERT INTO producten_markeringen (sleutel) VALUES ('startlijst_v1') ON CONFLICT DO NOTHING`
   }
+  await vulAlphaEssG3()
   _ensured = true
+}
+
+/* ---------- AlphaESS SMILE-G3 (eenmalig) ----------
+   Specificaties uit de datasheet "SMILE-G3-T4/T5/T6/T8/T10 Home Series" die Ahmet in december 2026
+   aanleverde. Inkoopprijzen T10 en BAT-9.3S van Ahmet (Apex, december 2026); verkoopprijzen zijn het
+   voorstel uit de offerteopdracht en zijn in de productlijst aan te passen. Bestaande producten
+   worden alleen aangevuld waar een veld nog leeg is. */
+
+const G3_BRON = 'AlphaESS datasheet SMILE-G3-T4/T5/T6/T8/T10 Home Series (ontvangen december 2026)'
+const G3_OMVORMER_SPECS = (kw: number, pv: number) => ({
+  vermogen_kw: String(kw), fasen: '3-fase', max_pv_kwp: String(pv), mppt: '3', noodstroom_kw: String(kw),
+  rendement_pct: '97,6', gewicht_kg: '26,7', afmetingen: '610 × 416 × 212,5', ip_klasse: 'IP65',
+  communicatie: 'Ethernet, wifi, Modbus, API',
+})
+const G3_OMVORMERS = [
+  { sleutel: 'alphaess-smile-g3-t4', kw: 4, pv: 8 },
+  { sleutel: 'alphaess-smile-g3-t5', kw: 5, pv: 10 },
+  { sleutel: 'alphaess-smile-g3-t6', kw: 6, pv: 12 },
+  { sleutel: 'alphaess-smile-g3-t8', kw: 8, pv: 16 },
+  { sleutel: 'alphaess-smile-g3-t10', kw: 10, pv: 20, inkoop: 1190, verkoop: 1900, actief: true },
+]
+const G3_BAT_93_SPECS = {
+  bruikbaar_kwh: '9,3', celtype: 'LFP (LiFePO4)', cycli: '10.000 (onder specifieke testcondities)', ontlaaddiepte_pct: '100',
+  max_modules: '12', gewicht_kg: '81', afmetingen: '610 × 634 × 210', ip_klasse: 'IP65', temperatuur: '−20 tot 50 °C',
+}
+const G3_MODULES = [
+  { sleutel: 'alphaess-smile-g3-bat-3.8s', model: 'SMILE-G3-BAT-3.8S', kwh: 3.8, specs: {
+    bruikbaar_kwh: '3,65', celtype: 'LFP (LiFePO4)', cycli: '10.000 (onder specifieke testcondities)', ontlaaddiepte_pct: '95',
+    max_modules: '12', gewicht_kg: '39,2', afmetingen: '610 × 435 × 212,5', ip_klasse: 'IP21', temperatuur: '−10 tot 50 °C' } },
+  { sleutel: 'alphaess-smile-g3-bat-4.5s', model: 'SMILE-G3-BAT-4.5S', kwh: 4.56, specs: {
+    bruikbaar_kwh: '4,56', celtype: 'LFP (LiFePO4)', cycli: '10.000 (onder specifieke testcondities)', ontlaaddiepte_pct: '100',
+    max_modules: '6', gewicht_kg: '53', afmetingen: '610 × 435 × 212,5', ip_klasse: 'IP65', temperatuur: '−20 tot 50 °C' } },
+]
+
+async function vulAlphaEssG3(): Promise<void> {
+  const gedaan = await sql`SELECT 1 FROM producten_markeringen WHERE sleutel = 'alphaess_g3_v1'`
+  if (gedaan.length > 0) return
+  for (const o of G3_OMVORMERS) {
+    const model = `SMILE-G3-T${o.kw}`
+    await sql`
+      INSERT INTO producten (categorie, merk, model, omschrijving, omvormer_geintegreerd, inkoopprijs_ex, verkoopprijs_ex, btw_pct,
+                             garantie_jaren, actief, specs, datasheet_bron, seed_sleutel)
+      VALUES ('omvormer', 'AlphaESS', ${model}, ${`AlphaESS ${model} hybride omvormer, ${o.kw} kW, 3-fase`}, NULL,
+              ${o.inkoop ?? null}, ${o.verkoop ?? null}, 21, 10, ${!!o.actief},
+              ${JSON.stringify(G3_OMVORMER_SPECS(o.kw, o.pv))}::jsonb, ${G3_BRON}, ${o.sleutel})
+      ON CONFLICT (seed_sleutel) DO NOTHING
+    `
+  }
+  for (const m of G3_MODULES) {
+    await sql`
+      INSERT INTO producten (categorie, merk, model, omschrijving, capaciteit_kwh, omvormer_geintegreerd, btw_pct, garantie_jaren,
+                             actief, specs, datasheet_bron, seed_sleutel)
+      VALUES ('thuisbatterij', 'AlphaESS', ${m.model}, ${`AlphaESS ${m.model} batterijmodule ${String(m.kwh).replace('.', ',')} kWh`},
+              ${m.kwh}, FALSE, 21, 10, FALSE, ${JSON.stringify(m.specs)}::jsonb, ${G3_BRON}, ${m.sleutel})
+      ON CONFLICT (seed_sleutel) DO NOTHING
+    `
+  }
+  // De 9,3 kWh-module stond al in de startlijst als "Smile G3": alleen lege velden aanvullen
+  const bij = await sql`
+    UPDATE producten SET
+      model = CASE WHEN model = 'Smile G3' THEN 'SMILE-G3-BAT-9.3S' ELSE model END,
+      omschrijving = CASE WHEN omschrijving IS NULL OR omschrijving = 'AlphaESS Smile G3 — 9,3 kWh'
+                          THEN 'AlphaESS SMILE-G3-BAT-9.3S batterijmodule 9,3 kWh' ELSE omschrijving END,
+      capaciteit_kwh = COALESCE(capaciteit_kwh, 9.3),
+      omvormer_geintegreerd = COALESCE(omvormer_geintegreerd, FALSE),
+      inkoopprijs_ex = COALESCE(inkoopprijs_ex, 1550),
+      verkoopprijs_ex = COALESCE(verkoopprijs_ex, 2000),
+      garantie_jaren = COALESCE(garantie_jaren, 10),
+      specs = CASE WHEN specs IS NULL OR specs = '{}'::jsonb THEN ${JSON.stringify(G3_BAT_93_SPECS)}::jsonb ELSE specs END,
+      datasheet_bron = COALESCE(datasheet_bron, ${G3_BRON}),
+      bijgewerkt_op = NOW()
+    WHERE seed_sleutel = 'alphaess-smile-g3'
+    RETURNING id
+  `
+  if (bij.length === 0) {
+    await sql`
+      INSERT INTO producten (categorie, merk, model, omschrijving, capaciteit_kwh, omvormer_geintegreerd, inkoopprijs_ex, verkoopprijs_ex,
+                             btw_pct, garantie_jaren, actief, specs, datasheet_bron, seed_sleutel)
+      VALUES ('thuisbatterij', 'AlphaESS', 'SMILE-G3-BAT-9.3S', 'AlphaESS SMILE-G3-BAT-9.3S batterijmodule 9,3 kWh', 9.3, FALSE, 1550, 2000,
+              21, 10, TRUE, ${JSON.stringify(G3_BAT_93_SPECS)}::jsonb, ${G3_BRON}, 'alphaess-smile-g3')
+      ON CONFLICT (seed_sleutel) DO NOTHING
+    `
+  }
+  // Installatiepakket: verkoopprijs uit de offerteopdracht als die nog leeg is
+  await sql`UPDATE producten SET verkoopprijs_ex = COALESCE(verkoopprijs_ex, 1700), bijgewerkt_op = NOW()
+            WHERE seed_sleutel = 'installatiepakket-thuisbatterij'`
+  await sql`INSERT INTO producten_markeringen (sleutel) VALUES ('alphaess_g3_v1') ON CONFLICT DO NOTHING`
 }
 
 /** Alle producten (ruwe rijen) met in_offerte-vlag. */
