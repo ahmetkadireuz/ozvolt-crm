@@ -213,17 +213,44 @@ export default function ThuisbatterijEditor({ begin, regels, kortingBedrag, btwP
       {schakel('rekenvoorbeeld.aan', rv.aan, 'Rekenvoorbeeld, opbrengst en terugverdientijd tonen')}
       {rv.aan && (
         <>
-          <div style={{ fontSize: '.76rem', color: 'var(--text-soft)', marginBottom: 8 }}>Prijzen in € per kWh. kWh leeg = de bruikbare capaciteit van het systeem.</div>
-          <div style={grid}>
-            <Veld label="Blok 1 · laden (nacht)">{getalInv('rekenvoorbeeld.laad1', '0,10')}</Veld>
-            <Veld label="Blok 1 · leveren (ochtend)">{getalInv('rekenvoorbeeld.lever1', '0,34')}</Veld>
-            <Veld label="Blok 1 · kWh">{getalInv('rekenvoorbeeld.kwh1')}</Veld>
-            <Veld label="Blok 2 · laden (middag)">{getalInv('rekenvoorbeeld.laad2', '0,06')}</Veld>
-            <Veld label="Blok 2 · leveren (avond)">{getalInv('rekenvoorbeeld.lever2', '0,30')}</Veld>
-            <Veld label="Blok 2 · kWh">{getalInv('rekenvoorbeeld.kwh2')}</Veld>
-            <Veld label="Cycli per dag">{getalInv('rekenvoorbeeld.cycli_per_dag', 'aantal blokken')}</Veld>
-            <Veld label="Dagen per jaar">{getalInv('rekenvoorbeeld.dagen_per_jaar', '365')}</Veld>
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 8 }}>
+            {([['dynamisch', 'Dynamisch contract (handelen op prijsverschil)'], ['zon', 'Eigen zonnestroom (vast contract)']] as const).map(([st, tekst]) => (
+              <label key={st} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '.86rem', cursor: 'pointer' }}>
+                <input type="radio" name="rekenvoorbeeld-soort" checked={(rv.soort === 'zon' ? 'zon' : 'dynamisch') === st} disabled={disabled} onChange={() => zet('rekenvoorbeeld.soort', st)} />
+                {tekst}
+              </label>
+            ))}
           </div>
+          {rv.soort === 'zon' ? (
+            <>
+              <div style={{ fontSize: '.76rem', color: 'var(--text-soft)', marginBottom: 8 }}>
+                Zonnestroom van overdag die de klant ’s avonds en ’s nachts zelf gebruikt. Prijzen in € per kWh, kijk op de energierekening van de klant.
+              </div>
+              <div style={grid}>
+                <Veld label="Vergoeding teruglevering">{getalInv('rekenvoorbeeld.laad2', '0,05')}</Veld>
+                <Veld label="Stroomprijs (inkoop)">{getalInv('rekenvoorbeeld.lever2', '0,28')}</Veld>
+                <Veld label="kWh per dag zelf gebruikt">{getalInv('rekenvoorbeeld.kwh2', 'bv. 15')}</Veld>
+                <Veld label="Dagen met genoeg zon">{getalInv('rekenvoorbeeld.dagen_per_jaar', '365')}</Veld>
+              </div>
+              <div className="zk-uitleg" style={{ marginTop: -6, marginBottom: 10 }}>
+                kWh per dag: het avond- en nachtverbruik, maar niet meer dan het zonne-overschot en de batterij. Dagen: in de winter is er weinig overschot, reken met ca. 220–260.
+              </div>
+            </>
+          ) : (
+            <>
+            <div style={{ fontSize: '.76rem', color: 'var(--text-soft)', marginBottom: 8 }}>Prijzen in € per kWh. kWh leeg = de bruikbare capaciteit van het systeem.</div>
+            <div style={grid}>
+              <Veld label="Blok 1 · laden (nacht)">{getalInv('rekenvoorbeeld.laad1', '0,10')}</Veld>
+              <Veld label="Blok 1 · leveren (ochtend)">{getalInv('rekenvoorbeeld.lever1', '0,34')}</Veld>
+              <Veld label="Blok 1 · kWh">{getalInv('rekenvoorbeeld.kwh1')}</Veld>
+              <Veld label="Blok 2 · laden (middag)">{getalInv('rekenvoorbeeld.laad2', '0,06')}</Veld>
+              <Veld label="Blok 2 · leveren (avond)">{getalInv('rekenvoorbeeld.lever2', '0,30')}</Veld>
+              <Veld label="Blok 2 · kWh">{getalInv('rekenvoorbeeld.kwh2')}</Veld>
+              <Veld label="Cycli per dag">{getalInv('rekenvoorbeeld.cycli_per_dag', 'aantal blokken')}</Veld>
+              <Veld label="Dagen per jaar">{getalInv('rekenvoorbeeld.dagen_per_jaar', '365')}</Veld>
+            </div>
+            </>
+          )}
           {reken?.rv && (
             <div className="zk-uitleg" style={{ marginTop: -6, marginBottom: 10 }}>
               Berekend: {formatEuro(reken.rv.perDag)} per dag · {formatEuro(reken.rv.perJaarBerekend)} per jaar
