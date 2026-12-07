@@ -8,6 +8,7 @@ import { haalJaarCijfers, moneybirdDocUrl, type JaarCijfers } from '@/lib/fiscaa
 import { haalProfiel } from '@/lib/fiscaal/profiel'
 import { maakAdvies, type Signaal } from '@/lib/fiscaal/analyse'
 import ProfielForm from './ProfielForm'
+import SubTabs, { CIJFERS_TABS } from '@/components/SubTabs'
 
 export const metadata: Metadata = { title: 'Fiscaal' }
 
@@ -55,6 +56,7 @@ export default async function FiscaalPage({ searchParams }: { searchParams: { ja
 
   return (
     <div>
+      <SubTabs tabs={CIJFERS_TABS} label="Boekhouding & cijfers" />
       <div className="topbar">
         <div>
           <h1 className="page-title">Fiscaal {jaar}</h1>

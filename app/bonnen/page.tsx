@@ -4,6 +4,7 @@ export const revalidate = 0
 import type { Metadata } from 'next'
 import { haalAnalyses, haalGrootboeken, haalPostvak, haalRecenteDocumenten, leverancierNaam } from '@/lib/bonnen/data'
 import BonnenClient, { type BonItem } from './BonnenClient'
+import SubTabs, { INKOOP_TABS } from '@/components/SubTabs'
 
 export const metadata: Metadata = { title: 'Bonnen' }
 
@@ -48,6 +49,7 @@ export default async function BonnenPage() {
 
   return (
     <div>
+      <SubTabs tabs={INKOOP_TABS} label="Inkoop & kosten" />
       <div className="topbar">
         <div>
           <h1 className="page-title">Bonnen</h1>

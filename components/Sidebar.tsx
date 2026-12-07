@@ -5,94 +5,110 @@ import Logo from '@/components/Logo'
 import { usePathname } from 'next/navigation'
 import Icon, { IconName } from './Icon'
 import ThemaKnop from './ThemaKnop'
+import type { Rol } from '@/lib/rollen'
+import {
+  MenuIcoon as MenuIcoonNaam, MenuItem, menuVoorRol, isActief,
+  MENU_EXTRA, MELDINGEN, MOBIELE_TABS,
+} from './menu-config'
 
-type NavItem = { key: string; icon: IconName; label: string }
+/** Iconen die (nog) niet in Icon.tsx staan, hier lokaal om botsingen met andere bouw te voorkomen. */
+const EXTRA_PADEN: Record<string, React.ReactNode> = {
+  today: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
+  tag: (<><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" /><circle cx="7.5" cy="7.5" r="1.3" /></>),
+  folder: (<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />),
+  chart: (<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>),
+  settings: (<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></>),
+}
 
-const navWerk: NavItem[] = [
-  { key: '/',         icon: 'dashboard',  label: 'Overzicht' },
-  { key: '/klussen',  icon: 'briefcase',  label: 'Projecten' },
-  { key: '/agenda',   icon: 'calendar',   label: 'Agenda' },
-  { key: '/klanten',  icon: 'users',      label: 'Klanten' },
-]
+export function MenuIcoon({ naam, size = 18 }: { naam: MenuIcoonNaam; size?: number }) {
+  const extra = EXTRA_PADEN[naam]
+  if (!extra) return <Icon name={naam as IconName} size={size} />
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {extra}
+    </svg>
+  )
+}
 
-const navVerkoop: NavItem[] = [
-  { key: '/offertes', icon: 'file-text',  label: 'Offertes' },
-  { key: '/facturen', icon: 'receipt',    label: 'Facturen' },
-]
-
-const navAdmin: NavItem[] = [
-  { key: '/kosten',                     icon: 'payments', label: 'Kosten' },
-  { key: '/bonnen',                     icon: 'receipt',  label: 'Bonnen' },
-  { key: '/inkoop',                     icon: 'cart',     label: 'Inkoop' },
-  { key: '/groepenverklaring',          icon: 'bolt',     label: 'Groepenverklaring' },
-  { key: '/instellingen/boekhouding',   icon: 'book',     label: 'Boekhouding' },
-  { key: '/fiscaal',                    icon: 'check-circle', label: 'Fiscaal' },
-]
-
-const navComms: NavItem[] = [
-  { key: '/whatsapp',     icon: 'chat',      label: 'WhatsApp' },
-  { key: '/mail',         icon: 'sparkles',  label: 'Mail AI' },
-  { key: '/notificaties', icon: 'bell',      label: 'Meldingen' },
-]
-
-export default function Sidebar({ nieuwCount = 0, notifCount = 0 }: { nieuwCount?: number; notifCount?: number }) {
+export default function Sidebar({ nieuwCount = 0, notifCount = 0, rol = 'eigenaar' }: { nieuwCount?: number; notifCount?: number; rol?: Rol }) {
   const pathname = usePathname()
 
   if (pathname.startsWith('/login') || pathname.startsWith('/api')) return null
 
-  function isActive(key: string) {
-    if (key === '/') return pathname === '/'
-    return pathname.startsWith(key)
-  }
+  const groepen = menuVoorRol(rol)
+  const alleItems = groepen.flatMap(g => g.items)
+  const extra = MENU_EXTRA.filter(i => i.rollen.includes(rol))
+  const toonMeldingen = MELDINGEN.rollen.includes(rol)
 
   function closeSidebar() {
     document.getElementById('sidebar')?.classList.remove('open')
     document.getElementById('sidebar-backdrop')?.classList.remove('open')
   }
 
-  function renderItem(item: NavItem) {
+  function teller(item: MenuItem) {
+    if (item.teller === 'nieuw' && nieuwCount > 0) return nieuwCount
+    return 0
+  }
+
+  function renderItem(item: MenuItem) {
+    const n = teller(item)
+    const actief = isActief(item, pathname)
     return (
-      <Link key={item.key} href={item.key} className={`nav-item ${isActive(item.key) ? 'active' : ''}`} onClick={closeSidebar}>
-        <span className="nav-ico"><Icon name={item.icon} size={18} /></span>
+      <Link key={item.href} href={item.href} className={`nav-item ${actief ? 'active' : ''}`}
+        aria-current={actief ? 'page' : undefined} onClick={closeSidebar}>
+        <span className="nav-ico"><MenuIcoon naam={item.icoon} /></span>
         <span>{item.label}</span>
-        {item.key === '/klussen' && nieuwCount > 0 && (
-          <span className="n-badge">{nieuwCount}</span>
-        )}
-        {item.key === '/notificaties' && notifCount > 0 && (
-          <span className="n-badge">{notifCount}</span>
-        )}
+        {n > 0 && <span className="n-badge" aria-label={`${n} nieuw`}>{n}</span>}
       </Link>
     )
   }
 
-  const mobileTabs: { href: string; icon: IconName; label: string }[] = [
-    { href: '/',         icon: 'dashboard', label: 'Overzicht' },
-    { href: '/klussen',  icon: 'briefcase', label: 'Projecten' },
-    { href: '/offertes', icon: 'file-text', label: 'Offertes' },
-    { href: '/facturen', icon: 'receipt',   label: 'Facturen' },
-  ]
+  const mobileTabs = MOBIELE_TABS
+    .map(href => alleItems.find(i => i.href === href))
+    .filter((i): i is MenuItem => !!i)
 
   return (
     <>
-      <aside className="sidebar" id="sidebar">
+      <aside className="sidebar" id="sidebar" aria-label="Hoofdmenu">
         <div className="sb-brand">
           <Logo size={34} variant="neg" />
+          {toonMeldingen && (
+            <Link
+              href={MELDINGEN.href}
+              className={`sb-bel ${isActief(MELDINGEN, pathname) ? 'active' : ''}`}
+              aria-label={notifCount > 0 ? `Meldingen (${notifCount} ongelezen)` : 'Meldingen'}
+              title="Meldingen"
+              onClick={closeSidebar}
+            >
+              <Icon name="bell" size={19} />
+              {notifCount > 0 && <span className="sb-bel-teller">{notifCount > 99 ? '99+' : notifCount}</span>}
+            </Link>
+          )}
         </div>
 
         <nav className="sb-nav">
-          {navWerk.map(renderItem)}
-
-          <div className="sb-divider">Verkoop</div>
-          {navVerkoop.map(renderItem)}
-
-          <div className="sb-divider">Administratie</div>
-          {navAdmin.map(renderItem)}
-
-          <div className="sb-divider">Communicatie</div>
-          {navComms.map(renderItem)}
+          {groepen.map((g, gi) => (
+            <div key={g.titel ?? `groep-${gi}`} className="sb-groep">
+              {g.titel && <div className="sb-divider">{g.titel}</div>}
+              {g.items.map(renderItem)}
+            </div>
+          ))}
         </nav>
 
         <div className="sb-foot">
+          {extra.length > 0 && (
+            <div className="sb-snel">
+              {extra.map(i => (
+                <Link key={i.href} href={i.href} onClick={closeSidebar}
+                  className={`sb-snel-knop ${isActief(i, pathname) ? 'active' : ''}`}
+                  title={i.label} aria-label={i.label}>
+                  <MenuIcoon naam={i.icoon} size={17} />
+                  <span>{i.label}</span>
+                </Link>
+              ))}
+            </div>
+          )}
           <ThemaKnop />
           <button
             type="button"
@@ -109,19 +125,26 @@ export default function Sidebar({ nieuwCount = 0, notifCount = 0 }: { nieuwCount
       <div
         className="sidebar-backdrop"
         id="sidebar-backdrop"
-        onClick={() => {
-          document.getElementById('sidebar')?.classList.remove('open')
-          document.getElementById('sidebar-backdrop')?.classList.remove('open')
-        }}
+        onClick={closeSidebar}
       />
 
-      <nav className="mobile-tab-bar">
+      <nav className="mobile-tab-bar" aria-label="Snelmenu">
         {mobileTabs.map(t => (
-          <Link key={t.href} href={t.href} className={`mobile-tab ${isActive(t.href) ? 'active' : ''}`} onClick={closeSidebar}>
-            <span className="nav-ico"><Icon name={t.icon} size={22} /></span>
-            <span>{t.label}</span>
+          <Link key={t.href} href={t.href} className={`mobile-tab ${isActief(t, pathname) ? 'active' : ''}`} onClick={closeSidebar}>
+            <span className="nav-ico"><MenuIcoon naam={t.icoon} size={22} /></span>
+            <span>{t.kort ?? t.label}</span>
           </Link>
         ))}
+        {toonMeldingen && (
+          <Link href={MELDINGEN.href} className={`mobile-tab ${isActief(MELDINGEN, pathname) ? 'active' : ''}`} onClick={closeSidebar}
+            aria-label={notifCount > 0 ? `Meldingen (${notifCount} ongelezen)` : 'Meldingen'}>
+            <span className="nav-ico mobile-tab-bel">
+              <Icon name="bell" size={22} />
+              {notifCount > 0 && <span className="sb-bel-teller">{notifCount > 99 ? '99+' : notifCount}</span>}
+            </span>
+            <span>Meldingen</span>
+          </Link>
+        )}
         <button
           type="button"
           className="mobile-tab"
