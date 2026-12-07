@@ -9,6 +9,14 @@ import { BEDRIJF, ibanLeesbaar } from '@/lib/betalen'
 import UitgangspuntenOptiesWeergave from '@/components/UitgangspuntenOptiesWeergave'
 import { parseUoItems } from '@/lib/uitgangspunten'
 import ToelichtingTekst from '@/components/ToelichtingTekst'
+import { BATTERIJ_INBEGREPEN, BatterijStappen, Hoofdstuk, Punt } from '@/components/OfferteDelen'
+import {
+  OD_BATTERIJ_CSS, BatterijInbegrepen, BatterijNetto, HfdNoodstroom, HfdSituatie, HfdSpecificaties, HfdSysteem, HfdVerdienen,
+  heeftSpecs, noodstroomLabel, omslagFoto, systeemTekst,
+} from '@/components/OfferteBatterij'
+import {
+  batterijIngevuld, berekenRekenvoorbeeld, berekenSysteem, fmtGetal, fmtKwh, leesBatterij, nettoInvestering, terugverdientijd,
+} from '@/lib/thuisbatterij'
 
 // Offerte zoals de klant hem ziet. Gedeeld door de publieke link (/offerte/<token>)
 // en het klantportaal (/klant/offerte/<id>), zodat beide er precies hetzelfde uitzien.
@@ -440,66 +448,6 @@ function thuisbatterij(regels: any[], uoItems: { titel: string; tekst: string }[
   return { merk: alpha ? 'AlphaESS' : null }
 }
 
-const BATTERIJ_STAPPEN = [
-  {
-    label: 'Overdag', titel: 'Zonnestroom opslaan', balk: { ml: '22%', bg: INK },
-    tekst: 'Wat u niet direct verbruikt, gaat de batterij in in plaats van het net op.',
-    icoon: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
-  },
-  {
-    label: 'Opslaan', titel: 'De batterij laadt op', balk: { ml: '0', bg: '#5B7A99' },
-    tekst: 'Met een dynamisch energiecontract kan de batterij ook laden op andere momenten.',
-    icoon: <><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M10 2h4M9 15h6M9 11h6" /></>,
-  },
-  {
-    label: '’s Avonds', titel: 'Eigen stroom gebruiken', balk: { ml: '44%', bg: ACCENT },
-    tekst: 'Koken, wassen of de auto laden op stroom die u zelf heeft opgewekt.',
-    icoon: <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />,
-  },
-]
-
-// Wat bij het plaatsen van een thuisbatterij hoort (zelfde punten als de dienstpagina op de website)
-const BATTERIJ_INBEGREPEN = [
-  'Keuze van een veilige plek',
-  'Eigen groep met de juiste beveiliging',
-  'Plaatsing, aansluiting en in bedrijf stellen',
-  'Koppelen aan de app of het energiesysteem',
-  'Meetrapport volgens NEN 1010',
-]
-
-function Hoofdstuk({ nr, boven, titel, accent, intro, id, className, children }: {
-  nr: number
-  boven: string
-  /** Tweekleurige kop: eerste deel navy, `accent` in blauw */
-  titel: string
-  accent: string
-  intro?: ReactNode
-  id?: string
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <section id={id} className={`od-hfd${className ? ` ${className}` : ''}`}>
-      <div className="od-wrap">
-        <div className="od-mono od-eyebrow">{String(nr).padStart(2, '0')} · {boven}</div>
-        <h2 className="od-hfd-titel">{titel} <span>{accent}</span></h2>
-        {intro && <p className="od-hfd-intro">{intro}</p>}
-        <div className="od-hfd-inhoud">{children}</div>
-      </div>
-    </section>
-  )
-}
-
-function Punt({ children }: { children: ReactNode }) {
-  return (
-    <li>
-      <span className="od-vink" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-      </span>
-      <span>{children}</span>
-    </li>
-  )
-}
 
 export default function OfferteDocument({ o, tekenen, onderaan }: {
   o: any
@@ -518,7 +466,13 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   const btwPct = Number(o.btw_pct ?? 21)
   const totalen = offerteTotalen(o)
   const offerteNr = offerteNummer(o)
-  const batterij = thuisbatterij(regels, uoItems)
+  // Volledig uitgewerkte thuisbatterij-offerte: er is in het CRM een systeem gekozen (offertes.batterij).
+  // Alleen herkend aan de tekst (zonder systeem): de eenvoudige batterijversie van vóór deze opbouw.
+  const bCfg = leesBatterij(o.batterij)
+  const volledig = batterijIngevuld(bCfg) ? bCfg : null
+  const systeem = volledig ? berekenSysteem(volledig) : null
+  const herkend = thuisbatterij(regels, uoItems)
+  const batterij = volledig ? { merk: systeem?.merk || herkend?.merk || null } : herkend
   const fmtDatum = (d: any) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Amsterdam' })
   const datum = o.datum ? fmtDatum(o.datum) : null
   const geldigTot = o.geldig_tot ? fmtDatum(o.geldig_tot) : null
@@ -544,14 +498,24 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
 
   // Hoofdstukken zonder inhoud vallen weg; de nummering schuift door
   const toonSituatie = uitgangspunten.length > 0
+  const rv = volledig && systeem && volledig.rekenvoorbeeld.aan ? berekenRekenvoorbeeld(volledig, systeem) : null
+  const netto = volledig ? nettoInvestering(volledig, totalen.inclBtw) : null
+  const tvt = volledig?.rekenvoorbeeld.aan ? terugverdientijd(volledig, netto ?? totalen.inclBtw, rv) : null
+  const fotoOmslag = volledig ? omslagFoto(volledig) : null
+  const sysTekst = systeem ? systeemTekst(systeem) : ''
   const toonInvestering = regels.length > 0 || opties.length > 0
   let teller = 0
   const volgende = () => ++teller
 
-  const stats = [
+  const stats = (volledig && systeem ? [
+    systeem.totaalKwh !== null && { k: 'Opslag', v: fmtKwh(systeem.totaalKwh) },
+    systeem.omvormerKw !== null && { k: 'Omvormer', v: `${fmtGetal(systeem.omvormerKw, 1)} kW` },
+    (volledig.aansluiting || systeem.fasen) && { k: 'Aansluiting', v: volledig.aansluiting || systeem.fasen },
+    noodstroomLabel(volledig) && { k: 'Noodstroom', v: noodstroomLabel(volledig) },
+  ] : [
     heeftBedrag && { k: `Totaal incl. ${btwPct}% btw`, v: formatEuro(totalen.inclBtw) },
     o.geldig_tot && { k: 'Geldig tot', v: new Date(o.geldig_tot).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Amsterdam' }).replace('.', '') },
-  ].filter(Boolean) as { k: string; v: string }[]
+  ]).filter(Boolean) as { k: string; v: string }[]
 
   const coverTekst = isVervangen
     ? 'Deze offerte is vervangen door een nieuwere versie en kan niet meer worden ondertekend. De actuele offerte vindt u in uw klantportaal.'
@@ -559,15 +523,22 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
     ? 'De geldigheid van deze offerte is verstreken. Neem contact met ons op als u de werkzaamheden alsnog wilt laten uitvoeren.'
     : isGeaccepteerd
     ? 'Dank voor uw akkoord. Wij nemen contact met u op om de werkzaamheden in te plannen.'
+    : volledig && systeem?.totaalKwh && systeem.kwhPerModule && systeem.modules > 1
+    ? `Een systeem met ${systeem.modules} modules van ${fmtKwh(systeem.kwhPerModule)}: samen ${fmtKwh(systeem.totaalKwh)} opslag voor uw eigen stroom.`
+    : volledig && systeem?.totaalKwh
+    ? `Een systeem met ${fmtKwh(systeem.totaalKwh)} opslag voor uw eigen stroom.`
     : 'Hieronder vindt u de werkzaamheden, de prijs en de afspraken. Bent u akkoord, dan ondertekent u direct online.'
 
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: OD_CSS + OD_OFFERTE_CSS }} />
-      <div className="od od-o">
+      <style dangerouslySetInnerHTML={{ __html: OD_CSS + OD_OFFERTE_CSS + (volledig ? OD_BATTERIJ_CSS : '') }} />
+      <div className={`od od-o${volledig ? ' od-batterij' : ''}`}>
 
         {/* Omslag */}
-        <header className="od-cover">
+        <header className={`od-cover${fotoOmslag ? ' od-cover-foto' : ''}`}>
+          {fotoOmslag && (
+            <img className="od-cover-beeld" src={fotoOmslag.url} alt={fotoOmslag.alt} fetchPriority="high" decoding="async" />
+          )}
           <div className="od-wrap">
             <div className="od-cover-top">
               <OzvoltLogo variant="neg" size={32} />
@@ -600,7 +571,9 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
                 {klantNaam && <div><dt className="od-mono">Voorstel voor</dt><dd>{klantNaam}</dd></div>}
                 <div><dt className="od-mono">Offertenummer</dt><dd>{offerteNr}</dd></div>
                 {datum && <div><dt className="od-mono">Datum</dt><dd>{datum}</dd></div>}
+                {volledig && geldigTot && <div><dt className="od-mono">Geldig tot</dt><dd>{geldigTot}</dd></div>}
                 {klantAdres && <div><dt className="od-mono">Adres</dt><dd>{klantAdres}</dd></div>}
+                {sysTekst && <div><dt className="od-mono">Systeem</dt><dd>{sysTekst}</dd></div>}
               </dl>
 
               {stats.length > 0 && (
@@ -618,24 +591,10 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
         </header>
 
         {/* Thuisbatterij: korte uitleg en wat bij de plaatsing hoort */}
-        {batterij && (
+        {batterij && !volledig && (
           <Hoofdstuk nr={volgende()} boven={batterij.merk ? `Uw thuisbatterij · ${batterij.merk}` : 'Uw thuisbatterij'} titel="Overdag opslaan." accent="’s Avonds gebruiken."
             intro="Zo werkt een thuisbatterij in uw woning. Model en capaciteit vindt u bij de werkzaamheden en prijs.">
-            <ol className="od-stappen">
-              {BATTERIJ_STAPPEN.map(st => (
-                <li key={st.label}>
-                  <div className="od-stap-kop">
-                    <span className="od-stap-icoon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{st.icoon}</svg>
-                    </span>
-                    <span className="od-stap-balk" style={{ marginLeft: st.balk.ml, background: st.balk.bg }} aria-hidden="true" />
-                  </div>
-                  <div className="od-mono od-stap-label">{st.label}</div>
-                  <h3 className="od-stap-titel">{st.titel}</h3>
-                  <p className="od-stap-tekst">{st.tekst}</p>
-                </li>
-              ))}
-            </ol>
+            <BatterijStappen />
             <h3 className="od-mono od-sub">Bij de plaatsing inbegrepen</h3>
             <div className="od-kaart">
               <ul className="od-punten od-twee">
@@ -646,7 +605,18 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
         )}
 
         {/* Uw situatie: de uitgangspunten waarop de offerte is gebaseerd */}
-        {toonSituatie && (
+        {volledig && systeem && (
+          <>
+            <HfdSituatie nr={volgende()} c={volledig} s={systeem} rv={rv} tvt={tvt}
+              uitgangspunten={toonSituatie ? <UitgangspuntenOptiesWeergave items={uitgangspunten} btwPct={btwPct} toon="uitgangspunten" /> : null} />
+            {rv && <HfdVerdienen nr={volgende()} rv={rv} />}
+            <HfdSysteem nr={volgende()} s={systeem} />
+            {heeftSpecs(systeem) && <HfdSpecificaties nr={volgende()} s={systeem} />}
+            {volledig.noodstroom.stand !== 'niet' && <HfdNoodstroom nr={volgende()} c={volledig} s={systeem} btwPct={btwPct} />}
+          </>
+        )}
+
+        {toonSituatie && !volledig && (
           <Hoofdstuk nr={volgende()} boven="Uw situatie" titel="Waar deze offerte" accent="van uitgaat."
             intro="De prijs is gebaseerd op onderstaande uitgangspunten. Klopt er iets niet, laat het ons dan weten.">
             <UitgangspuntenOptiesWeergave items={uitgangspunten} btwPct={btwPct} toon="uitgangspunten" />
@@ -695,6 +665,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
                     </div>
                   </div>
                 </div>
+                {volledig && <BatterijNetto c={volledig} netto={netto} tvt={tvt} />}
               </>
             )}
 
@@ -708,7 +679,11 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
         )}
 
         {/* Inbegrepen en voorwaarden: werkafspraken, betaling, geldigheid, garantie, bijlagen */}
-        <Hoofdstuk nr={volgende()} boven="Inbegrepen en voorwaarden" titel="Afspraken, betaling" accent="en garantie.">
+        <Hoofdstuk nr={volgende()}
+          boven={volledig ? (volledig.btw.aan ? 'Inbegrepen en btw' : 'Inbegrepen en voorwaarden') : 'Inbegrepen en voorwaarden'}
+          titel={volledig ? 'Wat erbij zit,' : 'Afspraken, betaling'}
+          accent={volledig ? (volledig.btw.aan ? 'btw en voorwaarden.' : 'en de voorwaarden.') : 'en garantie.'}>
+          {volledig && <BatterijInbegrepen c={volledig} />}
           {waItems.length > 0 && (
             <>
               <h3 className="od-mono od-sub">Wie doet wat</h3>

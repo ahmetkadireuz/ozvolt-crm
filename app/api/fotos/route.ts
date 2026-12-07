@@ -1,0 +1,19 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { requireSession } from '@/lib/session'
+import { isEigenaar, rolUitSessie } from '@/lib/producten-shared'
+import { bewaarFoto } from '@/lib/foto-upload'
+
+export const dynamic = 'force-dynamic'
+
+// POST /api/fotos — foto voor de productlijst of de instellingen (alleen eigenaar).
+// Velden: file, map ('producten' | 'instellingen'). Geeft { url } terug.
+export async function POST(req: NextRequest) {
+  const session = await requireSession()
+  if (!session) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
+  if (!isEigenaar(rolUitSessie(session))) return NextResponse.json({ error: 'Alleen de eigenaar kan foto’s beheren' }, { status: 403 })
+  const form = await req.formData()
+  const map = form.get('map') === 'instellingen' ? 'instellingen' : 'producten'
+  const r = await bewaarFoto(form.get('file') as File | null, map)
+  if ('fout' in r) return NextResponse.json({ error: r.fout }, { status: r.status })
+  return NextResponse.json({ ok: true, url: r.url })
+}

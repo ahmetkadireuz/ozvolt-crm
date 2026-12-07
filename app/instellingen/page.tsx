@@ -6,6 +6,7 @@ export const metadata: Metadata = { title: 'Instellingen' }
 
 const ONDERDELEN: { href: string; titel: string; uitleg: string; icoon: IconName }[] = [
   { href: '/instellingen/boekhouding', titel: 'Koppelingen & betalen', uitleg: 'Moneybird, Rabo Smart Pay, Tikkie en demo-klant.', icoon: 'book' },
+  { href: '/instellingen/offertepagina', titel: 'Offertepagina', uitleg: 'Standaard omslagfoto voor thuisbatterij-offertes.', icoon: 'file-text' },
   { href: '/notificaties', titel: 'Meldingen', uitleg: 'Alle meldingen en pushmeldingen op je telefoon.', icoon: 'bell' },
   { href: '/whatsapp', titel: 'WhatsApp', uitleg: 'Berichten en gesprekken met klanten.', icoon: 'whatsapp' },
   { href: '/mail', titel: 'Mail AI', uitleg: 'Mails laten opstellen en beantwoorden.', icoon: 'sparkles' },

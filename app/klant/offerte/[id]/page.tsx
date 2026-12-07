@@ -11,6 +11,7 @@ import OfferteDocument, { offerteTotalen } from '@/components/OfferteDocument'
 import SignForm from '@/components/OfferteSignForm'
 import OfferteGeopendMelder from '@/components/OfferteGeopendMelder'
 import { offerteFonts } from '@/lib/offerte-fonts'
+import { batterijVoorWeergave } from '@/lib/thuisbatterij-server'
 import crypto from 'crypto'
 
 export default async function KlantOffertePagina({ params }: { params: Promise<{ id: string }> }) {
@@ -33,6 +34,8 @@ export default async function KlantOffertePagina({ params }: { params: Promise<{
     const upd = await sql`UPDATE offertes SET accept_token = COALESCE(accept_token, ${crypto.randomBytes(32).toString('hex')}) WHERE id = ${o.id} RETURNING accept_token`
     o.accept_token = upd[0].accept_token
   }
+  // Thuisbatterij: actuele productgegevens en standaard omslagfoto (alleen publieke velden)
+  o.batterij = await batterijVoorWeergave(o)
   const totalen = offerteTotalen(o)
   // Token/klantsessie is hierboven al gecontroleerd: alleen dan de Tikkie-links bepalen
   const isGeaccepteerd = !!o.accepted_at || o.status === 'geaccepteerd'

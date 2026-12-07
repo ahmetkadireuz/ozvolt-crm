@@ -39,7 +39,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       variant = ${w.variant}, capaciteit_kwh = ${w.capaciteit_kwh}, omvormer_geintegreerd = ${w.omvormer_geintegreerd},
       leverancier = ${w.leverancier}, inkoopprijs_ex = ${w.inkoopprijs_ex}, verkoopprijs_ex = ${w.verkoopprijs_ex},
       btw_pct = ${w.btw_pct}, garantie_jaren = ${w.garantie_jaren}, actief = ${w.actief},
-      notities_intern = ${w.notities_intern}, bijgewerkt_op = NOW()
+      notities_intern = ${w.notities_intern}, specs = ${JSON.stringify(w.specs)}::jsonb,
+      foto_url = ${w.foto_url}, foto_alt = ${w.foto_alt}, datasheet_bron = ${w.datasheet_bron}, bijgewerkt_op = NOW()
     WHERE id = ${id}
     RETURNING *
   `
