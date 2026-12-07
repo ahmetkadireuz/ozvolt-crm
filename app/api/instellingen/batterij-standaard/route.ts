@@ -38,7 +38,8 @@ async function startStandaard(): Promise<Standaard | null> {
       aansluiting: '3-fase',
       rekenvoorbeeld: { aan: true, laad1: 0.10, lever1: 0.34, kwh1: 10, laad2: 0.06, lever2: 0.30, kwh2: 6 },
       noodstroom: { stand: 'optie' },
-      btw: { aan: true },
+      // Btw-teruggaaf staat uit: een particulier krijgt de btw op een thuisbatterij in principe niet terug
+      btw: { aan: false },
     },
   }
 }
