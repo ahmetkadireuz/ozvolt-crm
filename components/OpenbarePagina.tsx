@@ -60,6 +60,7 @@ export function openbareMetadata(titel: string, description: string) {
   return {
     title: { absolute: `${titel} — Ozvolt Elektrotechniek` },
     description,
+    robots: { index: true, follow: true },
     manifest: null,
     appleWebApp: null,
   }

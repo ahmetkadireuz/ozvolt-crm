@@ -1,7 +1,7 @@
 {
-  "name": "Ozvolt CRM",
+  "name": "Ozvolt",
   "short_name": "Ozvolt",
-  "description": "Ozvolt Elektrotechniek CRM-portaal",
+  "description": "Ozvolt Elektrotechniek",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

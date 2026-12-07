@@ -3,6 +3,7 @@ import '../globals.css'
 
 export const metadata: Metadata = {
   title: { default: 'Rapport', template: '%s — Ozvolt' },
+  robots: { index: false, follow: false },
 }
 
 export default function RapportenLayout({ children }: { children: React.ReactNode }) {
