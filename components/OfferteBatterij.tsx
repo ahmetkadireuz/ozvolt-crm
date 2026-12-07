@@ -29,15 +29,10 @@ export const OD_BATTERIJ_CSS = `
                         linear-gradient(90deg, rgba(15,24,40,.7) 0%, rgba(15,24,40,.15) 75%); }
 
           /* Omslag met vrijstaande productrender (transparante achtergrond) naast de tekst */
-          /* Zachte overgang: de gloed loopt in de achtergrond op, de onderkant vloeit over in wit */
-          .od-cover-render { position: relative; overflow: hidden; isolation: isolate; padding-bottom: 104px;
-            background-image: radial-gradient(ellipse 60% 70% at 78% 62%, rgba(62,142,222,.20) 0%, rgba(62,142,222,.08) 45%, rgba(62,142,222,0) 75%),
+          /* Omslag met render: rustige, strakke onderrand; alleen een zachte gloed achter het product */
+          .od-cover-render { position: relative; overflow: hidden; isolation: isolate;
+            background-image: radial-gradient(ellipse 60% 70% at 78% 62%, rgba(62,142,222,.16) 0%, rgba(62,142,222,.06) 45%, rgba(62,142,222,0) 75%),
                               linear-gradient(135deg, #0F1828 0%, #16233B 55%, #1D3557 120%); }
-          .od-cover-render::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 150px; z-index: -1; pointer-events: none;
-            background: linear-gradient(180deg,
-              rgba(29,53,87,0) 0%, rgba(37,66,104,.35) 22%, rgba(62,98,142,.62) 42%, rgba(126,160,200,.80) 62%,
-              rgba(198,217,238,.93) 80%, rgba(238,244,251,.99) 93%, #fff 100%); }
-          .od-cover-render + .od-hfd { border-top: none; padding-top: 56px; }
           .od-cover-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); column-gap: 40px; }
           /* De tekstkolom doet niet mee als blok: zo lopen de kerncijfers onder de foto door over de volle breedte */
           .od-cover-grid > div:first-child { display: contents; }
@@ -193,8 +188,6 @@ export const OD_BATTERIJ_CSS = `
             .od-cover-foto::before { background: rgba(15,24,40,.78); }
             .od-cover-grid { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
             .od-cover-grid > div:first-child > .od-stats { grid-column: 1 / -1; }
-            .od-cover-render { padding-bottom: 0; }
-            .od-cover-render::after { display: none; }
             .od-cover-product { grid-column: 2; grid-row: 1 / span 5; order: 0; margin: 0; }
             .od-cover-product img { max-height: 110mm; }
             .od-tabel tr, .od-reken-blok, .od-uitkomst, .od-kenmerk, .od-advies, .od-grafiek, .od-product, .od-cijfers, .od-fotos figure, .od-btw, .od-ns-status, .od-netto-final { break-inside: avoid; page-break-inside: avoid; }
