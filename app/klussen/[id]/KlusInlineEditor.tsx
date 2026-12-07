@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Icon from '@/components/Icon'
+import { TYPE_WERK_OPTIES } from '@/lib/project-opties'
 
 interface Props {
   klusId: number
@@ -85,8 +86,13 @@ export default function KlusInlineEditor({ klusId, initial }: Props) {
             className="form-ctrl"
             value={form.type_werk}
             onChange={e => setForm(p => ({ ...p, type_werk: e.target.value }))}
-            placeholder="Bijv. Laadpaal installeren"
+            placeholder="Kies uit de lijst of typ zelf"
+            list="type-werk-opties-project"
+            autoComplete="off"
           />
+          <datalist id="type-werk-opties-project">
+            {TYPE_WERK_OPTIES.map(t => <option key={t} value={t} />)}
+          </datalist>
         </div>
         <div className="form-group" style={{ margin: 0 }}>
           <label className="form-label">Product</label>
