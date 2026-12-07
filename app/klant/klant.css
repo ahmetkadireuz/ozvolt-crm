@@ -296,3 +296,7 @@ a.kp-hero-stat:hover dd { color: var(--kp-accent-light); }
 /* Binnen het portaal staat de bedrijfsvoet al onderaan de pagina: de voet van het document zelf niet dubbel tonen */
 @media screen { .kp-main .od-o .od-voet { display: none; } }
 .kp-main .od-o .od-onderaan { padding-top: 8px; }
+/* PDF van de offertepagina zelf (printfunctie van de browser) */
+.od-pdf-knop-wrap .kp-pdf-knop { width: 100%; cursor: pointer; font-family: inherit; }
+.od-pdf-uitleg { margin: 8px 0 0; text-align: center; font-size: 13px; color: var(--kp-text-mute); }
+@media print { .od-pdf-knop-wrap { display: none !important; } }

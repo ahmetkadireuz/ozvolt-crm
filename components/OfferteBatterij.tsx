@@ -30,13 +30,14 @@ export const OD_BATTERIJ_CSS = `
 
           /* Omslag met vrijstaande productrender (transparante achtergrond) naast de tekst */
           /* Zachte overgang: de gloed loopt in de achtergrond op, de onderkant vloeit over in wit */
-          .od-cover-render { position: relative; overflow: hidden; isolation: isolate; padding-bottom: 150px;
+          .od-cover-render { position: relative; overflow: hidden; isolation: isolate; padding-bottom: 104px;
             background-image: radial-gradient(ellipse 60% 70% at 78% 62%, rgba(62,142,222,.20) 0%, rgba(62,142,222,.08) 45%, rgba(62,142,222,0) 75%),
                               linear-gradient(135deg, #0F1828 0%, #16233B 55%, #1D3557 120%); }
-          .od-cover-render::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 220px; z-index: -1; pointer-events: none;
-            background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.015) 18%, rgba(255,255,255,.06) 32%, rgba(255,255,255,.15) 45%,
-              rgba(255,255,255,.3) 57%, rgba(255,255,255,.5) 68%, rgba(255,255,255,.72) 79%, rgba(255,255,255,.9) 90%, #fff 100%); }
-          .od-cover-render + .od-hfd { border-top: none; }
+          .od-cover-render::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 150px; z-index: -1; pointer-events: none;
+            background: linear-gradient(180deg,
+              rgba(29,53,87,0) 0%, rgba(37,66,104,.35) 22%, rgba(62,98,142,.62) 42%, rgba(126,160,200,.80) 62%,
+              rgba(198,217,238,.93) 80%, rgba(238,244,251,.99) 93%, #fff 100%); }
+          .od-cover-render + .od-hfd { border-top: none; padding-top: 56px; }
           .od-cover-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); column-gap: 40px; }
           /* De tekstkolom doet niet mee als blok: zo lopen de kerncijfers onder de foto door over de volle breedte */
           .od-cover-grid > div:first-child { display: contents; }
@@ -265,8 +266,8 @@ export function omslagFoto(c: BatterijConfig | null): Foto | null {
 
 /* ---------- 1. Uw situatie en advies ---------- */
 
-export function HfdSituatie({ nr, c, s, rv, tvt, uitgangspunten }: {
-  nr: number; c: BatterijConfig; s: Systeem; rv: Rekenvoorbeeld | null; tvt: number | null; uitgangspunten: ReactNode
+export function HfdSituatie({ nr, c, s, uitgangspunten }: {
+  nr: number; c: BatterijConfig; s: Systeem; uitgangspunten: ReactNode
 }) {
   const sysTekst = systeemTekst(s)
   const tabel = rijen([
@@ -275,8 +276,6 @@ export function HfdSituatie({ nr, c, s, rv, tvt, uitgangspunten }: {
     (c.aansluiting || s.fasen) && ['Aansluiting', c.aansluiting || s.fasen],
     c.jaarverbruik_kwh !== null && ['Jaarverbruik', `${fmtGetal(c.jaarverbruik_kwh, 0)} kWh per jaar`],
     c.zonnepanelen !== null && ['Zonnepanelen', `${c.zonnepanelen} ${c.zonnepanelen === 1 ? 'paneel' : 'panelen'}`],
-    rv && [rv.soort === 'zon' ? 'Verwachte besparing' : 'Verwachte opbrengst', <>{euroRond(rv.perJaar)} per jaar<Indicatief /></>],
-    tvt !== null && ['Terugverdientijd', <>ca. {jaren(tvt)}<Indicatief /></>],
   ])
   const fotos = c.schouw_fotos
   return (
@@ -750,8 +749,8 @@ export function HfdNoodstroom({ nr, c, s, btwPct }: { nr: number; c: BatterijCon
 
 /* ---------- 6. Investering: btw-teruggaaf en netto ---------- */
 
-export function BatterijNetto({ c, netto, tvt }: { c: BatterijConfig; netto: number | null; tvt: number | null }) {
-  if (netto === null && tvt === null) return null
+export function BatterijNetto({ c, netto }: { c: BatterijConfig; netto: number | null }) {
+  if (netto === null || !c.btw.teruggaaf) return null
   return (
     <div className="od-totals" style={{ marginTop: 6 }}>
       <div className="od-totals-box od-netto">
@@ -767,12 +766,6 @@ export function BatterijNetto({ c, netto, tvt }: { c: BatterijConfig; netto: num
             </div>
           </>
         )}
-        {tvt !== null && (
-          <div className="od-tot-row" style={{ borderBottom: 'none', marginTop: 6 }}>
-            <span className="od-tot-l">Terugverdientijd<Indicatief /></span>
-            <span className="od-tot-v">ca. {jaren(tvt)}</span>
-          </div>
-        )}
       </div>
     </div>
   )
@@ -787,6 +780,7 @@ export function BatterijInbegrepen({ c }: { c: BatterijConfig }) {
     'Aanpassingen aan de installatie die niet in deze offerte staan; die bespreken wij altijd eerst met u',
     c.noodstroom.stand !== 'inbegrepen' && 'Noodstroomvoorziening, tenzij u die als optie kiest',
     dynamisch && 'Het dynamische energiecontract: dat sluit u zelf af bij een energieleverancier',
+    'Het terugvragen van btw bij de Belastingdienst: dat regelt u zelf',
   ].filter(Boolean) as string[]
   return (
     <>
@@ -818,12 +812,24 @@ export function BatterijInbegrepen({ c }: { c: BatterijConfig }) {
               of u de kleineondernemersregeling gebruikt. Over het deel dat u zelf gebruikt, betaalt u btw terug.
             </p>
             <p>
+              <strong>U bent zelf verantwoordelijk voor het aanvragen en terugvragen van de btw.</strong> Ozvolt Elektrotechniek
+              doet dit niet voor u en is niet aansprakelijk als de Belastingdienst de btw niet of maar gedeeltelijk teruggeeft.
+            </p>
+            <p>
               <strong>{c.btw.teruggaaf ? `Het bedrag van ${formatEuro(c.btw.teruggaaf)} in deze offerte is indicatief en zonder garantie.` : 'Bedragen zijn indicatief en zonder garantie.'}</strong>{' '}
               Dit is geen fiscaal advies. Laat uw situatie nakijken door een belastingadviseur of de Belastingdienst.
             </p>
           </div>
         </>
       )}
+      <h3 className="od-mono od-sub">Over de indicaties in deze offerte</h3>
+      <div className="od-btw">
+        <p>
+          Alle bedragen voor opbrengst, besparing en btw-teruggaaf in deze offerte zijn <strong>indicaties, geen garantie</strong>.
+          Ze zijn gebaseerd op aannames over energieprijzen, uw verbruik en opwek en de instellingen van het systeem. De werkelijke
+          uitkomst kan hoger of lager zijn. Aan deze indicaties kunnen geen rechten worden ontleend.
+        </p>
+      </div>
     </>
   )
 }
