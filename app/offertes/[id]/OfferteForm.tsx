@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import RegelEditor from '@/components/RegelEditor'
 import WerkafsprakenEditor, { type WaItem, type Bijlage } from '@/components/WerkafsprakenEditor'
 import UitgangspuntenOptiesEditor from '@/components/UitgangspuntenOptiesEditor'
-import ThuisbatterijEditor from '@/components/ThuisbatterijEditor'
+import ThuisbatterijEditor, { naarRuw, type BatterijStandaard } from '@/components/ThuisbatterijEditor'
+import { berekenTotalen } from '@/lib/utils'
 import { batterijIngevuld, leesBatterij } from '@/lib/thuisbatterij'
 import Icon from '@/components/Icon'
 import { parseUoItems, type UoItem } from '@/lib/uitgangspunten'
@@ -23,6 +24,37 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
   // Alleen meesturen als het blok Thuisbatterij is aangeraakt
   const [batterij, setBatterij] = useState<Record<string, any> | undefined>(undefined)
   const batterijGevuld = batterijIngevuld(leesBatterij(offerte.batterij))
+  // Bij "Standaard invullen" worden regels en blok opnieuw neergezet (nieuwe key = verse editor)
+  const [versie, setVersie] = useState(0)
+  const [regelVersie, setRegelVersie] = useState(0)
+  const [batterijBegin, setBatterijBegin] = useState<unknown>(offerte.batterij)
+  const [regelsBegin, setRegelsBegin] = useState<RegelItem[]>(offerte.regels ?? [])
+
+  function standaardToepassen(st: BatterijStandaard) {
+    const nieuweRegels: RegelItem[] = (st.regels ?? []).map(r => ({ ...r }))
+    const ruw = naarRuw(st.batterij)
+    // Btw-teruggaaf aan zonder bedrag: de btw van deze regels als indicatie
+    if (ruw.btw?.aan && !ruw.btw.teruggaaf) {
+      const btw = berekenTotalen(nieuweRegels, kortingPct, btwPct).btw
+      if (btw > 0) ruw.btw.teruggaaf = String(Math.round(btw * 100) / 100).replace('.', ',')
+    }
+    setRegels(nieuweRegels); setRegelsBegin(nieuweRegels)
+    setBatterij(ruw); setBatterijBegin(ruw)
+    setVersie(v => v + 1)
+  }
+
+  // Aantal modules gewijzigd: de regel van die batterijmodule krijgt hetzelfde aantal
+  function batterijGewijzigd(ruw: Record<string, any>) {
+    setBatterij(ruw)
+    const moduleId = Number(ruw.module_id)
+    const aantal = parseInt(String(ruw.modules ?? ''))
+    if (!moduleId || !aantal || aantal < 1) return
+    const i = regels.findIndex(r => Number(r.product_id) === moduleId)
+    if (i < 0 || Number(regels[i].aantal) === aantal) return
+    const nieuw = regels.map((r, j) => (j === i ? { ...r, aantal } : r))
+    setRegels(nieuw); setRegelsBegin(nieuw)
+    setRegelVersie(v => v + 1)
+  }
 
   const vergrendeld = !!offerte.accepted_at
   const vervangen = offerte.status === 'vervangen'
@@ -108,9 +140,10 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
       <div className="zk" style={{ marginBottom: 12 }}>
         <h2 className="zk-kop">Regels</h2>
         <RegelEditor
-          initialRegels={offerte.regels ?? []}
-          kortingBedrag={Number(offerte.korting_pct)}
-          btwPct={Number(offerte.btw_pct)}
+          key={`regels-${versie}-${regelVersie}`}
+          initialRegels={regelsBegin}
+          kortingBedrag={kortingPct}
+          btwPct={btwPct}
           onChange={(r, k, b) => { setRegels(r); setKortingPct(k); setBtwPct(b) }}
           productKiezer
           toonMarge={eigenaar}
@@ -133,13 +166,15 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
       <details className="zk zk-meer" style={{ marginBottom: 12 }} open={batterijGevuld}>
         <summary>Thuisbatterij{batterijGevuld && <small style={{ fontWeight: 500, color: 'var(--text-soft)', marginLeft: 'auto' }}>uitgewerkt</small>}</summary>
         <ThuisbatterijEditor
-          begin={offerte.batterij}
+          key={`batterij-${versie}`}
+          begin={batterijBegin}
           regels={regels}
           kortingBedrag={kortingPct}
           btwPct={btwPct}
           offerteId={offerteId}
           disabled={vergrendeld || vervangen}
-          onChange={setBatterij}
+          onChange={batterijGewijzigd}
+          onStandaard={standaardToepassen}
         />
       </details>
 

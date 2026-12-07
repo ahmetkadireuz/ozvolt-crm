@@ -15,7 +15,7 @@ type Ruw = Record<string, any>
 
 const alsTekst = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v))
 
-function naarRuw(b: unknown): Ruw {
+export function naarRuw(b: unknown): Ruw {
   const c = leesBatterij(b)
   if (!c) return { rekenvoorbeeld: {}, noodstroom: { stand: 'niet' }, btw: {}, schouw_fotos: [] }
   const rv = c.rekenvoorbeeld, ns = c.noodstroom
@@ -48,7 +48,9 @@ function Veld({ label, children, breed }: { label: string; children: React.React
   )
 }
 
-export default function ThuisbatterijEditor({ begin, regels, kortingBedrag, btwPct, offerteId, disabled, onChange }: {
+export type BatterijStandaard = { batterij: any; regels: RegelItem[]; bron: 'opgeslagen' | 'start' }
+
+export default function ThuisbatterijEditor({ begin, regels, kortingBedrag, btwPct, offerteId, disabled, onChange, onStandaard }: {
   begin: unknown
   regels: RegelItem[]
   kortingBedrag: number
@@ -56,8 +58,30 @@ export default function ThuisbatterijEditor({ begin, regels, kortingBedrag, btwP
   offerteId: number
   disabled?: boolean
   onChange: (ruw: Ruw) => void
+  /** Standaard toepassen: het formulier zet regels en blok opnieuw neer */
+  onStandaard?: (s: BatterijStandaard) => void
 }) {
   const [b, setB] = useState<Ruw>(() => naarRuw(begin))
+  const [standaardMelding, setStandaardMelding] = useState('')
+
+  async function standaardInvullen() {
+    setStandaardMelding('')
+    const res = await fetch('/api/instellingen/batterij-standaard', { cache: 'no-store' })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || !data.standaard) { setStandaardMelding(data.error ?? 'Nog geen standaard: zet eerst een AlphaESS-omvormer en -module in de productlijst.'); return }
+    const heeftRegels = regels.some(r => r.omschrijving?.trim() || Number(r.prijs))
+    if (heeftRegels && !confirm('De regels en het blok Thuisbatterij worden vervangen door de standaard. Doorgaan?')) return
+    onStandaard?.(data.standaard)
+  }
+
+  async function alsStandaardOpslaan() {
+    if (!confirm('Dit blok en de huidige regels opslaan als standaard voor nieuwe thuisbatterij-offertes? Schouwfoto’s gaan niet mee.')) return
+    const res = await fetch('/api/instellingen/batterij-standaard', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ batterij: b, regels }),
+    })
+    const data = await res.json().catch(() => ({}))
+    setStandaardMelding(res.ok ? 'Opgeslagen als standaard.' : data.error ?? 'Opslaan mislukt')
+  }
   const [producten, setProducten] = useState<PubliekProduct[] | null>(null)
 
   useEffect(() => {
@@ -120,6 +144,13 @@ export default function ThuisbatterijEditor({ begin, regels, kortingBedrag, btwP
         Kies een systeem, dan krijgt de klant de volledige batterij-offerte: situatie en advies, slim verdienen, systeem,
         specificaties, noodstroom en btw. Lege velden komen niet op de pagina.
       </div>
+      {!disabled && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={standaardInvullen}>Standaard invullen</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={alsStandaardOpslaan}>Opslaan als standaard</button>
+          {standaardMelding && <span style={{ fontSize: '.78rem', color: 'var(--text-soft)' }}>{standaardMelding}</span>}
+        </div>
+      )}
 
       {subkop('Systeem')}
       <div style={grid}>
