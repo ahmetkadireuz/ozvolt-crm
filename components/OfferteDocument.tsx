@@ -502,6 +502,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   const netto = volledig ? nettoInvestering(volledig, totalen.inclBtw) : null
   const tvt = volledig?.rekenvoorbeeld.aan ? terugverdientijd(volledig, netto ?? totalen.inclBtw, rv) : null
   const fotoOmslag = volledig ? omslagFoto(volledig) : null
+  const renderOmslag = !!fotoOmslag?.vrijstaand
   const sysTekst = systeem ? systeemTekst(systeem) : ''
   const toonInvestering = regels.length > 0 || opties.length > 0
   let teller = 0
@@ -535,8 +536,8 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
       <div className={`od od-o${volledig ? ' od-batterij' : ''}`}>
 
         {/* Omslag */}
-        <header className={`od-cover${fotoOmslag ? ' od-cover-foto' : ''}`}>
-          {fotoOmslag && (
+        <header className={`od-cover${fotoOmslag ? (renderOmslag ? ' od-cover-render' : ' od-cover-foto') : ''}`}>
+          {fotoOmslag && !renderOmslag && (
             <img className="od-cover-beeld" src={fotoOmslag.url} alt={fotoOmslag.alt} fetchPriority="high" decoding="async" />
           )}
           <div className="od-wrap">
@@ -545,6 +546,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
               <span className="od-mono od-cover-nr">{offerteNr}</span>
             </div>
 
+            <div className={renderOmslag ? 'od-cover-grid' : undefined}>
             <div>
               <div className="od-mono od-cover-boven">Persoonlijke offerte{batterij ? ' · Thuisbatterij' : ''}</div>
               <h1 className="od-cover-titel">
@@ -586,6 +588,12 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
                   ))}
                 </dl>
               )}
+            </div>
+            {renderOmslag && fotoOmslag && (
+              <div className="od-cover-product">
+                <img src={fotoOmslag.url} alt={fotoOmslag.alt} fetchPriority="high" decoding="async" />
+              </div>
+            )}
             </div>
           </div>
         </header>
