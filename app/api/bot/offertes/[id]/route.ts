@@ -1,6 +1,11 @@
 import { NextRequest } from 'next/server'
 import { sql, berekenTotalen } from '@/lib/db'
 import { parseUoItems } from '@/lib/uitgangspunten'
+import { batterijVoorWeergave } from '@/lib/thuisbatterij-server'
+import {
+  batterijIngevuld, berekenRekenvoorbeeld, berekenSysteem, nettoInvestering, terugverdientijd,
+  type BatterijConfig,
+} from '@/lib/thuisbatterij'
 import { botAuth, botJson, botAlleenLezen, offerteNummer, parseRegels, rond, datumStr } from '@/lib/bot-auth'
 
 export const dynamic = 'force-dynamic'
@@ -62,6 +67,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           termijnen: [{ omschrijving: 'Volledig bedrag', bedrag_incl_btw: rond(t.inclBtw) }],
         }
 
+    const thuisbatterij = await batterijVoorBot(o, t.inclBtw)
+
     return botJson({
       id: o.id,
       offertenummer: offerteNummer(o.offertenummer),
@@ -78,6 +85,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       uitgangspunten: uo.filter(i => i.soort === 'uitgangspunt').map(i => ({ titel: i.titel, tekst: i.tekst })),
       opties: uo.filter(i => i.soort === 'optie').map(i => ({ titel: i.titel, tekst: i.tekst, meerprijs_ex_btw: i.meerprijs })),
       betaalplan,
+      thuisbatterij,
       totalen: {
         subtotaal_ex_btw: rond(t.subtotaal),
         korting: rond(t.korting),
@@ -107,6 +115,48 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   } catch (err) {
     console.error('[bot/offertes/id] ophalen mislukt:', err)
     return botJson({ fout: 'Ophalen mislukt' }, 500)
+  }
+}
+
+/**
+ * Het thuisbatterij-blok zoals de klant het ziet: de invoer, het systeem met de publieke
+ * productgegevens (nooit inkoop, leverancier of interne notities) en de berekende uitkomsten.
+ * null als de offerte geen volledige batterij-offerte is.
+ */
+async function batterijVoorBot(o: any, inclBtw: number) {
+  let c: BatterijConfig | null = null
+  try {
+    c = await batterijVoorWeergave(o)
+  } catch (err) {
+    console.error('[bot/offertes/id] thuisbatterij lezen mislukt:', err)
+    return null
+  }
+  if (!c || !batterijIngevuld(c)) return null
+  const s = berekenSysteem(c)
+  const rv = c.rekenvoorbeeld.aan ? berekenRekenvoorbeeld(c, s) : null
+  const netto = nettoInvestering(c, inclBtw)
+  const tvt = c.rekenvoorbeeld.aan ? terugverdientijd(c, netto ?? inclBtw, rv) : null
+  const { snapshot, standaard_omslag, ...invoer } = c
+  return {
+    invoer,
+    omslag_foto_getoond: c.omslag_foto ?? standaard_omslag ?? null,
+    systeem: {
+      omvormer: snapshot?.omvormer ?? null,
+      module: snapshot?.module ?? null,
+      modules: s.modules,
+      kwh_per_module: s.kwhPerModule,
+      totaal_kwh: s.totaalKwh,
+      bruikbaar_kwh: s.bruikbaarKwh,
+      omvormer_kw: s.omvormerKw,
+      fasen: s.fasen,
+      noodstroom_kw: s.noodstroomKw,
+      max_modules: s.maxModules,
+    },
+    uitkomsten: {
+      rekenvoorbeeld: rv,
+      netto_investering: netto,
+      terugverdientijd_jaar: tvt,
+    },
   }
 }
 
