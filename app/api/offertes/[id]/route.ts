@@ -4,9 +4,11 @@ import { requireSession } from '@/lib/session'
 import crypto from 'crypto'
 import { ensureUoKolom } from '@/lib/offerte-sjablonen'
 import { parseUoItems } from '@/lib/uitgangspunten'
+import { bewaarInkoopInRegels, rolUitSessie } from '@/lib/producten-shared'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
+  const session = await requireSession()
+  if (!session) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
   const { id } = await params
   const offerteId = parseInt(id)
   const body = await req.json()
@@ -40,13 +42,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   // Volledige update
-  const regels = Array.isArray(body.regels) ? body.regels : []
+  const ruweRegels = Array.isArray(body.regels) ? body.regels : []
   const korting = Number(body.korting_pct ?? 0)
   const btw = Number(body.btw_pct ?? 21)
 
   const rows = await sql`SELECT * FROM offertes WHERE id = ${offerteId}`
   const huidig = rows[0]
   if (!huidig) return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
+  // Productregels: product_id + inkoop_ex blijven intern; alleen de eigenaar mag de inkoop meesturen
+  const huidigeRegels = Array.isArray(huidig.regels) ? huidig.regels : []
+  const regels = bewaarInkoopInRegels(ruweRegels, huidigeRegels, rolUitSessie(session))
   const currentToken = huidig.accept_token
   const token = currentToken || crypto.randomBytes(32).toString('hex')
 

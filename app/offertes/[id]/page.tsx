@@ -14,6 +14,8 @@ import OfferteForm from './OfferteForm'
 import WhatsAppKnop from './WhatsAppKnop'
 import OfferteKoppelen from '@/app/klussen/[id]/OfferteKoppelen'
 import crypto from 'crypto'
+import { getSession } from '@/lib/session'
+import { isEigenaar, regelVoorRol, rolUitSessie } from '@/lib/producten'
 
 export const metadata: Metadata = { title: 'Offerte' }
 
@@ -56,6 +58,10 @@ export default async function OfferteDetailPage({
     offerteRows[0].accept_token = upd[0]?.accept_token ?? null
   }
   const offerte = JSON.parse(JSON.stringify(offerteRows[0]))
+  // Inkoopprijzen in productregels alleen voor de eigenaar
+  const rol = rolUitSessie(await getSession())
+  const eigenaar = isEigenaar(rol)
+  if (Array.isArray(offerte.regels)) offerte.regels = offerte.regels.map((r: any) => regelVoorRol(r, rol))
 
   const totalen = berekenTotalen(offerte.regels ?? [], offerte.korting_pct, offerte.btw_pct)
   const siteUrl = process.env.SITE_URL ?? 'https://portaal.ozvoltelektro.nl'
@@ -121,7 +127,7 @@ export default async function OfferteDetailPage({
 
       <div className="detail-grid">
         {/* Formulier */}
-        <OfferteForm offerte={offerte} offerteId={offerteId} />
+        <OfferteForm offerte={offerte} offerteId={offerteId} eigenaar={eigenaar} />
 
         {/* Acties sidebar */}
         <OfferteActions

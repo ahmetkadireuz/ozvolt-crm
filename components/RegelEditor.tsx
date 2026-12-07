@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { RegelItem } from '@/lib/utils'
 import { berekenTotalen, formatEuro } from '@/lib/utils'
+import { margeOverRegels, type Product } from '@/lib/producten-shared'
 import Icon from '@/components/Icon'
 
 interface Props {
@@ -10,9 +11,15 @@ interface Props {
   kortingBedrag?: number
   btwPct?: number
   onChange?: (regels: RegelItem[], korting: number, btw: number) => void
+  /** Knop "Product toevoegen" (offertes): kiest uit actieve producten van /producten */
+  productKiezer?: boolean
+  /** Regel "Inkoop / marge" over de productregels (alleen eigenaar) */
+  toonMarge?: boolean
 }
 
-export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btwPct = 21, onChange }: Props) {
+const productNaam = (p: Product) => [p.merk, p.model, p.variant].filter(Boolean).join(' ')
+
+export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btwPct = 21, onChange, productKiezer = false, toonMarge = false }: Props) {
   const [regels, setRegels] = useState<RegelItem[]>(
     initialRegels.length > 0 ? initialRegels : [{ omschrijving: '', beschrijving: '', aantal: 1, prijs: 0, btw: 21 }]
   )
@@ -49,6 +56,51 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
     onChange?.(updated, korting, btw)
   }
 
+  // ── Product toevoegen ──
+  const [kiezerOpen, setKiezerOpen] = useState(false)
+  const [producten, setProducten] = useState<Product[] | null>(null)
+  const [productZoek, setProductZoek] = useState('')
+  const [productFout, setProductFout] = useState('')
+
+  async function openKiezer() {
+    setKiezerOpen(o => !o)
+    if (producten !== null) return
+    setProductFout('')
+    try {
+      const res = await fetch('/api/producten?actief=1', { cache: 'no-store' })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error ?? 'Laden mislukt')
+      setProducten(data.producten ?? [])
+    } catch (e: any) {
+      setProductFout(e?.message ?? 'Producten laden mislukt')
+    }
+  }
+
+  function kiesProduct(p: Product) {
+    const regel: RegelItem = {
+      omschrijving: (p.omschrijving ?? '').trim() || productNaam(p),
+      beschrijving: '',
+      aantal: 1,
+      prijs: p.verkoopprijs_ex ?? 0,
+      btw: p.btw_pct ?? 21,
+      product_id: p.id,
+      ...(typeof p.inkoopprijs_ex === 'number' ? { inkoop_ex: p.inkoopprijs_ex } : {}),
+    }
+    // Eén lege startregel vervangen in plaats van eronder zetten
+    const leegStart = regels.length === 1 && !regels[0].omschrijving.trim() && !regels[0].prijs
+    const updated = leegStart ? [regel] : [...regels, regel]
+    const prijsStr = regel.prijs ? String(regel.prijs) : ''
+    setRegels(updated)
+    setPrijsInput(leegStart ? [prijsStr] : [...prijsInput, prijsStr])
+    onChange?.(updated, korting, btw)
+    setKiezerOpen(false)
+    setProductZoek('')
+  }
+
+  const zoekterm = productZoek.trim().toLowerCase()
+  const productKeuzes = (producten ?? []).filter(p =>
+    !zoekterm || [p.merk, p.model, p.variant, p.omschrijving].some(v => (v ?? '').toLowerCase().includes(zoekterm)))
+
   function removeRegel(index: number) {
     if (regels.length === 1) return
     const updated = regels.filter((_, i) => i !== index)
@@ -58,6 +110,7 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
   }
 
   const totalen = berekenTotalen(regels, korting, btw)
+  const marge = toonMarge ? margeOverRegels(regels) : null
 
   return (
     <div>
@@ -157,6 +210,13 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
             />
           </div>
 
+          {regel.product_id != null && (
+            <div style={{ fontSize: '.7rem', color: 'var(--text-soft)', marginTop: 4 }}>
+              <span style={{ fontWeight: 700, padding: '1px 7px', borderRadius: 999, background: 'var(--tint-blue-bg)', color: 'var(--tint-blue)' }}>product</span>
+              {toonMarge && typeof regel.inkoop_ex === 'number' && <> · inkoop {formatEuro(regel.inkoop_ex)} p/st.</>}
+            </div>
+          )}
+
           {/* Regelsubtotaal */}
           {regel.prijs > 0 && (
             <div style={{ textAlign: 'right', fontSize: '.75rem', color: 'var(--text-soft)', marginTop: 4 }}>
@@ -166,10 +226,54 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
         </div>
       ))}
 
-      <button type="button" className="btn btn-ghost btn-sm" onClick={addRegel} style={{ marginBottom: 20 }}>
-        <Icon name="plus" size={16} />
-        Regel toevoegen
-      </button>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: kiezerOpen ? 10 : 20 }}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={addRegel}>
+          <Icon name="plus" size={16} />
+          Regel toevoegen
+        </button>
+        {productKiezer && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={openKiezer} aria-expanded={kiezerOpen}>
+            <Icon name="cart" size={16} />
+            Product toevoegen
+          </button>
+        )}
+      </div>
+
+      {productKiezer && kiezerOpen && (
+        <div style={{ marginBottom: 20, border: '1px solid var(--line)', borderRadius: 10, background: 'var(--surface)', padding: 10 }}>
+          <input
+            className="form-ctrl"
+            placeholder="Zoek op merk of model"
+            value={productZoek}
+            onChange={e => setProductZoek(e.target.value)}
+            autoFocus
+            style={{ marginBottom: 8 }}
+          />
+          {productFout && <div style={{ color: '#dc2626', fontSize: '.8rem' }}>{productFout}</div>}
+          {producten === null && !productFout && <div style={{ color: 'var(--text-soft)', fontSize: '.8rem' }}>Producten laden…</div>}
+          {producten !== null && productKeuzes.length === 0 && (
+            <div style={{ color: 'var(--text-soft)', fontSize: '.8rem' }}>Geen actieve producten gevonden. Beheer de lijst via <a href="/producten" style={{ color: 'inherit', fontWeight: 600 }}>Producten &amp; prijzen</a>.</div>
+          )}
+          <div style={{ maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {productKeuzes.map(p => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => kiesProduct(p)}
+                style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', textAlign: 'left', padding: '9px 10px', minHeight: 44, borderRadius: 8, border: '1px solid var(--line)', background: 'var(--surface-mute)', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--text)' }}
+              >
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', fontWeight: 600, fontSize: '.84rem' }}>{productNaam(p)}</span>
+                  {p.capaciteit_kwh !== null && <span style={{ fontSize: '.72rem', color: 'var(--text-soft)' }}>{String(p.capaciteit_kwh).replace('.', ',')} kWh</span>}
+                </span>
+                <span style={{ fontSize: '.8rem', fontWeight: 700, whiteSpace: 'nowrap', color: p.verkoopprijs_ex === null ? '#dc2626' : 'var(--text)' }}>
+                  {p.verkoopprijs_ex === null ? 'prijs invullen' : formatEuro(p.verkoopprijs_ex)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Korting (€) + BTW */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -229,6 +333,25 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
           <span>{formatEuro(totalen.inclBtw)}</span>
         </div>
       </div>
+
+      {marge && (marge.aantalRegels > 0 || marge.zonderInkoop > 0) && (
+        <div style={{ marginTop: 10, padding: '10px 14px', borderRadius: 10, border: '1px dashed var(--line)', fontSize: '.8rem', color: 'var(--text-2)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 700 }}>Inkoop / marge <span style={{ fontWeight: 400, color: 'var(--text-soft)' }}>· productregels, ex btw, alleen voor jou</span></span>
+            {marge.aantalRegels > 0 && (
+              <span>
+                {formatEuro(marge.inkoop)} / <strong style={{ color: marge.marge >= 0 ? '#16a34a' : '#dc2626' }}>{formatEuro(marge.marge)}</strong>
+                {marge.margePct !== null && <span style={{ color: 'var(--text-soft)' }}> ({String(marge.margePct).replace('.', ',')}%)</span>}
+              </span>
+            )}
+          </div>
+          {marge.zonderInkoop > 0 && (
+            <div style={{ fontSize: '.72rem', color: 'var(--text-soft)', marginTop: 2 }}>
+              {marge.zonderInkoop} productregel{marge.zonderInkoop === 1 ? '' : 's'} zonder inkoopprijs telt niet mee.
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

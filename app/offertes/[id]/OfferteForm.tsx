@@ -10,7 +10,7 @@ import KlantProjectInfo from '@/components/KlantProjectInfo'
 import { parseUoItems, type UoItem } from '@/lib/uitgangspunten'
 import type { RegelItem } from '@/lib/utils'
 
-export default function OfferteForm({ offerte, offerteId }: { offerte: any; offerteId: number }) {
+export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { offerte: any; offerteId: number; eigenaar?: boolean }) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [regels, setRegels] = useState<RegelItem[]>(offerte.regels ?? [])
@@ -110,6 +110,8 @@ export default function OfferteForm({ offerte, offerteId }: { offerte: any; offe
           kortingBedrag={Number(offerte.korting_pct)}
           btwPct={Number(offerte.btw_pct)}
           onChange={(r, k, b) => { setRegels(r); setKortingPct(k); setBtwPct(b) }}
+          productKiezer
+          toonMarge={eigenaar}
         />
       </div>
 

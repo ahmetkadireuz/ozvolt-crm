@@ -110,6 +110,13 @@ Geeft ook `aantal_totaal` en `totaal_bedrag` over álle treffers. Kosten staan i
 ### `GET /api/bot/inkoop`
 Inkooplijsten (materiaal) met items. Filters: `van`/`tot` (aanmaakdatum lijst), `klus_id`, `zoek` (titel, klantnaam, item, leverancier, artikelnummer), `limit`.
 
+### `GET /api/bot/producten`
+De productlijst van **Producten & prijzen** (`/producten`) voor de Calculator en Offertebot — mét inkoop en marge (alleen Ahmet's eigen bots hebben een sleutel). Geeft altijd de hele (gefilterde) lijst, gesorteerd op categorie, merk, model, variant; `limit` geldt hier niet.
+Filters: `categorie` (`thuisbatterij`, `omvormer`, `installatiepakket`, `laadpaal`, `materiaal`, `overig`; onbekend → `400`), `zoek` (merk, model, variant, omschrijving), `actief=alle` (standaard alleen actieve producten).
+Per product: `id`, `categorie`, `merk`, `model`, `variant`, `omschrijving` (tekst voor op de offerte), `capaciteit_kwh`, `omvormer_geintegreerd`, `leverancier`, `inkoopprijs_ex_btw`, `verkoopprijs_ex_btw`, `btw_tarief`, `marge_ex_btw`, `marge_pct` (van de verkoopprijs), `prijs_ontbreekt` (inkoop of verkoop nog niet ingevuld), `garantie_jaren`, `actief`, `notities_intern`.
+Ontbrekende prijzen zijn `null` — verzin ze niet, maar meld "prijs invullen". `inkoopprijs_ex_btw`, `leverancier`, `marge_*` en `notities_intern` zijn intern en horen nooit in tekst voor de klant.
+Bestaat de tabel nog niet (wordt aangemaakt bij het eerste bezoek aan `/producten`), dan `{ "aantal": 0, "producten": [] }`.
+
 ### `GET /api/bot/fiscaal?jaar=2026`
 Hergebruikt `lib/fiscaal` (profiel, tarieven, urencriterium-berekening):
 - `urencriterium`: gewerkte projecturen (uit `project_uren`), minimum, uren nodig naast loondienst, nog nodig, gehaald.
