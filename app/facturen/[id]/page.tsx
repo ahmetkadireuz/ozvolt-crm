@@ -70,28 +70,36 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
       pogingen: JSON.parse(JSON.stringify(pogingen)),
     }
   }
+  const verval = new Date(factuur.factuurdatum)
+  verval.setDate(verval.getDate() + (factuur.betalingstermijn ?? 14))
+  const teLaat = factuur.status === 'verstuurd' && verval < new Date()
   const mbConfigured = !!(process.env.MONEYBIRD_API_TOKEN && process.env.MONEYBIRD_ADMIN_ID)
 
   return (
     <div>
-      <div className="topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Link href="/facturen" className="btn btn-ghost btn-sm">
-            <Icon name="arrow-left" size={16} />
-          </Link>
-          <div>
-            <h1 className="page-title">Factuur {factuur.factuurnummer}</h1>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
-              <StatusBadge status={factuur.status} />
-              <span style={{ color: 'var(--text-soft)', fontSize: '.78rem' }}>{factuur.klant_naam}</span>
-            </div>
+      <header className="doc-kop">
+        <div style={{ minWidth: 0 }}>
+          <Link href="/facturen" className="doc-terug"><Icon name="arrow-left" size={14} /> Facturen</Link>
+          <h1 className="doc-titel">
+            Factuur {factuur.factuurnummer}
+            <StatusBadge status={teLaat ? 'te_laat' : factuur.status} />
+            {factuur.soort === 'voorschot' && <span className="vd-chip chip-blauw">Voorschot 50%</span>}
+            {factuur.soort === 'eind' && <span className="vd-chip chip-blauw">Eindfactuur</span>}
+          </h1>
+          <div className="doc-sub">
+            <Link href={`/klanten/${factuur.klant_id}`}>{factuur.klant_naam}</Link>
+            {factuur.klus_id && <> · <Link href={`/klussen/${factuur.klus_id}`}>{factuur.klus_type_werk || `Project #${factuur.klus_id}`}</Link></>}
+            {factuur.offerte_id && <> · <Link href={`/offertes/${factuur.offerte_id}`}>uit offerte</Link></>}
+            {' · '}{new Date(factuur.factuurdatum).toLocaleDateString('nl-NL')}
           </div>
         </div>
-        <Link href={`/api/facturen/${factuurId}/pdf`} target="_blank" className="btn btn-ghost btn-sm">
-          <Icon name="download" size={16} />
-          PDF
-        </Link>
-      </div>
+        <div className="doc-kop-acties">
+          <Link href={`/api/facturen/${factuurId}/pdf`} target="_blank" className="btn btn-ghost btn-sm">
+            <Icon name="download" size={16} />
+            PDF
+          </Link>
+        </div>
+      </header>
 
       {!factuur.klus_id && (
         <FactuurKoppelen factuurId={factuurId} klantId={factuur.klant_id} klantNaam={factuur.klant_naam} projecten={projectKeuzes} />
@@ -114,7 +122,7 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
         />
       )}
 
-      <div className="detail-grid">
+      <div className="doc-grid">
         {/* key: na splitsen/terugdraaien/herstellen het formulier opnieuw opbouwen, zodat het nooit oude regels terugschrijft */}
         <FactuurForm key={`${factuur.soort}-${factuur.gekoppelde_factuur_id ?? 0}-${factuur.bijgewerkt_op ?? ''}`} factuur={factuur} factuurId={factuurId} />
         <FactuurActions factuur={factuur} factuurId={factuurId} totalen={totalen} mbConfigured={mbConfigured} tikkie={tikkie} rabo={rabo} />

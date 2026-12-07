@@ -60,9 +60,9 @@ export default function FacturenTable({ facturen }: { facturen: any[] }) {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Nummer</th><th>Klant</th><th>Datum</th>
-                    <th>Vervaldatum</th><th>Bedrag</th><th>Status</th>
-                    <th style={{ textAlign: 'right' }}></th>
+                    <th>Klant</th><th>Werk</th><th>Nummer</th><th>Datum</th>
+                    <th>Vervalt</th><th style={{ textAlign: 'right' }}>Bedrag</th><th>Status</th>
+                    <th style={{ width: 44 }}></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -73,17 +73,21 @@ export default function FacturenTable({ facturen }: { facturen: any[] }) {
                     const teLaat = f.status === 'verstuurd' && vervalDatum < new Date()
                     return (
                       <tr key={f.id} style={{ cursor: 'pointer' }} onClick={() => router.push(`/facturen/${f.id}`)}>
-                        <td className="mono" style={{ color: 'var(--text-mute)' }}>{f.factuurnummer}</td>
                         <td style={{ fontWeight: 700, color: 'var(--navy)' }}>{f.klant_naam}</td>
+                        <td style={{ color: 'var(--text-2)', maxWidth: 240 }}>
+                          {f.klus_type_werk || (Array.isArray(f.regels) && f.regels[0]?.omschrijving) || '—'}
+                          {f.soort === 'voorschot' && <span className="vd-chip chip-blauw" style={{ marginLeft: 6 }}>voorschot</span>}
+                          {f.soort === 'eind' && <span className="vd-chip chip-blauw" style={{ marginLeft: 6 }}>eind</span>}
+                        </td>
+                        <td className="mono" style={{ color: 'var(--text-soft)', fontSize: '.78rem' }}>{f.factuurnummer}</td>
                         <td className="mono" style={{ color: 'var(--text-mute)', fontSize: '.78rem' }}>{datumNL(f.factuurdatum)}</td>
                         <td className="mono" style={{ fontSize: '.78rem', color: teLaat ? 'var(--red)' : 'var(--text-mute)', fontWeight: teLaat ? 700 : 400 }}>
                           {datumNL(vervalDatum)}
                         </td>
-                        <td className="mono" style={{ fontWeight: 700, color: 'var(--navy)' }}>{formatEuro(totalen.inclBtw)}</td>
+                        <td className="mono" style={{ fontWeight: 700, color: 'var(--navy)', textAlign: 'right' }}>{formatEuro(totalen.inclBtw)}</td>
                         <td><StatusBadge status={teLaat ? 'te_laat' : f.status} /></td>
                         <td onClick={e => e.stopPropagation()}>
                           <div className="row-actions">
-                            <a href={`/facturen/${f.id}`} className="btn-open">Openen</a>
                             <button className="btn-row-del" title="Verwijderen" disabled={busy} onClick={() => verwijder(f)}>
                               <Icon name="trash" size={15} />
                             </button>

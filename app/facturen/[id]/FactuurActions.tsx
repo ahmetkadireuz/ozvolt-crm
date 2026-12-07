@@ -80,100 +80,86 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
   const vervalDatum = new Date(factuur.factuurdatum)
   vervalDatum.setDate(vervalDatum.getDate() + (factuur.betalingstermijn ?? 14))
 
+  const teLaat = factuur.status === 'verstuurd' && vervalDatum < new Date()
+  const toonBetalen = !!rabo || !!factuur.tikkie_url || !!factuur.tikkie_betaald_op
+  const soort: string = factuur.soort ?? 'normaal'
+  const planOpen = soort === 'voorschot' || soort === 'eind' || !!factuur.betaling_50_50
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* Totaal */}
-      <div className="card">
-        <div className="section-label">Bedrag</div>
-        <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--text)', marginBottom: 4 }}>{formatEuro(totalen.inclBtw)}</div>
-        <div style={{ fontSize: '.78rem', color: 'var(--text-soft)' }}>incl. {Number(factuur.btw_pct)}% BTW</div>
-        <div style={{ fontSize: '.78rem', color: 'var(--text-soft)', marginTop: 4 }}>
-          Vervaldatum: {vervalDatum.toLocaleDateString('nl-NL')}
+    <div className="doc-zij">
+      {/* Overzicht: bedrag, status en de hoofdactie */}
+      <section className="zk zk-overzicht" aria-label="Overzicht">
+        <div className="zk-label">Totaal incl. {Number(factuur.btw_pct)}% btw</div>
+        <div className="zk-bedrag">{formatEuro(totalen.inclBtw)}</div>
+        <div style={{ fontSize: '.8rem', marginTop: 4, color: teLaat ? 'var(--red)' : 'var(--text-soft)', fontWeight: teLaat ? 700 : 400 }}>
+          {teLaat ? 'Te laat · ' : ''}Vervalt {vervalDatum.toLocaleDateString('nl-NL')}
         </div>
-      </div>
 
-      {/* Verzenden */}
-      <div className="card">
-        <div className="section-label">Acties</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ width: '100%', justifyContent: 'center' }}
-            onClick={versturen}
-            disabled={!factuur.klant_email}
-          >
-            <Icon name="send" size={16} />
-            Factuur versturen
-          </button>
-          {rabo && <RaboBlok factuurId={factuurId} rabo={rabo} />}
-          {/* Alleen voor een al bestaande Tikkie (verstuurd vóór de overstap); nieuwe Tikkies worden niet meer gemaakt */}
-          <TikkieBlok factuur={factuur} factuurId={factuurId} tikkie={tikkie} />
-
-          {/* Moneybird boekhouden */}
-          <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, marginTop: 2 }}>
-            {factuur.moneybird_id ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--green)', flexShrink: 0 }} />
-                  <span style={{ fontSize: '.78rem', color: 'var(--text-mute)', flex: 1 }}>In Moneybird</span>
-                  {factuur.moneybird_url && (
-                    <a href={factuur.moneybird_url} target="_blank" rel="noopener noreferrer"
-                      className="btn btn-ghost btn-sm" style={{ padding: '3px 8px' }}>
-                      <Icon name="external" size={14} />
-                    </a>
-                  )}
-                </div>
-                <button type="button" className="btn btn-ghost btn-sm" style={{ width: '100%', justifyContent: 'center' }}
-                  onClick={refreshMoneybirdStatus} disabled={refreshBezig}>
-                  <Icon name="refresh" size={14} />
-                  {refreshBezig ? 'Bezig…' : 'Status uit Moneybird ophalen'}
-                </button>
-              </div>
-            ) : !mbConfigured ? (
-              <div style={{ fontSize: '.75rem', color: 'var(--text-soft)', fontStyle: 'italic' }}>
-                Moneybird niet geconfigureerd
-              </div>
-            ) : (
-              <button type="button" className="btn btn-ghost btn-sm" style={{ width: '100%', justifyContent: 'center' }}
-                onClick={syncMoneybird}>
-                <Icon name="book" size={14} />
-                Verwerken in Moneybird
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <PortaalLink factuur={factuur} factuurId={factuurId} bedrag={totalen.inclBtw} />
-
-      {/* Status */}
-      <div className="card">
-        <div className="section-label">Status</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <hr className="zk-scheiding" />
+        <div className="zk-label" style={{ marginBottom: 6 }}>Status</div>
+        <div className="seg" role="group" aria-label="Status">
           {STATUSES.map(s => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => updateStatus(s)}
-              className={`btn btn-sm ${factuur.status === s ? 'btn-primary' : 'btn-ghost'}`}
-              style={{ justifyContent: 'space-between' }}
-              disabled={factuur.status === s}
-              aria-pressed={factuur.status === s}
-            >
+            <button key={s} type="button" className="seg-knop" onClick={() => updateStatus(s)}
+              disabled={factuur.status === s} aria-pressed={factuur.status === s}>
               {STATUS_LABELS[s]}
-              {factuur.status === s && <Icon name="check" size={14} />}
             </button>
           ))}
         </div>
-      </div>
 
-      <Betaalplan5050 factuurId={factuurId} factuur={factuur} />
+        <hr className="zk-scheiding" />
+        <div className="zk-knoppen">
+          <button type="button" className="btn btn-primary" onClick={versturen} disabled={!factuur.klant_email}>
+            <Icon name="send" size={16} />
+            {factuur.status === 'concept' ? 'Factuur versturen' : 'Opnieuw versturen'}
+          </button>
+        </div>
+        {!factuur.klant_email && <div className="zk-uitleg">De klant heeft geen e-mailadres; deel de factuur via het klantportaal.</div>}
 
-      <button type="button" className="btn btn-danger-outline btn-sm" onClick={deleteFactuur} style={{ width: '100%', justifyContent: 'center' }}>
-        <Icon name="trash" size={16} />
-        Verwijderen
-      </button>
+        {/* Boekhouding: één compacte regel */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: '.8rem', color: 'var(--text-mute)' }}>
+          <Icon name="book" size={14} />
+          {factuur.moneybird_id ? (
+            <>
+              <span style={{ flex: 1 }}>In Moneybird</span>
+              {factuur.moneybird_url && <a href={factuur.moneybird_url} target="_blank" rel="noopener noreferrer" className="vd-meer">Openen</a>}
+              <button type="button" className="vd-meer" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', fontWeight: 600 }}
+                onClick={refreshMoneybirdStatus} disabled={refreshBezig}>{refreshBezig ? 'Bezig…' : 'Status ophalen'}</button>
+            </>
+          ) : !mbConfigured ? (
+            <span>Moneybird is niet gekoppeld</span>
+          ) : (
+            <>
+              <span style={{ flex: 1 }}>Nog niet in Moneybird</span>
+              <button type="button" className="vd-meer" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', fontWeight: 600 }}
+                onClick={syncMoneybird}>Verwerken</button>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* Betalen: Rabo-betaallink en eventueel een oude Tikkie */}
+      {toonBetalen && (
+        <section className="zk" aria-label="Betalen">
+          <h2 className="zk-kop">Betalen</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {rabo && <RaboBlok factuurId={factuurId} rabo={rabo} />}
+            {/* Alleen voor een al bestaande Tikkie (verstuurd vóór de overstap); nieuwe Tikkies worden niet meer gemaakt */}
+            <TikkieBlok factuur={factuur} factuurId={factuurId} tikkie={tikkie} />
+          </div>
+        </section>
+      )}
+
+      <PortaalLink factuur={factuur} factuurId={factuurId} bedrag={totalen.inclBtw} />
+
+      {/* 50/50 betaalplan en verwijderen: minder vaak nodig, daarom inklapbaar */}
+      <details className="zk zk-meer" open={planOpen}>
+        <summary>{planOpen ? '50/50 betaalplan' : 'Meer opties'}</summary>
+        <Betaalplan5050 factuurId={factuurId} factuur={factuur} />
+        <button type="button" className="btn btn-danger-outline btn-sm" onClick={deleteFactuur} style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}>
+          <Icon name="trash" size={16} />
+          Factuur verwijderen
+        </button>
+      </details>
     </div>
   )
 }
@@ -211,9 +197,8 @@ function Betaalplan5050({ factuurId, factuur }: { factuurId: number; factuur: an
   }
 
   return (
-    <div style={{ padding: 14, background: gesplitst ? 'var(--soft-blue)' : 'var(--surface-mute)', border: `1px solid ${gesplitst ? 'var(--tint-blue-bg)' : 'var(--line)'}`, borderRadius: 10 }}>
-      <div style={{ fontWeight: 700, color: 'var(--text)', fontSize: 13 }}>50/50 betaalplan</div>
-      <div style={{ fontSize: 11, color: 'var(--text-mute)', marginTop: 2, lineHeight: 1.5 }}>
+    <div>
+      <div style={{ fontSize: '.8rem', color: 'var(--text-mute)', lineHeight: 1.55 }}>
         {soort === 'voorschot' && <>Dit is de <strong>voorschotfactuur</strong> (50%). Het restant staat op de eindfactuur; de klant kan beide termijnen meteen betalen, elk met een eigen Tikkie.</>}
         {soort === 'eind' && <>Dit is de <strong>eindfactuur</strong>. Het betaalde voorschot staat als aftrekregel op de factuur.{factuur.status === 'concept' && ' Nog niet zichtbaar voor de klant: hij gaat automatisch mee open (met eigen Tikkie) zodra de voorschotfactuur verstuurd is.'}</>}
         {soort === 'normaal' && !oudeStijl && !blokkade && 'Klant betaalt in 1x. Splitsen maakt een voorschotfactuur (50% bij start) en een eindfactuur (50% na oplevering, termijn 30 dagen); beide zijn meteen te betalen.'}
@@ -273,8 +258,8 @@ function PortaalLink({ factuur, factuurId, bedrag }: { factuur: any; factuurId: 
   const waNum = tel.startsWith('0') ? '31' + tel.slice(1) : tel.replace(/^\+/, '')
 
   return (
-    <div className="card">
-      <div className="section-label">Klantenportaal</div>
+    <details className="zk zk-meer" aria-label="Delen met klant">
+      <summary>Delen met klant</summary>
       {!link ? (
         <>
           <button type="button" className="btn btn-ghost btn-sm" style={{ width: '100%', justifyContent: 'center' }} onClick={maakLink} disabled={bezig}>
@@ -316,7 +301,7 @@ function PortaalLink({ factuur, factuurId, bedrag }: { factuur: any; factuurId: 
           </div>
         </div>
       )}
-    </div>
+    </details>
   )
 }
 
@@ -357,14 +342,14 @@ function TikkieBlok({ factuur, factuurId, tikkie }: { factuur: any; factuurId: n
   if (!factuur.tikkie_url && !betaaldViaTikkie) return null
   if (!tikkie.aan && !betaaldViaTikkie) {
     return (
-      <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, marginTop: 2, fontSize: '.75rem', color: 'var(--text-soft)', fontStyle: 'italic' }}>
+      <div style={{ fontSize: '.75rem', color: 'var(--text-soft)', fontStyle: 'italic' }}>
         Er staat een oude Tikkie op deze factuur, maar de Tikkie-koppeling is niet meer ingesteld
       </div>
     )
   }
 
   return (
-    <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, marginTop: 2, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {betaaldViaTikkie ? (
         <div style={{ fontSize: '.72rem', color: 'var(--tint-green)', fontWeight: 700 }}>
           ✓ Betaald via Tikkie ({new Date(factuur.tikkie_betaald_op).toLocaleDateString('nl-NL')})
@@ -429,7 +414,7 @@ function RaboBlok({ factuurId, rabo }: { factuurId: number; rabo: RaboInfo }) {
   }
 
   return (
-    <div style={{ borderTop: '1px solid var(--line)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ fontSize: '.72rem', fontWeight: 700, color: 'var(--text-mute)' }}>iDEAL | Wero (Rabo Smart Pay)</div>
       {rabo.link ? (
         <div style={{ display: 'flex', gap: 6 }}>

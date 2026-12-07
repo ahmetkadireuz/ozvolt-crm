@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import RegelEditor from '@/components/RegelEditor'
 import Icon from '@/components/Icon'
-import KlantProjectInfo from '@/components/KlantProjectInfo'
 import { formatEuro, type RegelItem } from '@/lib/utils'
 
 export default function FactuurForm({ factuur, factuurId }: { factuur: any; factuurId: number }) {
@@ -39,27 +38,25 @@ export default function FactuurForm({ factuur, factuurId }: { factuur: any; fact
   return (
     <form onSubmit={handleSubmit}>
       {melding && <div className="alert alert-err">{melding}</div>}
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="section-label">Gegevens</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          <KlantProjectInfo document={factuur} />
-          <div className="form-group" style={{ margin: 0 }}>
+      <section className="zk" style={{ marginBottom: 12 }} aria-label="Gegevens">
+        <div className="doc-datums">
+          <div className="form-group">
             <label className="form-label">Factuurdatum</label>
             <input className="form-ctrl" type="date" name="factuurdatum" defaultValue={factuur.factuurdatum?.slice(0, 10)} />
           </div>
-          <div className="form-group" style={{ margin: 0 }}>
+          <div className="form-group">
             <label className="form-label">Betalingstermijn (dagen)</label>
             <input className="form-ctrl" type="number" name="betalingstermijn" defaultValue={factuur.betalingstermijn ?? 14} min={1} max={90} />
           </div>
         </div>
-        <div className="form-group" style={{ marginTop: 12, marginBottom: 0 }}>
-          <label className="form-label">Notities</label>
-          <textarea className="form-ctrl" name="notities" defaultValue={factuur.notities ?? ''} rows={3} />
-        </div>
-      </div>
+        <details className="mini-meer" open={!!factuur.notities} style={{ marginTop: 8 }}>
+          <summary>{factuur.notities ? 'Notities' : '+ notitie'}</summary>
+          <textarea className="form-ctrl" name="notities" defaultValue={factuur.notities ?? ''} rows={2} />
+        </details>
+      </section>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="section-label">Regeloverzicht</div>
+      <section className="zk" style={{ marginBottom: 12 }}>
+        <h2 className="zk-kop">Regels</h2>
         {gesplitst ? (
           <>
             <div className="alert alert-warn" style={{ fontSize: '.8rem', padding: '8px 12px', marginBottom: 12 }}>
@@ -102,7 +99,7 @@ export default function FactuurForm({ factuur, factuurId }: { factuur: any; fact
           onChange={(r, _k, b) => { setRegels(r); setBtwPct(b) }}
         />
         )}
-      </div>
+      </section>
 
       <button type="submit" className="btn btn-primary" disabled={saving}>
         <Icon name="check" size={18} />

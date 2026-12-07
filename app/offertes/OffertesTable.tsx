@@ -15,6 +15,12 @@ function datumNL(dt: string) {
   ].join('-')
 }
 
+/** Werk: type werk van het project, anders de eerste regel */
+function werk(o: any): string {
+  const eerste = Array.isArray(o.regels) ? o.regels[0]?.omschrijving : null
+  return o.klus_type_werk || eerste || '—'
+}
+
 export default function OffertesTable({ offertes }: { offertes: any[] }) {
   const router = useRouter()
   const [zoek, setZoek] = useState('')
@@ -60,8 +66,8 @@ export default function OffertesTable({ offertes }: { offertes: any[] }) {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Nr.</th><th>Klant</th><th>Datum</th>
-                    <th>Bedrag</th><th>Status</th><th style={{ textAlign: 'right' }}></th>
+                    <th>Klant</th><th>Werk</th><th>Nummer</th><th>Datum</th>
+                    <th style={{ textAlign: 'right' }}>Bedrag</th><th>Status</th><th style={{ width: 44 }}></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -70,23 +76,23 @@ export default function OffertesTable({ offertes }: { offertes: any[] }) {
                     const verlopen = o.geldig_tot && new Date(o.geldig_tot) < new Date() && !['geaccepteerd', 'geweigerd', 'vervangen'].includes(o.status)
                     return (
                       <tr key={o.id} style={{ cursor: 'pointer' }} onClick={() => router.push(`/offertes/${o.id}`)}>
-                        <td className="mono" style={{ color: 'var(--text-soft)' }}>{String(o.offertenummer).padStart(4, '0')}</td>
                         <td>
-                          <div style={{ fontWeight: 700, color: 'var(--text)' }}>{o.klant_naam}</div>
+                          <div style={{ fontWeight: 700, color: 'var(--navy)' }}>{o.klant_naam}</div>
                           {o.locatie && <div style={{ fontSize: '.75rem', color: 'var(--text-soft)', marginTop: 1 }}>{o.locatie}</div>}
                         </td>
+                        <td style={{ color: 'var(--text-2)', maxWidth: 260 }}>{werk(o)}</td>
+                        <td className="mono" style={{ color: 'var(--text-soft)', fontSize: '.78rem' }}>OZVT-{String(o.offertenummer).padStart(4, '0')}</td>
                         <td className="mono" style={{ color: 'var(--text-mute)', fontSize: '.78rem' }}>
                           {datumNL(o.datum)}
-                          {verlopen && <div style={{ color: '#dc2626', fontSize: '.7rem', fontWeight: 700 }}>verlopen</div>}
+                          {verlopen && <div style={{ color: 'var(--red)', fontSize: '.7rem', fontWeight: 700 }}>verlopen</div>}
                         </td>
-                        <td className="mono" style={{ fontWeight: 700, color: 'var(--text)' }}>{formatEuro(totalen.inclBtw)}</td>
+                        <td className="mono" style={{ fontWeight: 700, color: 'var(--navy)', textAlign: 'right' }}>{formatEuro(totalen.inclBtw)}</td>
                         <td>
                           <StatusBadge status={o.status} />
                           {o.aangemaakt_door === 'bot' && <span className="badge badge-bot" style={{ marginLeft: 6 }} title="Concept aangemaakt door de offertebot">door bot</span>}
                         </td>
                         <td onClick={e => e.stopPropagation()}>
                           <div className="row-actions">
-                            <a href={`/offertes/${o.id}`} className="btn-open">Openen</a>
                             <button className="btn-row-del" title="Verwijderen" disabled={busy} onClick={() => verwijder(o)}>
                               <Icon name="trash" size={15} />
                             </button>
@@ -109,7 +115,7 @@ export default function OffertesTable({ offertes }: { offertes: any[] }) {
                   <div className="klus-card-top">
                     <div style={{ minWidth: 0 }}>
                       <div className="klus-card-naam">{o.klant_naam}</div>
-                      <div className="klus-card-meta">OZVT-{String(o.offertenummer).padStart(4, '0')} · {datumNL(o.datum)}</div>
+                      <div className="klus-card-meta">{werk(o) !== '—' ? `${werk(o)} · ` : ''}OZVT-{String(o.offertenummer).padStart(4, '0')} · {datumNL(o.datum)}</div>
                     </div>
                     <div className="klus-card-side">
                       <StatusBadge status={o.status} />
