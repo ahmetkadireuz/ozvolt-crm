@@ -31,9 +31,11 @@ export async function POST(req: NextRequest) {
   await ensureProductenTabel()
   const rows = await sql`
     INSERT INTO producten (categorie, merk, model, omschrijving, variant, capaciteit_kwh, omvormer_geintegreerd,
-                           leverancier, inkoopprijs_ex, verkoopprijs_ex, btw_pct, garantie_jaren, actief, notities_intern)
+                           leverancier, inkoopprijs_ex, verkoopprijs_ex, btw_pct, garantie_jaren, actief, notities_intern,
+                           specs, foto_url, foto_alt, datasheet_bron)
     VALUES (${w.categorie}, ${w.merk}, ${w.model}, ${w.omschrijving}, ${w.variant}, ${w.capaciteit_kwh}, ${w.omvormer_geintegreerd},
-            ${w.leverancier}, ${w.inkoopprijs_ex}, ${w.verkoopprijs_ex}, ${w.btw_pct}, ${w.garantie_jaren}, ${w.actief}, ${w.notities_intern})
+            ${w.leverancier}, ${w.inkoopprijs_ex}, ${w.verkoopprijs_ex}, ${w.btw_pct}, ${w.garantie_jaren}, ${w.actief}, ${w.notities_intern},
+            ${JSON.stringify(w.specs)}::jsonb, ${w.foto_url}, ${w.foto_alt}, ${w.datasheet_bron})
     RETURNING *, FALSE AS in_offerte
   `
   return NextResponse.json({ product: productVoorRol(rows[0], rol) })

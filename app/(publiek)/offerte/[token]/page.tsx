@@ -10,6 +10,7 @@ import OfferteGeopendMelder from '@/components/OfferteGeopendMelder'
 import { offerteBetaling } from '@/lib/offerte-betalen'
 import OfferteDocument, { offerteNummer, offerteTotalen } from '@/components/OfferteDocument'
 import { offerteFonts } from '@/lib/offerte-fonts'
+import { batterijVoorWeergave } from '@/lib/thuisbatterij-server'
 
 const SITE = 'https://portaal.ozvoltelektro.nl'
 const PAGINA_CSS = `
@@ -58,6 +59,8 @@ export default async function OffertePage({ params }: { params: Promise<{ token:
   const o = rows[0]
   if (!o) notFound()
 
+  // Thuisbatterij: actuele productgegevens en standaard omslagfoto (alleen publieke velden)
+  o.batterij = await batterijVoorWeergave(o)
   const totalen = offerteTotalen(o)
   // Token/klantsessie is hierboven al gecontroleerd: alleen dan de Tikkie-links bepalen
   const isGeaccepteerd = !!o.accepted_at || o.status === 'geaccepteerd'

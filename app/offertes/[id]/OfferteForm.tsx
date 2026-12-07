@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import RegelEditor from '@/components/RegelEditor'
 import WerkafsprakenEditor, { type WaItem, type Bijlage } from '@/components/WerkafsprakenEditor'
 import UitgangspuntenOptiesEditor from '@/components/UitgangspuntenOptiesEditor'
+import ThuisbatterijEditor from '@/components/ThuisbatterijEditor'
+import { batterijIngevuld, leesBatterij } from '@/lib/thuisbatterij'
 import Icon from '@/components/Icon'
 import { parseUoItems, type UoItem } from '@/lib/uitgangspunten'
 import type { RegelItem } from '@/lib/utils'
@@ -18,6 +20,9 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
   const [waItems, setWaItems] = useState<WaItem[]>(offerte.wa_items ?? [])
   const [uoItems, setUoItems] = useState<UoItem[]>(() => parseUoItems(offerte.uo_items))
   const [bijlagen, setBijlagen] = useState<Bijlage[]>(offerte.bijlagen ?? [])
+  // Alleen meesturen als het blok Thuisbatterij is aangeraakt
+  const [batterij, setBatterij] = useState<Record<string, any> | undefined>(undefined)
+  const batterijGevuld = batterijIngevuld(leesBatterij(offerte.batterij))
 
   const vergrendeld = !!offerte.accepted_at
   const vervangen = offerte.status === 'vervangen'
@@ -36,6 +41,7 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
         btw_pct: btwPct,
         wa_items: waItems,
         uo_items: uoItems,
+        batterij,
       }),
     })
     if (!res.ok) {
@@ -121,6 +127,19 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
           btwPct={btwPct}
           disabled={vergrendeld}
           onChange={setUoItems}
+        />
+      </details>
+
+      <details className="zk zk-meer" style={{ marginBottom: 12 }} open={batterijGevuld}>
+        <summary>Thuisbatterij{batterijGevuld && <small style={{ fontWeight: 500, color: 'var(--text-soft)', marginLeft: 'auto' }}>uitgewerkt</small>}</summary>
+        <ThuisbatterijEditor
+          begin={offerte.batterij}
+          regels={regels}
+          kortingBedrag={kortingPct}
+          btwPct={btwPct}
+          offerteId={offerteId}
+          disabled={vergrendeld || vervangen}
+          onChange={setBatterij}
         />
       </details>
 

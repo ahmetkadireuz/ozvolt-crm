@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react'
 import Icon from '@/components/Icon'
 import { PRODUCT_CATEGORIEEN, type Product } from '@/lib/producten-shared'
+import { SPEC_VELDEN } from '@/lib/thuisbatterij'
+import FotoKiezer, { type FotoWaarde } from '@/components/FotoKiezer'
 
 function euro(n: number | null | undefined) {
   if (n === null || n === undefined) return null
@@ -15,12 +17,14 @@ type FormState = {
   capaciteit_kwh: string; omvormer_geintegreerd: '' | 'ja' | 'nee'; leverancier: string
   inkoopprijs_ex: string; verkoopprijs_ex: string; btw_pct: string; garantie_jaren: string
   actief: boolean; notities_intern: string
+  specs: Record<string, string>; datasheet_bron: string; foto: FotoWaarde | null
 }
 
 const LEEG: FormState = {
   categorie: 'thuisbatterij', merk: '', model: '', variant: '', omschrijving: '',
   capaciteit_kwh: '', omvormer_geintegreerd: '', leverancier: '', inkoopprijs_ex: '', verkoopprijs_ex: '',
   btw_pct: '21', garantie_jaren: '', actief: true, notities_intern: '',
+  specs: {}, datasheet_bron: '', foto: null,
 }
 
 const str = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v).replace('.', ','))
@@ -32,6 +36,8 @@ function naarForm(p: Product): FormState {
     omvormer_geintegreerd: p.omvormer_geintegreerd === true ? 'ja' : p.omvormer_geintegreerd === false ? 'nee' : '',
     leverancier: p.leverancier ?? '', inkoopprijs_ex: str(p.inkoopprijs_ex), verkoopprijs_ex: str(p.verkoopprijs_ex),
     btw_pct: String(p.btw_pct ?? 21), garantie_jaren: str(p.garantie_jaren), actief: p.actief, notities_intern: p.notities_intern ?? '',
+    specs: { ...(p.specs ?? {}) }, datasheet_bron: p.datasheet_bron ?? '',
+    foto: p.foto_url ? { url: p.foto_url, alt: p.foto_alt ?? '' } : null,
   }
 }
 
@@ -87,7 +93,7 @@ export default function ProductenClient({ producten, eigenaar }: { producten: Pr
       const res = await fetch(nieuw ? '/api/producten' : `/api/producten/${bewerkId}`, {
         method: nieuw ? 'POST' : 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, foto: undefined, foto_url: form.foto?.url ?? null, foto_alt: form.foto?.alt ?? null }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) { setFout(data.error ?? 'Opslaan mislukt'); return }
@@ -182,6 +188,39 @@ export default function ProductenClient({ producten, eigenaar }: { producten: Pr
         <textarea className="form-ctrl" rows={2} value={form.omschrijving} onChange={e => zet('omschrijving', e.target.value)}
           placeholder="Deze tekst komt op de offerteregel" style={{ fontFamily: 'inherit', resize: 'vertical' }} />
       </div>
+      {(form.categorie === 'thuisbatterij' || form.categorie === 'omvormer') && (
+        <details className="mini-meer" open={Object.keys(form.specs).length > 0 || !!form.foto} style={{ marginBottom: 16 }}>
+          <summary>Specificaties en productfoto voor de offertepagina</summary>
+          <div style={{ fontSize: '.76rem', color: 'var(--text-soft)', margin: '6px 0 10px' }}>
+            Alleen overnemen uit de officiële datasheet van de fabrikant. De klant ziet deze gegevens op een thuisbatterij-offerte; een leeg veld komt er niet op.
+            {form.categorie === 'thuisbatterij' && ' Capaciteit en garantie staan hierboven; vul de waarden per module in.'}
+          </div>
+          <div className="pr-form-grid">
+            {SPEC_VELDEN.filter(v => v.voor.includes(form.categorie as any)).map(v => (
+              <div className="form-group" key={v.sleutel}>
+                <label className="form-label">{v.label}{v.eenheid ? ` (${v.eenheid})` : ''}</label>
+                <input className="form-ctrl" value={form.specs[v.sleutel] ?? ''} placeholder={v.hint ?? ''} maxLength={120}
+                  onChange={e => setForm(f => ({ ...f, specs: { ...f.specs, [v.sleutel]: e.target.value } }))} />
+              </div>
+            ))}
+          </div>
+          <div className="form-group">
+            <label className="form-label">Bron van de specificaties</label>
+            <input className="form-ctrl" value={form.datasheet_bron} maxLength={200} onChange={e => zet('datasheet_bron', e.target.value)}
+              placeholder="bv. AlphaESS datasheet SMILE-G3, versie 1.2, 2025" />
+          </div>
+          <FotoKiezer
+            waarde={form.foto}
+            onChange={f => zet('foto', f)}
+            endpoint="/api/fotos"
+            extra={{ map: 'producten' }}
+            label="Productfoto"
+            uitleg="Officieel beeldmateriaal van de fabrikant, vrijstaand op een lichte of transparante achtergrond."
+            maxZijde={1600}
+            contain
+          />
+        </details>
+      )}
       {eigenaar && (
         <div className="form-group">
           <label className="form-label">Interne notities <span style={{ fontWeight: 400, color: 'var(--text-soft)' }}>· alleen voor jou, nooit voor de klant</span></label>

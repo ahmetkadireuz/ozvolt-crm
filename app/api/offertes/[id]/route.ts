@@ -5,6 +5,7 @@ import crypto from 'crypto'
 import { ensureUoKolom } from '@/lib/offerte-sjablonen'
 import { parseUoItems } from '@/lib/uitgangspunten'
 import { bewaarInkoopInRegels, rolUitSessie } from '@/lib/producten-shared'
+import { batterijVoorOpslaan, ensureBatterijKolom } from '@/lib/thuisbatterij-server'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireSession()
@@ -123,6 +124,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     await ensureUoKolom()
     const uoItems = parseUoItems(Array.isArray(body.uo_items) ? body.uo_items : [])
     await sql`UPDATE offertes SET uo_items = ${JSON.stringify(uoItems)}::jsonb WHERE id = ${offerteId}`
+  }
+
+  // Thuisbatterij (alleen als meegestuurd): invoer + publieke productgegevens vastleggen
+  if (body.batterij !== undefined) {
+    await ensureBatterijKolom()
+    const batterij = await batterijVoorOpslaan(body.batterij)
+    await sql`UPDATE offertes SET batterij = ${batterij ? JSON.stringify(batterij) : null}::jsonb WHERE id = ${offerteId}`
   }
 
   // Opgeslagen offerte met regels = direct zichtbaar (en te tekenen) in het klantportaal

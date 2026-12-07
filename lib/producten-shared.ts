@@ -5,6 +5,8 @@
    naar klant, PDF, mail, portaal of Moneybird.
    ============================================================ */
 
+import { leesSpecs } from '@/lib/thuisbatterij'
+
 type SessieMetRol = { rol?: unknown } | null | undefined
 
 export const PRODUCT_CATEGORIEEN = [
@@ -37,6 +39,12 @@ export type Product = {
   garantie_jaren: number | null
   actief: boolean
   notities_intern?: string | null
+  /** Specificaties uit de officiële datasheet (zie SPEC_VELDEN in lib/thuisbatterij.ts) */
+  specs: Record<string, string>
+  foto_url: string | null
+  foto_alt: string | null
+  /** Bron van de specificaties, bv. "AlphaESS datasheet v1.3, 2025" */
+  datasheet_bron: string | null
   aangemaakt_op: string
   bijgewerkt_op: string
   /** Berekend, alleen voor eigenaar */
@@ -87,6 +95,10 @@ function normaliseer(r: any): Product {
     garantie_jaren: getal(r.garantie_jaren),
     actief: r.actief !== false,
     notities_intern: r.notities_intern ?? null,
+    specs: leesSpecs(r.specs),
+    foto_url: r.foto_url ?? null,
+    foto_alt: r.foto_alt ?? null,
+    datasheet_bron: r.datasheet_bron ?? null,
     aangemaakt_op: r.aangemaakt_op ? new Date(r.aangemaakt_op).toISOString() : '',
     bijgewerkt_op: r.bijgewerkt_op ? new Date(r.bijgewerkt_op).toISOString() : '',
     ...(r.in_offerte !== undefined ? { in_offerte: !!r.in_offerte } : {}),

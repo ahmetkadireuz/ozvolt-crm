@@ -1,5 +1,6 @@
 import { sql } from '@/lib/db'
 import { CATEGORIE_WAARDEN, type ProductCategorie } from '@/lib/producten-shared'
+import { leesSpecs } from '@/lib/thuisbatterij'
 
 export * from '@/lib/producten-shared'
 
@@ -45,6 +46,11 @@ export async function ensureProductenTabel(): Promise<void> {
       bijgewerkt_op TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `
+  // Specificaties (uit de officiële datasheet), productfoto en bron voor de thuisbatterij-offerte
+  await sql`ALTER TABLE producten ADD COLUMN IF NOT EXISTS specs JSONB NOT NULL DEFAULT '{}'::jsonb`
+  await sql`ALTER TABLE producten ADD COLUMN IF NOT EXISTS foto_url TEXT`
+  await sql`ALTER TABLE producten ADD COLUMN IF NOT EXISTS foto_alt TEXT`
+  await sql`ALTER TABLE producten ADD COLUMN IF NOT EXISTS datasheet_bron TEXT`
   // Eenmalige startlijst: na de eerste keer staat er een markering, zodat een
   // later verwijderd startproduct niet terugkomt. ON CONFLICT voorkomt dubbelen.
   await sql`CREATE TABLE IF NOT EXISTS producten_markeringen (sleutel TEXT PRIMARY KEY, op TIMESTAMPTZ NOT NULL DEFAULT NOW())`
@@ -124,6 +130,8 @@ export function leesProductInvoer(body: any): { fout: string } | { waarden: Reco
   const garantieRaw = body?.garantie_jaren
   const garantie = garantieRaw === null || garantieRaw === undefined || String(garantieRaw).trim() === '' ? null : parseInt(String(garantieRaw))
   if (garantie !== null && (!Number.isFinite(garantie) || garantie < 0 || garantie > 50)) return { fout: 'Garantie (jaren) is ongeldig' }
+  const fotoUrl = tekst(body?.foto_url, 1000)
+  if (fotoUrl && !/^https:\/\//i.test(fotoUrl)) return { fout: 'Ongeldige foto-link' }
   const og = body?.omvormer_geintegreerd
   return {
     waarden: {
@@ -139,6 +147,10 @@ export function leesProductInvoer(body: any): { fout: string } | { waarden: Reco
       garantie_jaren: garantie,
       actief: body?.actief !== false,
       notities_intern: tekst(body?.notities_intern, 2000),
+      specs: leesSpecs(body?.specs),
+      foto_url: fotoUrl,
+      foto_alt: fotoUrl ? tekst(body?.foto_alt, 200) : null,
+      datasheet_bron: tekst(body?.datasheet_bron, 200),
     },
   }
 }
