@@ -242,7 +242,7 @@ export function HfdSituatie({ nr, c, s, rv, tvt, uitgangspunten }: {
     (c.aansluiting || s.fasen) && ['Aansluiting', c.aansluiting || s.fasen],
     c.jaarverbruik_kwh !== null && ['Jaarverbruik', `${fmtGetal(c.jaarverbruik_kwh, 0)} kWh per jaar`],
     c.zonnepanelen !== null && ['Zonnepanelen', `${c.zonnepanelen} ${c.zonnepanelen === 1 ? 'paneel' : 'panelen'}`],
-    rv && ['Verwachte opbrengst', <>{euroRond(rv.perJaar)} per jaar<Indicatief /></>],
+    rv && [rv.soort === 'zon' ? 'Verwachte besparing' : 'Verwachte opbrengst', <>{euroRond(rv.perJaar)} per jaar<Indicatief /></>],
     tvt !== null && ['Terugverdientijd', <>ca. {jaren(tvt)}<Indicatief /></>],
   ])
   const fotos = c.schouw_fotos
@@ -373,23 +373,117 @@ function DagGrafiek({ rv }: { rv: Rekenvoorbeeld }) {
   )
 }
 
-function RekenBlok({ nr, titel, b }: { nr: number; titel: string; b: NonNullable<Rekenvoorbeeld['blokken'][0]> }) {
+/**
+ * Eigen getekende daggrafiek voor "eigen zonnestroom": zonne-opwek en verbruik over 24 uur
+ * (illustratief, zonder eenheden), met het overschot dat de batterij opslaat en het
+ * avond- en nachtverbruik dat de batterij levert.
+ */
+function ZonGrafiek() {
+  const W = 640, H = 250, x0 = 20, x1 = 620, y0 = 18, y1 = 210
+  const X = (u: number) => x0 + (u / 24) * (x1 - x0)
+  const top = y0 + 34
+  const Y = (f: number) => y1 - f * (y1 - top)
+  const zonF = (u: number) => (u <= 6 || u >= 20 ? 0 : Math.pow(Math.sin(((u - 6) / 14) * Math.PI), 1.6))
+  const verbruikF = (u: number) =>
+    0.16 + 0.22 * Math.exp(-Math.pow((u - 7.5) / 1.3, 2)) + 0.45 * Math.exp(-Math.pow((u - 19) / 2.2, 2))
+  const uren = Array.from({ length: 97 }, (_, i) => i / 4)
+  const zon = uren.map(u => [X(u), Y(zonF(u))] as [number, number])
+  const verbruik = uren.map(u => [X(u), Y(verbruikF(u))] as [number, number])
+  const lijn = (pt: [number, number][]) => pt.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ')
+  // Overschot (opslaan): tussen zon en verbruik waar de zon hoger is
+  const over = uren.filter(u => zonF(u) > verbruikF(u))
+  const opslaan = over.length > 1
+    ? `${lijn(over.map(u => [X(u), Y(zonF(u))]))} ${over.slice().reverse().map(u => `L${X(u).toFixed(1)},${Y(verbruikF(u)).toFixed(1)}`).join(' ')} Z`
+    : ''
+  // Uit de batterij: verbruik na zonsondergang tot de batterij leeg is (illustratief tot 01:00)
+  const avond = uren.filter(u => u >= 17 && zonF(u) < verbruikF(u))
+  const nacht = [...avond, 24]
+  const gebruiken = `${lijn(nacht.map(u => [X(u), Y(Math.max(zonF(u), 0))]))} ${nacht.slice().reverse().map(u => `L${X(u).toFixed(1)},${Y(verbruikF(u)).toFixed(1)}`).join(' ')} Z`
+  const soc: [number, number][] = ([[0, 0.3], [6.5, 0.1], [10, 0.1], [15, 0.95], [17.5, 0.95], [24, 0.3]] as [number, number][])
+    .map(([u, f]) => [X(u), Y(f)])
+  const banden = [{ van: 10, tot: 15.5, tekst: 'OPSLAAN' }, { van: 17.5, tot: 24, tekst: 'ZELF GEBRUIKEN' }]
+  return (
+    <figure className="od-grafiek">
+      <div className="od-grafiek-kop">
+        <figcaption className="od-grafiek-titel">Een zonnige dag met een thuisbatterij</figcaption>
+        <span className="od-mono" style={{ color: STEEL, fontSize: 11 }}>Illustratie</span>
+      </div>
+      <div className="od-grafiek-schuif">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Illustratie van een zonnige dag. Overdag wekken de zonnepanelen meer op dan u verbruikt; de batterij slaat dat overschot op. ’s Avonds en ’s nachts gebruikt u die stroom zelf in plaats van stroom van het net.">
+        {banden.map(b => (
+          <g key={b.tekst}>
+            <rect x={X(b.van)} y={y0} width={X(b.tot) - X(b.van)} height={y1 - y0} rx={6} fill={b.tekst === 'OPSLAAN' ? '#EAF2FC' : '#E9EDF3'} />
+            <text x={(X(b.van) + X(b.tot)) / 2} y={y0 + 14} textAnchor="middle" fontSize="10" fontWeight="600" letterSpacing="1.4"
+              fill={b.tekst === 'OPSLAAN' ? ACCENT_DONKER : INK}>{b.tekst}</text>
+          </g>
+        ))}
+        <line x1={x0} x2={x1} y1={y1} y2={y1} stroke={LINE} strokeWidth={1} />
+        {[0, 6, 12, 18, 24].map(u => (
+          <text key={u} x={X(u)} y={y1 + 20} textAnchor="middle" fontSize="12" fill={STEEL}>{String(u).padStart(2, '0')}:00</text>
+        ))}
+        {opslaan && <path d={opslaan} fill={ACCENT} opacity={0.28} />}
+        <path d={gebruiken} fill={INK} opacity={0.16} />
+        <path d={`${lijn(zon)} L${x1},${y1} L${x0},${y1} Z`} fill={ACCENT} opacity={0.07} />
+        <path d={lijn(zon)} fill="none" stroke={ACCENT} strokeWidth={3} strokeLinejoin="round" />
+        <path d={lijn(verbruik)} fill="none" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+        <path d={lijn(soc)} fill="none" stroke={SKY} strokeWidth={2} strokeDasharray="5 5" strokeLinejoin="round" />
+      </svg>
+      </div>
+      <ul className="od-legenda">
+        <li><i style={{ background: ACCENT, height: 3 }} />Zonnestroom</li>
+        <li><i style={{ background: INK, height: 3 }} />Uw verbruik</li>
+        <li><i style={{ background: ACCENT, opacity: 0.4, border: `1px solid ${ACCENT_LICHT}` }} />Opslaan in de batterij</li>
+        <li><i style={{ background: INK, opacity: 0.25 }} />Uit de batterij</li>
+        <li><i style={{ background: `repeating-linear-gradient(90deg, ${SKY} 0 5px, transparent 5px 9px)`, height: 2 }} />Laadstand batterij</li>
+      </ul>
+    </figure>
+  )
+}
+
+function RekenBlok({ nr, titel, b, zon }: { nr: number | null; titel: string; b: NonNullable<Rekenvoorbeeld['blokken'][0]>; zon?: boolean }) {
   return (
     <div className="od-reken-blok">
-      <div className="od-mono od-reken-kop">Blok {nr}</div>
+      <div className="od-mono od-reken-kop">{nr === null ? 'Per dag' : `Blok ${nr}`}</div>
       <h3 className="od-reken-titel">{titel}</h3>
       <div style={{ marginTop: 12 }}>
-        <div className="od-reken-rij"><span>Laden voor</span><b>{fmtPrijsKwh(b.laad)} per kWh</b></div>
-        <div className="od-reken-rij"><span>Leveren voor</span><b>{fmtPrijsKwh(b.lever)} per kWh</b></div>
+        <div className="od-reken-rij"><span>{zon ? 'Anders teruggeleverd voor' : 'Laden voor'}</span><b>{fmtPrijsKwh(b.laad)} per kWh</b></div>
+        <div className="od-reken-rij"><span>{zon ? 'Niet ingekocht van het net' : 'Leveren voor'}</span><b>{fmtPrijsKwh(b.lever)} per kWh</b></div>
         <div className="od-reken-rij"><span>Verschil</span><b>{fmtPrijsKwh(b.verschil)} per kWh</b></div>
-        <div className="od-reken-rij"><span>Hoeveelheid</span><b>{fmtKwh(b.kwh)}</b></div>
-        <div className="od-reken-rij od-reken-som"><span>Opbrengst</span><b>{formatEuro(b.opbrengst)}</b></div>
+        <div className="od-reken-rij"><span>{zon ? 'Eigen zonnestroom per dag' : 'Hoeveelheid'}</span><b>{fmtKwh(b.kwh)}</b></div>
+        <div className="od-reken-rij od-reken-som"><span>{zon ? 'Besparing per dag' : 'Opbrengst'}</span><b>{formatEuro(b.opbrengst)}</b></div>
       </div>
     </div>
   )
 }
 
+function HfdEigenZon({ nr, rv }: { nr: number; rv: Rekenvoorbeeld }) {
+  const b = rv.blokken[1] ?? rv.blokken[0]
+  if (!b) return null
+  return (
+    <Hoofdstuk nr={nr} boven="Eigen zonnestroom" titel="Overdag opslaan." accent="’s Avonds zelf gebruiken."
+      intro="Zonnestroom die u overdag niet direct verbruikt, gaat nu het net op. Daar krijgt u weinig voor terug, zeker nu de salderingsregeling per 1 januari 2027 stopt. De batterij slaat die stroom op, zodat u hem ’s avonds en ’s nachts zelf gebruikt in plaats van stroom in te kopen. Het verschil is uw besparing.">
+      <ZonGrafiek />
+      <h3 className="od-mono od-sub">Rekenvoorbeeld</h3>
+      <div className="od-reken" style={{ gridTemplateColumns: '1fr', maxWidth: 520 }}>
+        <RekenBlok nr={null} titel="Zonnestroom van overdag naar de avond" b={b} zon />
+      </div>
+      <dl className="od-uitkomst">
+        <div><dt className="od-mono">Besparing per dag</dt><dd>{formatEuro(rv.perDag)}</dd></div>
+        <div><dt className="od-mono">Indicatie per jaar</dt><dd>{euroRond(rv.perJaar)}<small>indicatief</small></dd></div>
+      </dl>
+      <p className="od-formule">
+        {fmtKwh(b.kwh)} × {fmtPrijsKwh(b.verschil)} = <b>{formatEuro(rv.perDag)}</b> per dag. Per jaar: {formatEuro(rv.perDag)} × {fmtGetal(rv.dagenPerJaar, 0)} dagen met voldoende zon ≈ <b>{euroRond(rv.perJaarBerekend)}</b>.
+        {rv.handmatig && rv.perJaar !== rv.perJaarBerekend && <> Voor uw situatie schatten wij de besparing op <b>{euroRond(rv.perJaar)}</b> per jaar.</>}
+      </p>
+      <p className="od-formule">
+        Dit is een indicatie, geen garantie. De werkelijke besparing hangt af van de energieprijzen, uw energiecontract, uw verbruik en opwek en de instellingen van het systeem.
+      </p>
+    </Hoofdstuk>
+  )
+}
+
 export function HfdVerdienen({ nr, rv }: { nr: number; rv: Rekenvoorbeeld }) {
+  if (rv.soort === 'zon') return <HfdEigenZon nr={nr} rv={rv} />
   const [b1, b2] = rv.blokken
   const gevuld = [b1, b2].filter(Boolean).length
   const somTekst = gevuld === 2 && rv.cycliPerDag === 2
@@ -654,11 +748,12 @@ export function BatterijNetto({ c, netto, tvt }: { c: BatterijConfig; netto: num
 /* ---------- 7. Inbegrepen en btw ---------- */
 
 export function BatterijInbegrepen({ c }: { c: BatterijConfig }) {
+  const dynamisch = c.rekenvoorbeeld.aan && c.rekenvoorbeeld.soort !== 'zon'
   const niet = [
     'Bouwkundig werk, zoals breken, boren door dragende muren of stucwerk',
     'Aanpassingen aan de installatie die niet in deze offerte staan; die bespreken wij altijd eerst met u',
     c.noodstroom.stand !== 'inbegrepen' && 'Noodstroomvoorziening, tenzij u die als optie kiest',
-    'Het dynamische energiecontract: dat sluit u zelf af bij een energieleverancier',
+    dynamisch && 'Het dynamische energiecontract: dat sluit u zelf af bij een energieleverancier',
   ].filter(Boolean) as string[]
   return (
     <>

@@ -38,6 +38,13 @@ export type BatterijConfig = {
   schouw_fotos: Foto[]
   rekenvoorbeeld: {
     aan: boolean
+    /**
+     * dynamisch: laden en leveren op prijsverschillen (dynamisch contract, twee blokken).
+     * zon: eigen zonnestroom van overdag 's avonds zelf gebruiken (vast contract). Gebruikt
+     * alleen blok 2: laad2 = vergoeding voor teruglevering, lever2 = uitgespaarde inkoopprijs,
+     * kwh2 = kWh per dag; één cyclus per dag.
+     */
+    soort: RekenSoort
     laad1: number | null
     lever1: number | null
     laad2: number | null
@@ -156,12 +163,14 @@ export function leesPubliekProduct(r: any): PubliekProduct | null {
   }
 }
 
+export type RekenSoort = 'dynamisch' | 'zon'
+
 export const LEGE_BATTERIJ: BatterijConfig = {
   omvormer_id: null, module_id: null, modules: null,
   aanvraag: '', aansluiting: '', jaarverbruik_kwh: null, zonnepanelen: null, advies: '',
   omslag_foto: null, schouw_fotos: [],
   rekenvoorbeeld: {
-    aan: false, laad1: null, lever1: null, laad2: null, lever2: null,
+    aan: false, soort: 'dynamisch', laad1: null, lever1: null, laad2: null, lever2: null,
     cycli_per_dag: null, dagen_per_jaar: null, kwh1: null, kwh2: null,
     opbrengst_jaar_hand: null, terugverdien_hand: null,
   },
@@ -190,6 +199,7 @@ export function leesBatterij(v: unknown): BatterijConfig | null {
     schouw_fotos: (Array.isArray(b.schouw_fotos) ? b.schouw_fotos : []).map(leesFoto).filter(Boolean).slice(0, 4) as Foto[],
     rekenvoorbeeld: {
       aan: !!rv.aan,
+      soort: rv.soort === 'zon' ? 'zon' : 'dynamisch',
       laad1: pos(rv.laad1, 10), lever1: pos(rv.lever1, 10),
       laad2: pos(rv.laad2, 10), lever2: pos(rv.lever2, 10),
       cycli_per_dag: pos(rv.cycli_per_dag, 10),
@@ -267,6 +277,7 @@ export type Rekenvoorbeeld = {
   blokken: [Blok | null, Blok | null]
   cycliPerDag: number
   dagenPerJaar: number
+  soort: RekenSoort
   perDag: number
   perJaarBerekend: number
   perJaar: number
@@ -287,16 +298,19 @@ export function berekenRekenvoorbeeld(c: BatterijConfig, s: Systeem): Rekenvoorb
     if (!kwh || laad === null || lever === null) return null
     return { kwh, laad, lever, verschil: rond(lever - laad, 4), opbrengst: rond(kwh * (lever - laad)) }
   }
-  const blokken: [Blok | null, Blok | null] = [blok(rv.kwh1, rv.laad1, rv.lever1), blok(rv.kwh2, rv.laad2, rv.lever2)]
+  const zon = rv.soort === 'zon'
+  const blokken: [Blok | null, Blok | null] = zon
+    ? [null, blok(rv.kwh2, rv.laad2, rv.lever2)]
+    : [blok(rv.kwh1, rv.laad1, rv.lever1), blok(rv.kwh2, rv.laad2, rv.lever2)]
   const gevuld = blokken.filter(Boolean) as Blok[]
   if (gevuld.length === 0) return null
-  const cycli = rv.cycli_per_dag ?? gevuld.length
+  const cycli = zon ? 1 : rv.cycli_per_dag ?? gevuld.length
   const dagen = rv.dagen_per_jaar ?? 365
   const gemiddeld = gevuld.reduce((t, b) => t + b.opbrengst, 0) / gevuld.length
   const perDag = rond(gemiddeld * cycli)
   const perJaarBerekend = Math.round(perDag * dagen)
   return {
-    blokken, cycliPerDag: cycli, dagenPerJaar: dagen, perDag,
+    blokken, cycliPerDag: cycli, dagenPerJaar: dagen, perDag, soort: zon ? 'zon' : 'dynamisch',
     perJaarBerekend,
     perJaar: rv.opbrengst_jaar_hand ?? perJaarBerekend,
     handmatig: rv.opbrengst_jaar_hand !== null,
