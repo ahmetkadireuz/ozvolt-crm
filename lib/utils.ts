@@ -6,6 +6,10 @@ export type RegelItem = {
   btw: number
   /** Bewuste bedragcorrectie (meer-/minderwerk) op een voorschot- of eindfactuur; telt niet mee in de 50/50-controle */
   correctie?: boolean
+  /** Intern (offertes): gekozen product uit de productlijst — nooit naar klant, PDF, mail of Moneybird */
+  product_id?: number
+  /** Intern (offertes): inkoopprijs ex btw op het moment van toevoegen — alleen voor de eigenaar */
+  inkoop_ex?: number
 }
 
 /** Correctieregel van "Bedrag aanpassen (meer-/minderwerk)" op een gesplitste factuur. */
