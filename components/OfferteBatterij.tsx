@@ -796,21 +796,29 @@ export function BatterijInbegrepen({ c }: { c: BatterijConfig }) {
       </div>
       {c.btw.aan && (
         <>
-          <h3 className="od-mono od-sub">Btw-teruggaaf</h3>
+          <h3 className="od-mono od-sub">Mogelijke btw-teruggaaf</h3>
           <div className="od-btw">
             <p>
-              Levert uw thuisbatterij stroom terug aan het net, dan kunt u onder voorwaarden de btw op de aanschaf en
-              installatie terugvragen. U meldt zich daarvoor als ondernemer aan bij de Belastingdienst. Of dat voor u kan en
-              hoeveel u terugkrijgt, hangt af van uw situatie: onder meer uw energiecontract, hoeveel stroom u zelf gebruikt en
-              of u de kleineondernemersregeling gebruikt. Over het deel dat u zelf gebruikt, betaalt u btw terug.
+              In bepaalde situaties kunt u de btw op de aanschaf en installatie van een thuisbatterij terugvragen. Dit kan alleen
+              als u de batterij gebruikt voor de in- en verkoop van stroom en voldoet aan de voorwaarden van de Belastingdienst. Zo
+              zijn onder meer een geschikt energiemanagementsysteem (EMS), een dynamisch energiecontract en een vergoeding voor
+              teruggeleverde stroom vereist. Ook moeten de factuur en het energiecontract op uw naam staan. Deelname aan de KOR kan
+              gevolgen hebben voor uw recht op btw-aftrek.
             </p>
             <p>
-              <strong>U bent zelf verantwoordelijk voor het aanvragen en terugvragen van de btw.</strong> Ozvolt Elektrotechniek
-              doet dit niet voor u en is niet aansprakelijk als de Belastingdienst de btw niet of maar gedeeltelijk teruggeeft.
+              Als u btw terugvraagt, kunnen daar verplichtingen bij horen, zoals btw-aangifte doen en btw betalen over de ontvangen
+              vergoeding en het privégebruik van de batterij. Of u recht hebt op teruggaaf en hoeveel u kunt terugvragen, hangt af van
+              uw persoonlijke situatie en de regels die voor u gelden.
             </p>
             <p>
-              <strong>{c.btw.teruggaaf ? `Het bedrag van ${formatEuro(c.btw.teruggaaf)} in deze offerte is indicatief en zonder garantie.` : 'Bedragen zijn indicatief en zonder garantie.'}</strong>{' '}
-              Dit is geen fiscaal advies. Laat uw situatie nakijken door een belastingadviseur of de Belastingdienst.
+              <strong>U bent zelf verantwoordelijk voor uw aangifte en een eventuele aanvraag van btw-teruggaaf.</strong> Ozvolt
+              Elektrotechniek verzorgt deze niet en kan niet garanderen dat de Belastingdienst btw teruggeeft. Dit is geen fiscaal advies.
+            </p>
+            <p>
+              <strong>{c.btw.teruggaaf
+                ? `Het bedrag van ${formatEuro(c.btw.teruggaaf)} is een indicatieve berekening op basis van aannames en is geen gegarandeerde teruggaaf.`
+                : 'Bedragen zijn indicatieve berekeningen op basis van aannames en geen gegarandeerde teruggaaf.'}</strong>{' '}
+              Laat uw situatie vooraf beoordelen door een belastingadviseur of de Belastingdienst.
             </p>
           </div>
         </>
