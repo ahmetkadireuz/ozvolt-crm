@@ -12,6 +12,7 @@ import { betaalProvider } from '@/lib/betalen'
 import { demoKlantStatus } from '@/lib/demo'
 import { tikkieAan, tikkieOmgeving, ensureTikkieKolommen } from '@/lib/tikkie'
 import Icon from '@/components/Icon'
+import SubTabs, { CIJFERS_TABS } from '@/components/SubTabs'
 
 export const metadata: Metadata = { title: 'Boekhouding' }
 
@@ -81,6 +82,7 @@ export default async function BoekhoudingPage() {
 
   return (
     <div>
+      <SubTabs tabs={CIJFERS_TABS} label="Boekhouding & cijfers" />
       <div className="topbar">
         <div>
           <h1 className="page-title">Boekhouding</h1>

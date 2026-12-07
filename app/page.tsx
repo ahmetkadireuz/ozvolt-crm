@@ -3,263 +3,148 @@ export const revalidate = 0
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { formatEuro } from '@/lib/db'
-import { getDashboardData } from '@/lib/dashboard-cache'
-import StatusBadge from '@/components/StatusBadge'
+import { getVandaagData, type TeDoenSoort } from '@/lib/dashboard-cache'
+import NieuwKnop from '@/components/NieuwKnop'
 import Icon from '@/components/Icon'
 
-export const metadata: Metadata = { title: 'Overzicht' }
+export const metadata: Metadata = { title: 'Vandaag' }
 
-function timeAgo(dt: string) {
-  const diff = Math.floor((Date.now() - new Date(dt).getTime()) / 1000)
-  if (diff < 60)    return 'zojuist'
-  if (diff < 3600)  return `${Math.round(diff / 60)}m geleden`
-  if (diff < 86400) return `${Math.round(diff / 3600)}u geleden`
-  return `${Math.round(diff / 86400)}d geleden`
+// Startscherm "Vandaag": wat staat er vandaag, wat moet er gebeuren. Bewust géén bedragen
+// (die staan op Boekhouding & cijfers, /cijfers).
+
+const NAAM = 'Ahmet'
+const TZ = 'Europe/Amsterdam'
+
+function begroeting(nu: Date) {
+  const uur = Number(new Intl.DateTimeFormat('nl-NL', { hour: 'numeric', hour12: false, timeZone: TZ }).format(nu))
+  if (uur >= 5 && uur < 12) return 'Goedemorgen'
+  if (uur >= 12 && uur < 18) return 'Goedemiddag'
+  return 'Goedenavond'
 }
 
-export default async function Dashboard() {
-  const { stats, geldStats, nieuweKlussen, agendaVandaag, openFacturen, recenteOffertes, teLaatFacturen } = await getDashboardData()
+function tijd(dt: string) {
+  return new Date(dt).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', timeZone: TZ })
+}
 
-  const s = stats[0]
-  const g = geldStats[0]
+function geleden(dt: string) {
+  const s = Math.floor((Date.now() - new Date(dt).getTime()) / 1000)
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min geleden`
+  if (s < 86400) { const u = Math.round(s / 3600); return `${u} uur geleden` }
+  const d = Math.round(s / 86400)
+  return d === 1 ? 'gisteren' : `${d} dagen geleden`
+}
 
-  function totaalFactuur(f: any) {
-    const sub = f.regels.reduce((acc: number, r: any) => acc + Number(r.aantal) * Number(r.prijs), 0)
-    return sub * (1 + f.btw_pct / 100)
-  }
-  function totaalOfferte(o: any) {
-    const sub = o.regels.reduce((acc: number, r: any) => acc + Number(r.aantal) * Number(r.prijs), 0)
-    // korting_pct bevat een bedrag in euro's (zie RegelEditor), geen percentage
-    return Math.max(0, sub - Number(o.korting_pct ?? 0)) * (1 + o.btw_pct / 100)
-  }
+const BRON: Record<string, string> = { contact: 'website', website: 'website', whatsapp: 'WhatsApp', mail: 'mail', email: 'mail', telefoon: 'telefoon', handmatig: 'handmatig' }
 
-  const omzetTrend = Number(g.omzet_vorige_maand) > 0
-    ? Math.round(((Number(g.omzet_maand) - Number(g.omzet_vorige_maand)) / Number(g.omzet_vorige_maand)) * 100)
-    : null
+const CHIP: Record<TeDoenSoort, string> = {
+  te_laat: 'chip-rood', aanvraag: 'chip-blauw', factuur: 'chip-blauw', inkoop: 'chip-groen', verloopt: 'chip-amber', offerte: 'chip-amber',
+}
 
+export default async function Vandaag() {
+  const { tellers, teDoen, agenda, aanvragen } = await getVandaagData()
   const nu = new Date()
-  const maandNaam = nu.toLocaleDateString('nl-NL', { month: 'long' })
+  const datum = nu.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ })
+  const datumKop = datum.charAt(0).toUpperCase() + datum.slice(1)
 
-  const hasActies =
-    nieuweKlussen.length > 0 || teLaatFacturen.length > 0 || recenteOffertes.length > 0
+  const tegels = [
+    { label: 'Afspraken vandaag', waarde: tellers.afspraken, href: '#agenda' },
+    { label: 'Te doen', waarde: tellers.teDoen, href: '#te-doen' },
+    { label: 'Lopende projecten', waarde: tellers.lopend, href: '/klussen' },
+    { label: 'Nieuwe aanvragen', waarde: tellers.nieuw, href: '/klussen?status=nieuw' },
+  ]
 
   return (
-    <div>
-      <div className="topbar">
+    <div className="vandaag">
+      <header className="vd-kop">
         <div>
-          <h1 className="page-title">Overzicht</h1>
-          <p className="page-sub">
-            {nu.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-          </p>
+          <div className="vd-datum">{datumKop}</div>
+          <h1 className="vd-titel">{begroeting(nu)}, {NAAM}</h1>
         </div>
-        <Link href="/klussen/nieuw" className="btn btn-primary">
-          <Icon name="plus" size={16} />
-          Nieuw project
-        </Link>
-      </div>
+        <NieuwKnop />
+      </header>
 
-      {/* ── Actiestrook: wat moet je nu doen ── */}
-      {hasActies && (
-        <div className="card" style={{ marginBottom: 18 }}>
-          <div className="section-label" style={{ marginBottom: 14 }}>
-            <Icon name="sparkles" size={14} /> Vandaag op te pakken
-          </div>
+      <section aria-label="Kort overzicht" className="vd-tegels">
+        {tegels.map(t => (
+          <Link key={t.label} href={t.href} className="vd-tegel">
+            <span className="vd-tegel-label">{t.label}</span>
+            <span className="vd-tegel-waarde">{t.waarde}</span>
+          </Link>
+        ))}
+      </section>
 
-          {/* Nieuwe aanvragen */}
-          {nieuweKlussen.map((k: any) => (
-            <Link key={`nw-${k.id}`} href={`/klussen/${k.id}`} className="action-row">
-              <span className="action-row-icon blue">
-                <Icon name="briefcase" size={18} />
-              </span>
-              <div className="action-row-body">
-                <div className="action-row-title">{k.klant_naam}</div>
-                <div className="action-row-meta">
-                  {k.type_werk || 'Nieuwe aanvraag'}{k.locatie ? ` · ${k.locatie}` : ''} · via {k.bron || 'handmatig'}
-                </div>
-              </div>
-              <div className="action-row-side">{timeAgo(k.aangemaakt_op)}</div>
-            </Link>
-          ))}
-
-          {/* Te late facturen */}
-          {teLaatFacturen.map((f: any) => (
-            <Link key={`tl-${f.id}`} href={`/facturen/${f.id}`} className="action-row">
-              <span className="action-row-icon red">
-                <Icon name="receipt" size={18} />
-              </span>
-              <div className="action-row-body">
-                <div className="action-row-title">{f.klant_naam} · {f.factuurnummer}</div>
-                <div className="action-row-meta">Factuur is verlopen · stuur een herinnering</div>
-              </div>
-              <div className="action-row-side">Te laat</div>
-            </Link>
-          ))}
-
-          {/* Open offertes */}
-          {recenteOffertes.slice(0, 2).map((o: any) => (
-            <Link key={`of-${o.id}`} href={`/offertes/${o.id}`} className="action-row">
-              <span className="action-row-icon purple">
-                <Icon name="file-text" size={18} />
-              </span>
-              <div className="action-row-body">
-                <div className="action-row-title">{o.klant_naam}</div>
-                <div className="action-row-meta">
-                  Offerte OZVT-{String(o.offertenummer).padStart(4,'0')} · wacht op reactie
-                </div>
-              </div>
-              <div className="action-row-side">{formatEuro(totaalOfferte(o))}</div>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {/* ── Geld-statistieken (Moneybird-rust) ── */}
-      <div className="stat-grid">
-        <Link href="/facturen?status=betaald" className="stat-link">
-          <div className="stat-card">
-            <div className="stat-label"><span className="stat-dot green" /> Omzet {maandNaam}</div>
-            <div className="stat-value">{formatEuro(Number(g.omzet_maand))}</div>
-            {omzetTrend !== null
-              ? <div className="stat-sub" style={{ color: omzetTrend >= 0 ? 'var(--green)' : 'var(--red)' }}>
-                  {omzetTrend >= 0 ? '↑' : '↓'} {Math.abs(omzetTrend)}% vs vorige maand
-                </div>
-              : <div className="stat-sub">Betaalde facturen</div>}
-          </div>
-        </Link>
-
-        <Link href="/offertes" className="stat-link">
-          <div className="stat-card">
-            <div className="stat-label"><span className="stat-dot purple" /> Open offertes</div>
-            <div className="stat-value">{formatEuro(Number(g.offertes_waarde))}</div>
-            <div className="stat-sub">{s.offertes_open} offerte{s.offertes_open !== 1 ? 's' : ''} uitstaand</div>
-          </div>
-        </Link>
-
-        <Link href="/facturen" className="stat-link">
-          <div className="stat-card">
-            <div className="stat-label"><span className="stat-dot orange" /> Open facturen</div>
-            <div className="stat-value">{formatEuro(Number(g.facturen_open_waarde))}</div>
-            <div className="stat-sub">{s.facturen_open} {s.facturen_open === 1 ? 'factuur' : 'facturen'} open</div>
-          </div>
-        </Link>
-
-        <Link href="/facturen?status=te_laat" className="stat-link">
-          <div className="stat-card">
-            <div className="stat-label"><span className={`stat-dot ${s.te_laat > 0 ? 'red' : 'green'}`} /> Te laat</div>
-            <div className="stat-value" style={{ color: s.te_laat > 0 ? 'var(--red)' : 'var(--text-soft)' }}>
-              {s.te_laat > 0 ? formatEuro(Number(g.te_laat_waarde)) : '—'}
-            </div>
-            <div className="stat-sub" style={{ color: s.te_laat > 0 ? 'var(--red)' : 'var(--text-mute)' }}>
-              {s.te_laat > 0 ? `${s.te_laat} ${s.te_laat === 1 ? 'factuur' : 'facturen'} verlopen` : 'Alles op tijd'}
-            </div>
-          </div>
-        </Link>
-      </div>
-
-      {/* ── Onderaan: twee kolommen ── */}
-      <div className="detail-grid">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Open facturen */}
-          <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div className="section-label" style={{ margin: 0 }}>
-                <Icon name="receipt" size={14} /> Openstaande facturen
-              </div>
-              <Link href="/facturen" className="btn-link" style={{ fontSize: '.76rem' }}>Alle facturen →</Link>
-            </div>
-            {openFacturen.length === 0 ? (
-              <p className="text-muted" style={{ fontSize: '.84rem', margin: 0 }}>Geen openstaande facturen.</p>
-            ) : openFacturen.map((f: any) => (
-              <Link key={f.id} href={`/facturen/${f.id}`} style={{ display: 'block', textDecoration: 'none', padding: '10px 0', borderBottom: '1px solid var(--line-soft)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: '.86rem', color: 'var(--navy)' }}>{f.klant_naam}</div>
-                    <div style={{ fontSize: '.74rem', color: 'var(--text-mute)' }}>{f.factuurnummer} · {new Date(f.factuurdatum).toLocaleDateString('nl-NL')}</div>
+      <div className="vd-kolommen">
+        <section id="te-doen" aria-labelledby="te-doen-kop" className="vd-kaart vd-te-doen">
+          <h2 id="te-doen-kop" className="vd-kaart-kop">Te doen</h2>
+          {teDoen.length === 0 ? (
+            <p className="vd-leeg">
+              <Icon name="check-circle" size={18} /> Niets dringends. Alles is bij.
+            </p>
+          ) : (
+            <ul className="vd-lijst">
+              {teDoen.map(i => (
+                <li key={i.sleutel} className="vd-actie">
+                  <span className={`vd-chip ${CHIP[i.soort]}`}>{i.label}</span>
+                  <div className="vd-actie-tekst">
+                    <div className="vd-actie-titel">{i.titel}</div>
+                    <div className="vd-actie-uitleg">{i.uitleg}</div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 700, fontSize: '.88rem', color: f.status === 'te_laat' ? 'var(--red)' : 'var(--navy)' }}>
-                      {formatEuro(totaalFactuur(f))}
-                    </div>
-                    <StatusBadge status={f.status} />
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-
-          {/* Open offertes (alleen tonen als er meer zijn dan in actiestrook) */}
-          {recenteOffertes.length > 2 && (
-            <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div className="section-label" style={{ margin: 0 }}>
-                  <Icon name="file-text" size={14} /> Andere open offertes
-                </div>
-                <Link href="/offertes" className="btn-link" style={{ fontSize: '.76rem' }}>Alle offertes →</Link>
-              </div>
-              {recenteOffertes.slice(2).map((o: any) => (
-                <Link key={o.id} href={`/offertes/${o.id}`} style={{ display: 'block', textDecoration: 'none', padding: '10px 0', borderBottom: '1px solid var(--line-soft)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: '.86rem', color: 'var(--navy)' }}>{o.klant_naam}</div>
-                      <div style={{ fontSize: '.74rem', color: 'var(--text-mute)' }}>OZVT-{String(o.offertenummer).padStart(4,'0')} · {new Date(o.datum).toLocaleDateString('nl-NL')}</div>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontWeight: 700, fontSize: '.88rem', color: 'var(--purple)' }}>{formatEuro(totaalOfferte(o))}</div>
-                      <StatusBadge status={o.status} />
-                    </div>
-                  </div>
-                </Link>
+                  <Link href={i.href} className="vd-actie-knop">{i.knop}</Link>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Agenda vandaag */}
-          <div className="card">
-            <div className="section-label">
-              <Icon name="calendar" size={14} /> Agenda vandaag
+        <div className="vd-zij">
+          <section id="agenda" aria-labelledby="agenda-kop" className="vd-kaart">
+            <div className="vd-kaart-kopregel">
+              <h2 id="agenda-kop" className="vd-kaart-kop">Agenda</h2>
+              <Link href="/agenda" className="vd-meer">Hele agenda</Link>
             </div>
-            {agendaVandaag.length === 0 ? (
-              <p className="text-muted" style={{ fontSize: '.82rem', margin: '0 0 12px' }}>Geen afspraken vandaag.</p>
-            ) : agendaVandaag.map((a: any) => (
-              <div key={a.id} style={{ display: 'flex', gap: 10, marginBottom: 10, alignItems: 'flex-start' }}>
-                <div style={{ width: 3, borderRadius: 4, background: 'var(--accent)', flexShrink: 0, marginTop: 4, alignSelf: 'stretch', minHeight: 24 }} />
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '.84rem', color: 'var(--navy)' }}>{a.titel}</div>
-                  <div style={{ fontSize: '.74rem', color: 'var(--text-mute)' }}>
-                    {new Date(a.datum_start).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}
-                    {a.klant_naam && ` · ${a.klant_naam}`}
-                  </div>
-                </div>
-              </div>
-            ))}
-            <Link href="/agenda" className="btn btn-ghost btn-sm" style={{ marginTop: 4, width: '100%', justifyContent: 'center' }}>
-              Agenda openen
-            </Link>
-          </div>
+            {agenda.length === 0 ? (
+              <p className="vd-leeg">Geen afspraken vandaag.</p>
+            ) : (
+              <ul className="vd-lijst">
+                {agenda.map((a: any) => (
+                  <li key={a.id}>
+                    <Link href={a.klus_id ? `/klussen/${a.klus_id}` : '/agenda'} className="vd-agenda-regel">
+                      <span className="vd-agenda-tijd">{tijd(a.datum_start)}</span>
+                      <span className="vd-actie-tekst">
+                        <span className="vd-actie-titel">{a.titel}</span>
+                        {(a.klant_naam || a.locatie) && (
+                          <span className="vd-actie-uitleg">{[a.klant_naam, a.locatie].filter(Boolean).join(', ')}</span>
+                        )}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-          {/* Snel-stats */}
-          <div className="card">
-            <div className="section-label">
-              <Icon name="dashboard" size={14} /> Snel overzicht
+          <section aria-labelledby="aanvragen-kop" className="vd-kaart">
+            <div className="vd-kaart-kopregel">
+              <h2 id="aanvragen-kop" className="vd-kaart-kop">Nieuwe aanvragen</h2>
+              <Link href="/klussen?status=nieuw" className="vd-meer">Alle</Link>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <Link href="/klussen?status=nieuw" style={{ display: 'flex', justifyContent: 'space-between', textDecoration: 'none', fontSize: '.86rem', padding: '6px 0' }}>
-                <span style={{ color: 'var(--text-mute)' }}>Nieuwe aanvragen</span>
-                <span style={{ fontWeight: 700, color: s.nieuw > 0 ? 'var(--accent)' : 'var(--text-soft)' }}>{s.nieuw}</span>
-              </Link>
-              <Link href="/klussen" style={{ display: 'flex', justifyContent: 'space-between', textDecoration: 'none', fontSize: '.86rem', padding: '6px 0' }}>
-                <span style={{ color: 'var(--text-mute)' }}>Lopende projecten</span>
-                <span style={{ fontWeight: 700, color: 'var(--navy)' }}>{s.open}</span>
-              </Link>
-              <Link href="/klanten" style={{ display: 'flex', justifyContent: 'space-between', textDecoration: 'none', fontSize: '.86rem', padding: '6px 0' }}>
-                <span style={{ color: 'var(--text-mute)' }}>Klanten</span>
-                <span style={{ fontWeight: 700, color: 'var(--navy)' }}>{s.klanten}</span>
-              </Link>
-            </div>
-          </div>
+            {aanvragen.length === 0 ? (
+              <p className="vd-leeg">Geen nieuwe aanvragen.</p>
+            ) : (
+              <ul className="vd-lijst">
+                {aanvragen.map((k: any) => (
+                  <li key={k.id}>
+                    <Link href={`/klussen/${k.id}`} className="vd-aanvraag">
+                      <span className="vd-actie-titel">{k.type_werk || 'Nieuwe aanvraag'}</span>
+                      <span className="vd-actie-uitleg">
+                        {[k.klant_naam, k.locatie].filter(Boolean).join(', ')}
+                        {' · '}via {BRON[String(k.bron ?? '').toLowerCase()] ?? (k.bron || 'handmatig')} · {geleden(k.aangemaakt_op)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
       </div>
     </div>

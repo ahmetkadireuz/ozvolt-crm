@@ -5,7 +5,7 @@ import { headers } from 'next/headers'
 import { Inter } from 'next/font/google'
 import localFont from 'next/font/local'
 import './globals.css'
-import { requireSession } from '@/lib/session'
+import { requireSession, type Rol } from '@/lib/session'
 import { sql } from '@/lib/db'
 import Sidebar from '@/components/Sidebar'
 import MobileFab from '@/components/MobileFab'
@@ -71,11 +71,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   let nieuwCount = 0
   let notifCount = 0
+  let rol: Rol = 'eigenaar'
 
   if (showSidebar) {
     try {
       const session = await requireSession()
       if (session) {
+        rol = session.rol ?? 'eigenaar'
         const [r1, r2] = await Promise.all([
           sql`SELECT COUNT(*)::int AS n FROM klussen WHERE status = 'nieuw'`,
           sql`SELECT COUNT(*)::int AS n FROM admin_notifications WHERE gelezen = FALSE`,
@@ -93,7 +95,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: THEMA_SCRIPT }} />
       </head>
       <body>
-        {showSidebar && <Sidebar nieuwCount={nieuwCount} notifCount={notifCount} />}
+        {showSidebar && <Sidebar nieuwCount={nieuwCount} notifCount={notifCount} rol={rol} />}
         <main className={showSidebar ? 'main-content' : ''}>
           {children}
         </main>

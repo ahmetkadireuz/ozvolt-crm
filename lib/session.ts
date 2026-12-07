@@ -1,5 +1,9 @@
 import { cookies } from 'next/headers'
 import { SignJWT, jwtVerify } from 'jose'
+import { type Rol, normaliseerRol, heeftRol } from './rollen'
+
+export type { Rol }
+export { heeftRol }
 
 const COOKIE_NAME = 'ozvolt_crm_session'
 
@@ -15,10 +19,12 @@ function getSecret(): Uint8Array {
 export type SessionData = {
   loggedIn: boolean
   user: string
+  /** Rol van de ingelogde gebruiker. Bestaande login = 'eigenaar' (ook als het veld ontbreekt). */
+  rol?: Rol
 }
 
 export async function createSession(data: SessionData) {
-  const token = await new SignJWT({ ...data })
+  const token = await new SignJWT({ ...data, rol: normaliseerRol(data.rol) })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('8h')
@@ -40,7 +46,9 @@ export async function getSession(): Promise<SessionData | null> {
     const token = cookieStore.get(COOKIE_NAME)?.value
     if (!token) return null
     const { payload } = await jwtVerify(token, getSecret())
-    return payload as unknown as SessionData
+    const sessie = payload as unknown as SessionData
+    // Oudere sessies hebben nog geen rol: dat is de eigenaar
+    return { ...sessie, rol: normaliseerRol(sessie.rol) }
   } catch {
     return null
   }
