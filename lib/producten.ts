@@ -1,4 +1,6 @@
 import { sql } from '@/lib/db'
+import { fotoUrlGeldig } from '@/lib/thuisbatterij'
+import { ALPHAESS_RENDERS } from '@/lib/alphaess-renders'
 import { CATEGORIE_WAARDEN, type ProductCategorie } from '@/lib/producten-shared'
 import { leesSpecs } from '@/lib/thuisbatterij'
 
@@ -69,6 +71,7 @@ export async function ensureProductenTabel(): Promise<void> {
     await sql`INSERT INTO producten_markeringen (sleutel) VALUES ('startlijst_v1') ON CONFLICT DO NOTHING`
   }
   await vulAlphaEssG3()
+  await vulAlphaEssFotos()
   _ensured = true
 }
 
@@ -159,6 +162,24 @@ async function vulAlphaEssG3(): Promise<void> {
   await sql`INSERT INTO producten_markeringen (sleutel) VALUES ('alphaess_g3_v1') ON CONFLICT DO NOTHING`
 }
 
+/**
+ * Officiële AlphaESS-renders (public/producten/alphaess) als productfoto, alleen als er nog
+ * geen foto is. Eenmalig (markering); een zelf geüploade foto gaat altijd voor.
+ */
+async function vulAlphaEssFotos(): Promise<void> {
+  const gedaan = await sql`SELECT 1 FROM producten_markeringen WHERE sleutel = 'alphaess_g3_fotos_v1'`
+  if (gedaan.length > 0) return
+  const fotos: [string, string, string][] = [
+    ['alphaess-smile-g3-t10', ALPHAESS_RENDERS.t10, 'AlphaESS SMILE-G3-T10 omvormer met batterijmodule'],
+    ['alphaess-smile-g3', ALPHAESS_RENDERS.bat93, 'AlphaESS SMILE-G3-BAT-9.3S batterijmodule'],
+  ]
+  for (const [seed, url, alt] of fotos) {
+    await sql`UPDATE producten SET foto_url = ${url}, foto_alt = ${alt}, bijgewerkt_op = NOW()
+              WHERE seed_sleutel = ${seed} AND COALESCE(foto_url, '') = ''`
+  }
+  await sql`INSERT INTO producten_markeringen (sleutel) VALUES ('alphaess_g3_fotos_v1') ON CONFLICT DO NOTHING`
+}
+
 /** Alle producten (ruwe rijen) met in_offerte-vlag. */
 export async function alleProducten(opts: { alleenActief?: boolean } = {}): Promise<any[]> {
   await ensureProductenTabel()
@@ -219,7 +240,7 @@ export function leesProductInvoer(body: any): { fout: string } | { waarden: Reco
   const garantie = garantieRaw === null || garantieRaw === undefined || String(garantieRaw).trim() === '' ? null : parseInt(String(garantieRaw))
   if (garantie !== null && (!Number.isFinite(garantie) || garantie < 0 || garantie > 50)) return { fout: 'Garantie (jaren) is ongeldig' }
   const fotoUrl = tekst(body?.foto_url, 1000)
-  if (fotoUrl && !/^https:\/\//i.test(fotoUrl)) return { fout: 'Ongeldige foto-link' }
+  if (fotoUrl && !fotoUrlGeldig(fotoUrl)) return { fout: 'Ongeldige foto-link' }
   const og = body?.omvormer_geintegreerd
   return {
     waarden: {

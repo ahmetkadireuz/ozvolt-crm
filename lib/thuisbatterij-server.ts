@@ -1,7 +1,8 @@
 import { sql } from '@/lib/db'
 import { ensureProductenTabel } from '@/lib/producten'
 import { STANDAARD_OMSLAG, leesInstelling } from '@/lib/instellingen'
-import { leesBatterij, leesPubliekProduct, type BatterijConfig, type Foto, type PubliekProduct } from '@/lib/thuisbatterij'
+import { berekenSysteem, leesBatterij, leesPubliekProduct, type BatterijConfig, type Foto, type PubliekProduct } from '@/lib/thuisbatterij'
+import { alphaessOmslag } from '@/lib/alphaess-renders'
 
 let _kolom = false
 /** Lazy: kolom batterij op offertes (invoer van het blok "Thuisbatterij"). */
@@ -60,6 +61,12 @@ export async function batterijVoorWeergave(o: any): Promise<BatterijConfig | nul
     }
   }
   if (!c.omslag_foto) {
+    // Bekende opstelling (AlphaESS G3): de officiële render van precies dit systeem
+    const render = alphaessOmslag(berekenSysteem(c))
+    if (render) {
+      c.standaard_omslag = render
+      return c
+    }
     try {
       const f = await leesInstelling<Foto>(STANDAARD_OMSLAG)
       if (f?.url) c.standaard_omslag = { url: f.url, alt: f.alt ?? '' }

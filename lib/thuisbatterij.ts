@@ -7,7 +7,13 @@
 
 export type NoodstroomStand = 'inbegrepen' | 'optie' | 'niet'
 
-export type Foto = { url: string; alt: string; bijschrift?: string }
+/** vrijstaand: productrender met transparante achtergrond (eigen opmaak op de omslag). */
+export type Foto = { url: string; alt: string; bijschrift?: string; vrijstaand?: boolean }
+
+/** Foto-links: https, of een eigen bestand onder /producten/ (meegeleverde productrenders). */
+export function fotoUrlGeldig(url: string): boolean {
+  return /^https:\/\//i.test(url) || /^\/producten\/[a-z0-9][a-z0-9._\/-]*$/i.test(url) && !url.includes('..')
+}
 
 /** Product zoals het op de offerte mag: geen prijzen, geen leverancier, geen notities. */
 export type PubliekProduct = {
@@ -140,7 +146,7 @@ const rond = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d
 
 function leesFoto(v: any): Foto | null {
   const url = tekst(v?.url, 1000)
-  if (!/^https:\/\//i.test(url)) return null
+  if (!fotoUrlGeldig(url)) return null
   return { url, alt: tekst(v?.alt, 200), ...(tekst(v?.bijschrift, 200) ? { bijschrift: tekst(v?.bijschrift, 200) } : {}) }
 }
 
@@ -157,7 +163,7 @@ export function leesPubliekProduct(r: any): PubliekProduct | null {
     garantie_jaren: pos(r.garantie_jaren, 100),
     omvormer_geintegreerd: typeof r.omvormer_geintegreerd === 'boolean' ? r.omvormer_geintegreerd : null,
     specs: leesSpecs(r.specs),
-    foto_url: /^https:\/\//i.test(fotoUrl) ? fotoUrl : null,
+    foto_url: fotoUrlGeldig(fotoUrl) ? fotoUrl : null,
     foto_alt: tekst(r.foto_alt, 200) || null,
     datasheet_bron: tekst(r.datasheet_bron, 200) || null,
   }
@@ -220,8 +226,9 @@ export function leesBatterij(v: unknown): BatterijConfig | null {
   if (b.snapshot && typeof b.snapshot === 'object') {
     cfg.snapshot = { omvormer: leesPubliekProduct(b.snapshot.omvormer), module: leesPubliekProduct(b.snapshot.module) }
   }
+  // Alleen door de server gezet (batterijVoorWeergave); vrijstaand = productrender
   const sf = leesFoto(b.standaard_omslag)
-  if (sf) cfg.standaard_omslag = sf
+  if (sf) cfg.standaard_omslag = b.standaard_omslag?.vrijstaand === true ? { ...sf, vrijstaand: true } : sf
   return cfg
 }
 

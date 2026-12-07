@@ -28,6 +28,25 @@ export const OD_BATTERIJ_CSS = `
             background: linear-gradient(180deg, rgba(15,24,40,.78) 0%, rgba(15,24,40,.62) 40%, rgba(15,24,40,.92) 100%),
                         linear-gradient(90deg, rgba(15,24,40,.7) 0%, rgba(15,24,40,.15) 75%); }
 
+          /* Omslag met vrijstaande productrender (transparante achtergrond) naast de tekst */
+          .od-cover-render { overflow: hidden; }
+          .od-cover-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); column-gap: 40px; }
+          /* De tekstkolom doet niet mee als blok: zo lopen de kerncijfers onder de foto door over de volle breedte */
+          .od-cover-grid > div:first-child { display: contents; }
+          .od-cover-grid > div:first-child > * { grid-column: 1; }
+          .od-cover-grid > div:first-child > .od-stats { grid-column: 1 / -1; }
+          .od-cover-product { grid-column: 2; grid-row: 1 / span 5; position: relative; display: flex; justify-content: center; align-items: flex-end; }
+          .od-cover-product::before { content: ''; position: absolute; left: 50%; bottom: -10%; width: 120%; aspect-ratio: 1; transform: translateX(-50%); z-index: 0;
+            background: radial-gradient(closest-side, rgba(142,193,240,.30), rgba(142,193,240,.08) 60%, rgba(142,193,240,0)); }
+          .od-cover-product img { position: relative; z-index: 1; display: block; width: auto; height: auto; max-width: 100%; max-height: 470px; object-fit: contain;
+            filter: drop-shadow(0 24px 30px rgba(0,0,0,.45)); }
+          @media (max-width: 860px) {
+            .od-cover-grid { grid-template-columns: 1fr; }
+            .od-cover-grid > div:first-child > .od-stats { grid-column: 1; }
+            .od-cover-product { grid-column: 1; grid-row: auto; order: -1; margin: -32px 0 12px; }
+            .od-cover-product img { max-height: 300px; }
+          }
+
           /* Sleutel-waardetabel */
           .od-tabel { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid ${LINE}; border-radius: 20px; overflow: hidden; border-spacing: 0; }
           .od-tabel caption { text-align: left; caption-side: top; color: ${ACCENT_DONKER}; font-size: 11px; padding: 0 0 12px; }
@@ -163,6 +182,10 @@ export const OD_BATTERIJ_CSS = `
             .od-batterij .od-hfd { break-before: page; page-break-before: always; margin-top: 0; }
             .od-batterij .od-hfd-slot .od-hfd { break-before: auto; page-break-before: auto; margin-top: 12mm; }
             .od-cover-foto::before { background: rgba(15,24,40,.78); }
+            .od-cover-grid { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+            .od-cover-grid > div:first-child > .od-stats { grid-column: 1 / -1; }
+            .od-cover-product { grid-column: 2; grid-row: 1 / span 5; order: 0; margin: 0; }
+            .od-cover-product img { max-height: 110mm; }
             .od-tabel tr, .od-reken-blok, .od-uitkomst, .od-kenmerk, .od-advies, .od-grafiek, .od-product, .od-cijfers, .od-fotos figure, .od-btw, .od-ns-status, .od-netto-final { break-inside: avoid; page-break-inside: avoid; }
             .od-situatie, .od-sys, .od-reken { grid-template-columns: 1fr 1fr; }
             .od-tabellen { grid-template-columns: 1fr 1fr; }

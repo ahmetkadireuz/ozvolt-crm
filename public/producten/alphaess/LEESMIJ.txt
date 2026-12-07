@@ -1,2 +1,7 @@
-Officiële productrenders AlphaESS SMILE-G3 (downloadcentrum osc.alphaess.com, land NL).
-Worden automatisch gebruikt als productfoto en omslagfoto bij AlphaESS G3-offertes.
+Officiële productrenders AlphaESS SMILE-G3 (downloadcentrum osc.alphaess.com, land Nederland,
+tab Productafbeeldingen). Bijgesneden en als WebP met transparante achtergrond opgeslagen.
+Originelen (PNG 3840x2160) staan in de Drive-map van Ozvolt.
+
+Gebruik: lib/alphaess-renders.ts
+- productfoto SMILE-G3-T10 en SMILE-G3-BAT-9.3S (als er nog geen eigen foto is)
+- omslagfoto van een AlphaESS G3-offerte, gekozen op het aantal modules (1 t/m 3)
