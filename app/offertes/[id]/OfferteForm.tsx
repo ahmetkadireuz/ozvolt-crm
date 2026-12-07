@@ -6,7 +6,6 @@ import RegelEditor from '@/components/RegelEditor'
 import WerkafsprakenEditor, { type WaItem, type Bijlage } from '@/components/WerkafsprakenEditor'
 import UitgangspuntenOptiesEditor from '@/components/UitgangspuntenOptiesEditor'
 import Icon from '@/components/Icon'
-import KlantProjectInfo from '@/components/KlantProjectInfo'
 import { parseUoItems, type UoItem } from '@/lib/uitgangspunten'
 import type { RegelItem } from '@/lib/utils'
 
@@ -83,28 +82,25 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
       {melding && !vergrendeld && (
         <div className="card" style={{ marginBottom: 16, borderLeft: '4px solid #dc2626', fontSize: '.84rem' }}>{melding}</div>
       )}
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="section-label">Gegevens</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          <KlantProjectInfo document={offerte} />
-          <div className="form-group" style={{ margin: 0 }}>
+      <div className="zk" style={{ marginBottom: 12 }} aria-label="Gegevens">
+        <div className="doc-datums">
+          <div className="form-group">
             <label className="form-label">Datum</label>
             <input className="form-ctrl" type="date" name="datum" defaultValue={offerte.datum?.slice(0, 10)} />
           </div>
-          <div className="form-group" style={{ margin: 0 }}>
+          <div className="form-group">
             <label className="form-label">Geldig tot</label>
             <input className="form-ctrl" type="date" name="geldig_tot" defaultValue={offerte.geldig_tot?.slice(0, 10)} />
           </div>
         </div>
-        <div className="form-group" style={{ marginTop: 12, marginBottom: 0 }}>
-          <label className="form-label">Notities (intern)</label>
-          <div style={{ fontSize: '.74rem', color: 'var(--text-soft)', marginBottom: 4 }}>Alleen zichtbaar voor Ozvolt</div>
-          <textarea className="form-ctrl" name="notities" defaultValue={offerte.notities ?? ''} rows={3} />
-        </div>
+        <details className="mini-meer" open={!!offerte.notities} style={{ marginTop: 8 }}>
+          <summary>{offerte.notities ? 'Interne notities (alleen voor Ozvolt)' : '+ interne notitie'}</summary>
+          <textarea className="form-ctrl" name="notities" defaultValue={offerte.notities ?? ''} rows={2} />
+        </details>
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="section-label">Regeloverzicht</div>
+      <div className="zk" style={{ marginBottom: 12 }}>
+        <h2 className="zk-kop">Regels</h2>
         <RegelEditor
           initialRegels={offerte.regels ?? []}
           kortingBedrag={Number(offerte.korting_pct)}
@@ -115,10 +111,10 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
         />
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="section-label">Uitgangspunten &amp; opties</div>
-        <div style={{ fontSize: '.78rem', color: 'var(--text-soft)', marginBottom: 12 }}>
-          Eisen/uitgangspunten van onze kant en optioneel meerwerk. Opties tellen niet mee in het totaal; de klant ziet ze alleen.
+      <details className="zk zk-meer" style={{ marginBottom: 12 }} open={uoItems.length > 0}>
+        <summary>Uitgangspunten &amp; opties{uoItems.length > 0 && <small style={{ fontWeight: 500, color: 'var(--text-soft)', marginLeft: 'auto' }}>{uoItems.length}</small>}</summary>
+        <div style={{ fontSize: '.76rem', color: 'var(--text-soft)', marginBottom: 10 }}>
+          Opties tellen niet mee in het totaal; de klant ziet ze wel.
         </div>
         <UitgangspuntenOptiesEditor
           initialItems={uoItems}
@@ -126,12 +122,12 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
           disabled={vergrendeld}
           onChange={setUoItems}
         />
-      </div>
+      </details>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="section-label">Werkafspraken</div>
-        <div style={{ fontSize: '.78rem', color: 'var(--text-soft)', marginBottom: 12 }}>
-          Wat doet Ozvolt, wat doet de klant? Voeg per punt toe wie verantwoordelijk is.
+      <details className="zk zk-meer" style={{ marginBottom: 12 }} open={waItems.length > 0}>
+        <summary>Werkafspraken{waItems.length > 0 && <small style={{ fontWeight: 500, color: 'var(--text-soft)', marginLeft: 'auto' }}>{waItems.length}</small>}</summary>
+        <div style={{ fontSize: '.76rem', color: 'var(--text-soft)', marginBottom: 10 }}>
+          Wat doet Ozvolt, wat doet de klant?
         </div>
         <WerkafsprakenEditor
           initialItems={waItems}
@@ -140,7 +136,7 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
           showBijlagen={false}
           onChange={(items, bijen) => { setWaItems(items); setBijlagen(bijen) }}
         />
-      </div>
+      </details>
 
       <div style={{ display: 'flex', gap: 10 }}>
         <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -149,7 +145,7 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
         </button>
         <button type="button" className="btn btn-ghost" disabled={saving} onClick={handlePdf}>
           <Icon name="download" size={18} />
-          {saving ? 'Opslaan…' : 'PDF bekijken'}
+          {saving ? 'Opslaan…' : 'PDF'}
         </button>
       </div>
     </form>

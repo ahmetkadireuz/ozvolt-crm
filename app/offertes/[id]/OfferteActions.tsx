@@ -152,157 +152,105 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
     router.refresh()
   }
 
+  const dt = (v: string) => new Date(v).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
+  const werkafspraakNr = (a: any) => `OZWA-${String(a.afspraaknummer).padStart(4, '0')}`
+  const soortNaam = (f: any) => f.soort === 'voorschot' ? 'Voorschotfactuur' : f.soort === 'eind' ? 'Eindfactuur' : 'Factuur'
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* Totaal */}
-      <div className="card">
-        <div className="section-label">Bedrag</div>
-        <div style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--text)', marginBottom: 4 }}>
-          {formatEuro(totalen.inclBtw)}
-        </div>
-        <div style={{ fontSize: '.78rem', color: 'var(--text-soft)' }}>incl. {Number(offerte.btw_pct)}% BTW</div>
+    <div className="doc-zij">
+      {/* Overzicht: bedrag, status, tijdlijn */}
+      <section className="zk zk-overzicht" aria-label="Overzicht">
+        <div className="zk-label">Totaal incl. {Number(offerte.btw_pct)}% btw</div>
+        <div className="zk-bedrag">{formatEuro(totalen.inclBtw)}</div>
         {Number(offerte.korting_pct) > 0 && (
-          <div style={{ fontSize: '.78rem', color: '#dc2626', marginTop: 2 }}>{formatEuro(Number(offerte.korting_pct))} korting toegepast</div>
+          <div style={{ fontSize: '.8rem', color: 'var(--text-soft)', marginTop: 4 }}>incl. {formatEuro(Number(offerte.korting_pct))} korting</div>
         )}
-      </div>
 
-      {/* Betaalplan */}
-      <div className="card">
-        <div className="section-label">Betaalplan</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {[
-            { split: false, label: 'In één keer', sub: 'Volledig bedrag na oplevering' },
-            { split: true, label: '50-50', sub: '50% bij start, 50% na oplevering' },
-          ].map(k => (
-            <button
-              key={k.label}
-              type="button"
-              onClick={() => kiesBetaalplan(k.split)}
-              className={`btn btn-sm ${is5050 === k.split ? 'btn-primary' : 'btn-ghost'}`}
-              style={{ justifyContent: 'space-between', textAlign: 'left' }}
-              disabled={planBezig || (!!planVast && is5050 !== k.split)}
-              aria-pressed={is5050 === k.split}
-            >
-              <span>{k.label} <span style={{ fontWeight: 400, opacity: .8 }}>· {k.sub}</span></span>
-              {is5050 === k.split && <Icon name="check" size={14} />}
-            </button>
-          ))}
-        </div>
-        {is5050 && totalen.inclBtw > 0 && (
-          <div style={{ fontSize: '.78rem', color: 'var(--text-2)', marginTop: 8, lineHeight: 1.6 }}>
-            Bij start: <strong>{formatEuro(termijn1)}</strong><br />
-            Na oplevering: <strong>{formatEuro(termijn2)}</strong>
-          </div>
-        )}
-        <div style={{ fontSize: '.72rem', color: 'var(--text-soft)', marginTop: 6, lineHeight: 1.5 }}>
-          {planVast
-            ? `Het betaalplan ligt vast: ${planVast}.`
-            : facturen.length > 0
-            ? 'De klant ziet het betaalplan op de offerte en de PDF. Let op: de bestaande conceptfactuur verandert niet mee; splits hem op de factuur of draai de splitsing daar terug.'
-            : 'De klant ziet het betaalplan op de offerte en de PDF. Bij 50-50 maakt "Factuur aanmaken" direct een voorschot- en een eindfactuur; de klant kan beide meteen betalen.'}
-        </div>
-      </div>
-
-      {/* Werkafspraken */}
-      <div className="card">
-        <div className="section-label">Werkafspraken</div>
-        {afspraken.length === 0 ? (
-          <div>
-            <p style={{ fontSize: '.82rem', color: 'var(--text-soft)', margin: '0 0 10px' }}>
-              Geen werkafspraken gekoppeld aan deze offerte.
-            </p>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              style={{ width: '100%', justifyContent: 'center' }}
-              onClick={maakAfspraak}
-              disabled={maakAfspraakLoading}
-            >
-              <Icon name="plus" size={16} />
-              {maakAfspraakLoading ? 'Aanmaken…' : 'Nieuw werkafspraken document'}
-            </button>
+        <hr className="zk-scheiding" />
+        <div className="zk-label" style={{ marginBottom: 6 }}>Status</div>
+        {offerte.status === 'vervangen' ? (
+          <div style={{ fontSize: '.84rem', color: 'var(--text-2)' }}>
+            Vervangen door een nieuwere versie. De klant kan deze offerte niet meer tekenen.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {afspraken.map((a: any) => (
-              <div key={a.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', background: 'var(--surface-mute)', borderRadius: 6, border: '1px solid var(--line)' }}>
-                <div>
-                  <div style={{ fontSize: '.84rem', fontWeight: 700, color: 'var(--text)' }}>
-                    OZWA-{String(a.afspraaknummer).padStart(4,'0')}
-                  </div>
-                  <div style={{ fontSize: '.72rem', color: 'var(--text-soft)' }}>
-                    {a.sent_at ? `Verstuurd ${new Date(a.sent_at).toLocaleDateString('nl-NL')}` : 'Nog niet verstuurd'}
-                  </div>
-                </div>
-                <Link href={`/afspraken/${a.id}`} className="btn btn-ghost btn-sm">
-                  Openen →
-                </Link>
-              </div>
+          <div className="seg" role="group" aria-label="Status" style={{ ['--kol' as string]: 3 }}>
+            {STATUSES.map(s => (
+              <button key={s} type="button" className="seg-knop" onClick={() => updateStatus(s)}
+                disabled={offerte.status === s} aria-pressed={offerte.status === s} title={STATUS_LABELS[s]}>
+                {s === 'geaccepteerd' ? 'Akkoord' : STATUS_LABELS[s]}
+              </button>
             ))}
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              style={{ width: '100%', justifyContent: 'center', marginTop: 4 }}
-              onClick={maakAfspraak}
-              disabled={maakAfspraakLoading}
-            >
-              <Icon name="plus" size={16} />
-              Nog een document aanmaken
-            </button>
           </div>
         )}
-      </div>
 
-      {/* Verzenden */}
-      <div className="card">
-        <div className="section-label">Verzenden</div>
-        {!offerte.klant_email && (
-          <div className="alert alert-err" style={{ fontSize: '.78rem', padding: '8px 12px' }}>Klant heeft geen e-mailadres.</div>
+        {(offerte.sent_at || offerte.geopend_op || offerte.accepted_at) && (
+          <div style={{ marginTop: 10 }}>
+            {offerte.sent_at && <div className="zk-regel"><span>Verstuurd</span><span>{dt(offerte.sent_at)}</span></div>}
+            {offerte.geopend_op && <div className="zk-regel"><span>Geopend door klant</span><span>{dt(offerte.geopend_op)}</span></div>}
+            {offerte.accepted_at && (
+              <div className="zk-regel"><span>Akkoord</span><span style={{ color: 'var(--green)' }}>{offerte.accepted_name ?? 'klant'} · {dt(offerte.accepted_at)}</span></div>
+            )}
+          </div>
         )}
+
+        <hr className="zk-scheiding" />
+        {!offerte.klant_email && <div className="zk-uitleg" style={{ marginTop: 0, marginBottom: 8, color: 'var(--red)' }}>De klant heeft geen e-mailadres.</div>}
         {afspraken.length > 0 && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '.82rem', color: 'var(--text-2)', marginBottom: 10, cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={inclAfspraak}
-              onChange={e => setInclAfspraak(e.target.checked)}
-              style={{ width: 15, height: 15 }}
-            />
-            Werkafspraken meesturen (OZWA-{String(afspraken[0].afspraaknummer).padStart(4,'0')})
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '.8rem', color: 'var(--text-2)', marginBottom: 8, cursor: 'pointer' }}>
+            <input type="checkbox" checked={inclAfspraak} onChange={e => setInclAfspraak(e.target.checked)} style={{ width: 15, height: 15 }} />
+            Werkafspraken meesturen ({werkafspraakNr(afspraken[0])})
           </label>
         )}
-        <button
-          type="button"
-          className="btn btn-primary"
-          style={{ width: '100%', justifyContent: 'center', marginBottom: 8 }}
-          onClick={versturen}
-          disabled={!offerte.klant_email}
-        >
-          <Icon name="send" size={16} />
-          {inclAfspraak ? 'Offerte + afspraken versturen' : 'E-mail versturen'}
-        </button>
-        {acceptUrl && (
-          <div style={{ borderTop: '1px solid var(--line)', paddingTop: 10, marginTop: 2 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: acceptUrl ? '1fr 1fr' : '1fr', gap: 6 }}>
+          <button type="button" className="btn btn-primary btn-sm" style={{ justifyContent: 'center' }} onClick={versturen} disabled={!offerte.klant_email}>
+            <Icon name="send" size={15} />
+            {offerte.sent_at ? 'Opnieuw mailen' : 'Mailen'}
+          </button>
+          {acceptUrl && (
             <WhatsAppKnop
               telefoon={offerte.klant_tel}
               klantNaam={offerte.klant_naam}
               offerteNr={`OZVT-${String(offerte.offertenummer).padStart(4,'0')}`}
               totaal={formatEuro(totalen.inclBtw)}
               url={acceptUrl}
-              style={{ width: '100%', justifyContent: 'center', marginBottom: 6 }}
+              label="WhatsApp"
+              className="btn btn-success btn-sm"
+              style={{ justifyContent: 'center' }}
             />
-            {!waNummer(offerte.klant_tel) && (
-              <div style={{ fontSize: '.72rem', color: 'var(--text-soft)', marginBottom: 6 }}>
-                Geen (geldig) mobiel nummer bij de klant — je kiest het contact zelf in WhatsApp.
-              </div>
-            )}
-            <div style={{ fontSize: '.72rem', color: 'var(--text-soft)', margin: '6px 0 4px' }}>Link naar klantportaal:</div>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <input className="form-ctrl" value={acceptUrl} readOnly onFocus={e => e.target.select()} style={{ fontSize: '.72rem', padding: '6px 8px' }} />
-              <button type="button" className="btn btn-ghost btn-sm" title="Kopiëren" aria-label="Link kopiëren" onClick={kopieerLink}>
-                <Icon name={linkGekopieerd ? 'check' : 'copy'} size={16} />
-              </button>
-            </div>
+          )}
+        </div>
+        <details className="mini-meer" open={!!offerte.status_notitie} style={{ marginTop: 10 }}>
+          <summary>{offerte.status_notitie ? 'Situatie / notitie' : '+ situatie / notitie'}</summary>
+          <textarea
+            value={statusNotitie}
+            onChange={e => setStatusNotitie(e.target.value)}
+            placeholder="bijv. Wachten op akkoord woningcorporatie…"
+            className="form-ctrl"
+            rows={2}
+            aria-label="Situatie / notitie (intern)"
+            style={{ width: '100%', resize: 'vertical', fontSize: '.82rem' }}
+          />
+          {statusNotitie !== (offerte.status_notitie ?? '') && (
+            <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 6, width: '100%', justifyContent: 'center' }} onClick={saveStatusNotitie}>
+              Notitie opslaan
+            </button>
+          )}
+        </details>
+      </section>
+
+      {/* Link en klantportaal: inklapbaar */}
+      <details className="zk zk-meer">
+        <summary>Link &amp; klantportaal</summary>
+        {acceptUrl && (
+          <div className="zk-rij">
+            <input className="form-ctrl" value={acceptUrl} readOnly onFocus={e => e.target.select()} aria-label="Link voor de klant" />
+            <button type="button" className="btn btn-ghost btn-sm" title="Kopiëren" aria-label="Link kopiëren" onClick={kopieerLink}>
+              <Icon name={linkGekopieerd ? 'check' : 'copy'} size={16} />
+            </button>
           </div>
+        )}
+        {acceptUrl && !waNummer(offerte.klant_tel) && (
+          <div className="zk-uitleg">Geen (geldig) mobiel nummer bij de klant — bij WhatsApp kies je het contact zelf.</div>
         )}
         <PortaalOpenKnop
           klantId={offerte.klant_id}
@@ -310,157 +258,122 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
           style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}
         />
         {offerte.status === 'concept' && (
-          <div style={{ fontSize: '.72rem', color: 'var(--text-soft)', marginTop: 4 }}>
-            Sla de offerte eerst op (met regels), dan staat hij in het klantportaal. Nu kom je op het overzicht van de klant.
-          </div>
+          <div className="zk-uitleg">Sla de offerte eerst op (met regels), dan staat hij in het klantportaal.</div>
         )}
-        {offerte.sent_at && (
-          <div style={{ fontSize: '.75rem', color: 'var(--text-soft)', marginTop: 8 }}>
-            Verzonden: {new Date(offerte.sent_at).toLocaleString('nl-NL')}
-          </div>
-        )}
-        {offerte.geopend_op && (
-          <div style={{ fontSize: '.75rem', color: 'var(--text-soft)', marginTop: 4 }}>
-            Geopend door klant: {new Date(offerte.geopend_op).toLocaleString('nl-NL')}
-          </div>
-        )}
-        {offerte.accepted_at && (
-          <div style={{ fontSize: '.75rem', color: '#16a34a', marginTop: 4, fontWeight: 600 }}>
-            ✓ Akkoord ontvangen van {offerte.accepted_name}
-          </div>
-        )}
-      </div>
+      </details>
 
-      {/* Factuur aanmaken */}
-      {facturen.length === 0 && kanFactureren && (
-        <button type="button" className="btn btn-success" style={{ width: '100%', justifyContent: 'center' }} onClick={maakFactuur} disabled={factuurBezig}>
-          <Icon name="receipt" size={16} />
-          {factuurBezig ? 'Aanmaken…' : is5050 ? 'Facturen aanmaken (voorschot + eind)' : 'Factuur aanmaken'}
-        </button>
-      )}
-      {facturen.map((f: any) => (
-        <Link key={f.id} href={`/facturen/${f.id}`} className="btn btn-ghost btn-sm" style={{ justifyContent: 'center' }}>
-          Factuur {f.factuurnummer} →
-        </Link>
-      ))}
-
-      {/* Online betaling: Tikkie staat op de factuur. Moneybird-iDEAL alleen als BETAAL_IDEAL=aan */}
-      {!idealAan && (
-        <div className="card">
-          <div className="section-label">Online betaling</div>
-          {facturen.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {facturen.map((f: any) => (
-                <Link key={f.id} href={`/facturen/${f.id}`} className="btn btn-ghost btn-sm" style={{ justifyContent: 'center' }}>
-                  <Icon name="payments" size={16} />
-                  Ga naar {f.soort === 'voorschot' ? 'voorschotfactuur' : f.soort === 'eind' ? 'eindfactuur' : 'factuur'} {f.factuurnummer}
-                  {f.status === 'betaald' ? ' ✓' : ''}
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div style={{ fontSize: '.78rem', color: 'var(--text-2)' }}>Nog geen factuur bij deze offerte.</div>
-          )}
-          <div style={{ fontSize: '.72rem', color: 'var(--text-soft)', marginTop: 6 }}>
-            De klant betaalt via de Tikkie op de factuur. Op de offerte verschijnt de betaalknop zodra de factuur is verstuurd.
-          </div>
-        </div>
-      )}
-
-      {/* Online betaallinks (via Moneybird) */}
-      {idealAan && <div className="card">
-        <div className="section-label">Online betaling</div>
-        {offerte.betaal_url ? (
-          <div style={{ marginBottom: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div>
-              <div style={{ fontSize: '.72rem', color: '#16a34a', fontWeight: 700, marginBottom: 4 }}>✓ Betaallink {offerte.betaling_50_50 ? '(termijn 1)' : ''}</div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <input className="form-ctrl" value={offerte.betaal_url} readOnly style={{ fontSize: '.72rem', padding: '6px 8px' }} />
-                <button type="button" className="btn btn-ghost btn-sm" title="Kopiëren" onClick={() => navigator.clipboard.writeText(offerte.betaal_url)}>
-                  <Icon name="copy" size={16} />
-                </button>
-              </div>
-            </div>
-            {offerte.betaling_50_50 && offerte.betaal_url_2 && (
-              <div>
-                <div style={{ fontSize: '.72rem', color: '#16a34a', fontWeight: 700, marginBottom: 4 }}>✓ Betaallink (termijn 2)</div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input className="form-ctrl" value={offerte.betaal_url_2} readOnly style={{ fontSize: '.72rem', padding: '6px 8px' }} />
-                  <button type="button" className="btn btn-ghost btn-sm" title="Kopiëren" onClick={() => navigator.clipboard.writeText(offerte.betaal_url_2)}>
-                    <Icon name="copy" size={16} />
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : null}
-        {!offerte.betaal_url && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <button type="button" className="btn btn-ghost btn-sm" style={{ width: '100%', justifyContent: 'center' }}
-              onClick={() => maakBetaallinks(false)} disabled={betaallinkLoading}>
-              <Icon name="payments" size={16} />
-              {betaallinkLoading ? 'Bezig...' : 'Betaallink — volledig bedrag'}
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" style={{ width: '100%', justifyContent: 'center' }}
-              onClick={() => maakBetaallinks(true)} disabled={betaallinkLoading}>
-              <Icon name="payments" size={16} />
-              {betaallinkLoading ? 'Bezig...' : 'Betaallink — 50% voorschot'}
-            </button>
-          </div>
-        )}
-        <div style={{ fontSize: '.72rem', color: 'var(--text-soft)', marginTop: 6 }}>
-          Maakt de factuur aan en zet hem in Moneybird; de klant betaalt via iDEAL of overschrijving.
-          {offerte.betaal_url && ' De link hoort bij de factuur hieronder — een nieuwe link is niet nodig.'}
-        </div>
-      </div>}
-
-      {/* Status */}
-      <div className="card">
-        <div className="section-label">Status</div>
-        {offerte.status === 'vervangen' ? (
-          <div style={{ fontSize: '.82rem', color: 'var(--text-2)' }}>
-            Vervangen door een nieuwere versie. De status ligt vast; de klant kan deze offerte niet meer tekenen.
-          </div>
-        ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {STATUSES.map(s => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => updateStatus(s)}
-              className={`btn btn-sm ${offerte.status === s ? 'btn-primary' : 'btn-ghost'}`}
-              style={{ justifyContent: 'space-between' }}
-              disabled={offerte.status === s}
-              aria-pressed={offerte.status === s}
-            >
-              {STATUS_LABELS[s]}
-              {offerte.status === s && <Icon name="check" size={14} />}
+      {/* Betaalplan en facturen */}
+      <section className="zk" aria-label="Factuur en betaling">
+        <h2 className="zk-kop">Factuur &amp; betaling</h2>
+        <div className="zk-label" style={{ marginBottom: 6 }}>Betaalplan</div>
+        <div className="seg" role="group" aria-label="Betaalplan">
+          {[{ split: false, label: 'In één keer' }, { split: true, label: '50 / 50' }].map(k => (
+            <button key={k.label} type="button" className="seg-knop" onClick={() => kiesBetaalplan(k.split)}
+              disabled={planBezig || is5050 === k.split || !!planVast} aria-pressed={is5050 === k.split}>
+              {k.label}
             </button>
           ))}
         </div>
+        {is5050 && totalen.inclBtw > 0 && (
+          <div style={{ marginTop: 8 }}>
+            <div className="zk-regel"><span>Bij start (50%)</span><span>{formatEuro(termijn1)}</span></div>
+            <div className="zk-regel"><span>Na oplevering (50%)</span><span>{formatEuro(termijn2)}</span></div>
+          </div>
         )}
-      </div>
+        <div className="zk-uitleg">
+          {planVast
+            ? `Het betaalplan ligt vast: ${planVast}.`
+            : facturen.length > 0
+            ? 'Let op: een bestaande conceptfactuur verandert niet mee; splits hem op de factuur of draai de splitsing daar terug.'
+            : is5050 ? '"Facturen aanmaken" maakt direct een voorschot- en een eindfactuur.' : 'De klant ziet het betaalplan op de offerte en de PDF.'}
+        </div>
 
-      {/* Status notitie */}
-      <div className="card">
-        <div className="section-label">Situatie / notitie</div>
-        <textarea
-          value={statusNotitie}
-          onChange={e => setStatusNotitie(e.target.value)}
-          placeholder="bijv. Wachten op akkoord woningcorporatie..."
-          className="form-ctrl"
-          rows={3}
-          style={{ width: '100%', resize: 'vertical', fontSize: '.82rem' }}
-        />
-        <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 6, width: '100%', justifyContent: 'center' }} onClick={saveStatusNotitie}>
-          Opslaan
+        <hr className="zk-scheiding" />
+        {facturen.length > 0 ? (
+          <div>
+            {facturen.map((f: any) => (
+              <Link key={f.id} href={`/facturen/${f.id}`} className="zk-link">
+                <strong>{soortNaam(f)} {f.factuurnummer}</strong>
+                <span className={`vd-chip ${f.status === 'betaald' ? 'chip-groen' : f.status === 'concept' ? 'chip-amber' : 'chip-blauw'}`}>{f.status}</span>
+              </Link>
+            ))}
+          </div>
+        ) : kanFactureren ? (
+          <div className="zk-knoppen">
+            <button type="button" className="btn btn-success" onClick={maakFactuur} disabled={factuurBezig}>
+              <Icon name="receipt" size={16} />
+              {factuurBezig ? 'Aanmaken…' : is5050 ? 'Facturen aanmaken (voorschot + eind)' : 'Factuur aanmaken'}
+            </button>
+          </div>
+        ) : (
+          <div style={{ fontSize: '.82rem', color: 'var(--text-soft)' }}>Nog geen factuur. Factureren kan zodra de offerte verstuurd is.</div>
+        )}
+
+        {/* Online betaallinks via Moneybird: alleen als BETAAL_IDEAL=aan */}
+        {idealAan && (
+          <>
+            <hr className="zk-scheiding" />
+            <div className="zk-label" style={{ marginBottom: 6 }}>Online betaling (Moneybird)</div>
+            {offerte.betaal_url ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="zk-rij">
+                  <input className="form-ctrl" value={offerte.betaal_url} readOnly aria-label="Betaallink termijn 1" />
+                  <button type="button" className="btn btn-ghost btn-sm" title="Kopiëren" onClick={() => navigator.clipboard.writeText(offerte.betaal_url)}>
+                    <Icon name="copy" size={16} />
+                  </button>
+                </div>
+                {offerte.betaling_50_50 && offerte.betaal_url_2 && (
+                  <div className="zk-rij">
+                    <input className="form-ctrl" value={offerte.betaal_url_2} readOnly aria-label="Betaallink termijn 2" />
+                    <button type="button" className="btn btn-ghost btn-sm" title="Kopiëren" onClick={() => navigator.clipboard.writeText(offerte.betaal_url_2)}>
+                      <Icon name="copy" size={16} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="zk-knoppen">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => maakBetaallinks(false)} disabled={betaallinkLoading}>
+                  <Icon name="payments" size={16} />
+                  {betaallinkLoading ? 'Bezig…' : 'Betaallink — volledig bedrag'}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => maakBetaallinks(true)} disabled={betaallinkLoading}>
+                  <Icon name="payments" size={16} />
+                  {betaallinkLoading ? 'Bezig…' : 'Betaallink — 50% voorschot'}
+                </button>
+              </div>
+            )}
+            <div className="zk-uitleg">Maakt de factuur aan en zet hem in Moneybird; de klant betaalt via iDEAL of overschrijving.</div>
+          </>
+        )}
+      </section>
+
+      {/* Werkafspraken */}
+      <section className="zk" aria-label="Werkafspraken">
+        <div className="zk-kop" style={{ marginBottom: afspraken.length ? 4 : 0 }}>
+          <span>Werkafspraken</span>
+          <button type="button" className="vd-meer" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', fontSize: '.8rem', fontWeight: 600 }}
+            onClick={maakAfspraak} disabled={maakAfspraakLoading}>
+            {maakAfspraakLoading ? 'Aanmaken…' : '+ nieuw'}
+          </button>
+        </div>
+        {afspraken.map((a: any) => (
+          <Link key={a.id} href={`/afspraken/${a.id}`} className="zk-link">
+            <strong>{werkafspraakNr(a)}</strong>
+            <span style={{ fontSize: '.74rem', color: 'var(--text-soft)' }}>
+              {a.sent_at ? `verstuurd ${new Date(a.sent_at).toLocaleDateString('nl-NL')}` : 'niet verstuurd'}
+            </span>
+          </Link>
+        ))}
+      </section>
+
+      <details className="zk zk-meer">
+        <summary>Meer opties</summary>
+        <button type="button" className="btn btn-danger-outline btn-sm" onClick={deleteOfferte} style={{ width: '100%', justifyContent: 'center' }}>
+          <Icon name="trash" size={16} />
+          Offerte verwijderen
         </button>
-      </div>
-
-      <button type="button" className="btn btn-danger-outline btn-sm" onClick={deleteOfferte} style={{ width: '100%', justifyContent: 'center' }}>
-        <Icon name="trash" size={16} />
-        Verwijderen
-      </button>
+      </details>
     </div>
   )
 }

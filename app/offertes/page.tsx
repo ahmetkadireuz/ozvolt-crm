@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { sql } from '@/lib/db'
 import OffertesTable from './OffertesTable'
 import Icon from '@/components/Icon'
+import { berekenTotalen, formatEuro } from '@/lib/utils'
 
 export const metadata: Metadata = { title: 'Offertes' }
 
@@ -25,12 +26,34 @@ export default async function OffertesPage({ searchParams }: { searchParams: Pro
   const filter = validStatuses.includes(status) ? status : null
 
   const offertes = filter
-    ? await sql`SELECT o.*, kt.naam AS klant_naam, kt.locatie FROM offertes o JOIN klanten kt ON kt.id = o.klant_id WHERE o.status = ${filter} ORDER BY o.datum DESC`
-    : await sql`SELECT o.*, kt.naam AS klant_naam, kt.locatie FROM offertes o JOIN klanten kt ON kt.id = o.klant_id ORDER BY o.datum DESC`
+    ? await sql`SELECT o.*, kt.naam AS klant_naam, kt.locatie, ks.type_werk AS klus_type_werk FROM offertes o JOIN klanten kt ON kt.id = o.klant_id LEFT JOIN klussen ks ON ks.id = o.klus_id WHERE o.status = ${filter} ORDER BY o.datum DESC, o.id DESC`
+    : await sql`SELECT o.*, kt.naam AS klant_naam, kt.locatie, ks.type_werk AS klus_type_werk FROM offertes o JOIN klanten kt ON kt.id = o.klant_id LEFT JOIN klussen ks ON ks.id = o.klus_id ORDER BY o.datum DESC, o.id DESC`
 
   const counts = await sql`SELECT status, COUNT(*)::int AS n FROM offertes GROUP BY status`
   const cm: Record<string, number> = { alles: 0 }
   counts.forEach((r: any) => { cm[r.status] = r.n; cm['alles'] = (cm['alles'] || 0) + r.n })
+
+  // Tegels: altijd over alle offertes, los van het filter
+  const alle = await sql`SELECT status, regels, korting_pct, btw_pct, geldig_tot, accepted_at FROM offertes WHERE status <> 'vervangen'`
+  const nu = new Date()
+  const over7 = new Date(nu.getTime() + 7 * 864e5)
+  const jaarStart = new Date(nu.getFullYear(), 0, 1)
+  let wacht = 0, wachtN = 0, akkoordJaar = 0, akkoordN = 0, verlooptN = 0, conceptN = 0
+  for (const o of alle as any[]) {
+    const bedrag = berekenTotalen(Array.isArray(o.regels) ? o.regels : [], Number(o.korting_pct ?? 0), Number(o.btw_pct ?? 21)).inclBtw
+    if (o.status === 'concept') conceptN++
+    if (o.status === 'gestuurd') {
+      wacht += bedrag; wachtN++
+      if (o.geldig_tot && new Date(o.geldig_tot) <= over7) verlooptN++
+    }
+    if ((o.status === 'geaccepteerd' || o.accepted_at) && o.accepted_at && new Date(o.accepted_at) >= jaarStart) { akkoordJaar += bedrag; akkoordN++ }
+  }
+  const tegels = [
+    { label: `Wacht op akkoord (${wachtN})`, waarde: formatEuro(wacht), href: '/offertes?status=gestuurd', rood: false },
+    { label: 'Verloopt binnen 7 dagen', waarde: String(verlooptN), href: '/offertes?status=gestuurd', rood: verlooptN > 0 },
+    { label: `Akkoord dit jaar (${akkoordN})`, waarde: formatEuro(akkoordJaar), href: '/offertes?status=geaccepteerd', rood: false },
+    { label: 'Concepten', waarde: String(conceptN), href: '/offertes?status=concept', rood: false },
+  ]
 
   return (
     <div>
@@ -44,6 +67,15 @@ export default async function OffertesPage({ searchParams }: { searchParams: Pro
           Nieuwe offerte
         </Link>
       </div>
+
+      <section aria-label="Kort overzicht" className="vd-tegels lijst-tegels">
+        {tegels.map(t => (
+          <Link key={t.label} href={t.href} className={`vd-tegel${t.rood ? ' tegel-rood' : ''}`}>
+            <span className="vd-tegel-label">{t.label}</span>
+            <span className="vd-tegel-waarde">{t.waarde}</span>
+          </Link>
+        ))}
+      </section>
 
       <div className="toolbar">
         <div className="filter-tabs">

@@ -24,6 +24,8 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
     initialRegels.length > 0 ? initialRegels : [{ omschrijving: '', beschrijving: '', aantal: 1, prijs: 0, btw: 21 }]
   )
   const [korting, setKorting] = useState(kortingBedrag)
+  // Toelichting per regel alleen tonen als die gevuld is of als je erop klikt
+  const [toelichtingOpen, setToelichtingOpen] = useState<Set<number>>(new Set())
   const [btw, setBtw] = useState(btwPct)
   // Prijs als string bewaren zodat invoer niet vastloopt op leading zero
   const [prijsInput, setPrijsInput] = useState<string[]>(
@@ -103,6 +105,7 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
 
   function removeRegel(index: number) {
     if (regels.length === 1) return
+    setToelichtingOpen(new Set())
     const updated = regels.filter((_, i) => i !== index)
     setRegels(updated)
     setPrijsInput(prijsInput.filter((_, i) => i !== index))
@@ -128,7 +131,7 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
       </div>
 
       {regels.map((regel, i) => (
-        <div key={i} style={{ marginBottom: 10, background: 'var(--surface-mute)', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px' }}>
+        <div key={i} style={{ marginBottom: 8, background: 'var(--surface-mute)', border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px' }}>
           {/* Rij 1: omschrijving + aantal + prijs + btw + delete */}
           <div className="regel-grid">
             <input
@@ -187,7 +190,8 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
             </button>
           </div>
 
-          {/* Rij 2: extra beschrijving — multiline, auto-groeiend (Shift+Enter voor nieuwe regel) */}
+          {/* Rij 2: extra beschrijving — alleen als gevuld of aangeklikt (Shift+Enter voor nieuwe regel) */}
+          {(regel.beschrijving || toelichtingOpen.has(i)) ? (
           <div style={{ marginTop: 6 }}>
             <textarea
               className="form-ctrl"
@@ -209,6 +213,12 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
               style={{ minHeight: 36, padding: '6px 10px', fontSize: '.8rem', color: 'var(--text-2)', background: 'var(--surface)', borderStyle: 'dashed', fontStyle: 'italic', resize: 'none', overflow: 'hidden', lineHeight: 1.5, width: '100%', boxSizing: 'border-box', fontFamily: 'inherit' }}
             />
           </div>
+          ) : (
+            <button type="button" onClick={() => setToelichtingOpen(prev => new Set(prev).add(i))}
+              style={{ background: 'none', border: 'none', padding: '4px 0 0', fontFamily: 'inherit', fontSize: '.74rem', fontWeight: 600, color: 'var(--accent)', cursor: 'pointer' }}>
+              + toelichting
+            </button>
+          )}
 
           {regel.product_id != null && (
             <div style={{ fontSize: '.7rem', color: 'var(--text-soft)', marginTop: 4 }}>
