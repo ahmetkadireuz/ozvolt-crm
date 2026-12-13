@@ -147,6 +147,7 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
           onChange={(r, k, b) => { setRegels(r); setKortingPct(k); setBtwPct(b) }}
           productKiezer
           toonMarge={eigenaar}
+          vergrendeld={vergrendeld}
         />
       </div>
 
