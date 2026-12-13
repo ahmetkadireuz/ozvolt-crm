@@ -15,11 +15,13 @@ interface Props {
   productKiezer?: boolean
   /** Regel "Inkoop / marge" over de productregels (alleen eigenaar) */
   toonMarge?: boolean
+  /** Vergrendeld (bijv. getekende offerte): volgorde kan niet worden aangepast */
+  vergrendeld?: boolean
 }
 
 const productNaam = (p: Product) => [p.merk, p.model, p.variant].filter(Boolean).join(' ')
 
-export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btwPct = 21, onChange, productKiezer = false, toonMarge = false }: Props) {
+export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btwPct = 21, onChange, productKiezer = false, toonMarge = false, vergrendeld = false }: Props) {
   const [regels, setRegels] = useState<RegelItem[]>(
     initialRegels.length > 0 ? initialRegels : [{ omschrijving: '', beschrijving: '', aantal: 1, prijs: 0, btw: 21 }]
   )
@@ -112,6 +114,29 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
     onChange?.(updated, korting, btw)
   }
 
+  // Regel omhoog (-1) of omlaag (+1) verplaatsen: wisselt met de buurregel, inclusief prijs-invoer en open toelichting
+  function moveRegel(index: number, richting: -1 | 1) {
+    if (vergrendeld) return
+    const doel = index + richting
+    if (doel < 0 || doel >= regels.length) return
+    const wissel = <T,>(lijst: T[]) => {
+      const kopie = [...lijst]
+      ;[kopie[index], kopie[doel]] = [kopie[doel], kopie[index]]
+      return kopie
+    }
+    const updated = wissel(regels)
+    setRegels(updated)
+    setPrijsInput(wissel(prijsInput))
+    setToelichtingOpen(prev => {
+      const next = new Set(prev)
+      next.delete(index); next.delete(doel)
+      if (prev.has(index)) next.add(doel)
+      if (prev.has(doel)) next.add(index)
+      return next
+    })
+    onChange?.(updated, korting, btw)
+  }
+
   const totalen = berekenTotalen(regels, korting, btw)
   const marge = toonMarge ? margeOverRegels(regels) : null
 
@@ -178,8 +203,18 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
                 <option value={21}>21%</option>
               </select>
             </label>
+            <div className="regel-del" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0 }}>
+            {regels.length > 1 && !vergrendeld && (
+              <button
+                type="button"
+                onClick={() => moveRegel(i, -1)}
+                disabled={i === 0}
+                aria-label="Regel omhoog"
+                title="Regel omhoog"
+                style={{ background: 'none', border: 'none', cursor: i === 0 ? 'not-allowed' : 'pointer', color: 'var(--text-soft)', padding: '0 4px', lineHeight: 1, fontSize: '.7rem', opacity: i === 0 ? .3 : 1 }}
+              >▲</button>
+            )}
             <button
-              className="regel-del"
               type="button"
               onClick={() => removeRegel(i)}
               disabled={regels.length === 1}
@@ -188,6 +223,17 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
             >
               <Icon name="trash" size={18} />
             </button>
+            {regels.length > 1 && !vergrendeld && (
+              <button
+                type="button"
+                onClick={() => moveRegel(i, 1)}
+                disabled={i === regels.length - 1}
+                aria-label="Regel omlaag"
+                title="Regel omlaag"
+                style={{ background: 'none', border: 'none', cursor: i === regels.length - 1 ? 'not-allowed' : 'pointer', color: 'var(--text-soft)', padding: '0 4px', lineHeight: 1, fontSize: '.7rem', opacity: i === regels.length - 1 ? .3 : 1 }}
+              >▼</button>
+            )}
+            </div>
           </div>
 
           {/* Rij 2: extra beschrijving — alleen als gevuld of aangeklikt (Shift+Enter voor nieuwe regel) */}
