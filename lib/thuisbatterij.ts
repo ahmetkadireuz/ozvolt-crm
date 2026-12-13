@@ -83,7 +83,7 @@ export type SpecVeld = {
   label: string
   eenheid?: string
   /** Voor welke categorieën het veld in het productformulier staat */
-  voor: ('thuisbatterij' | 'omvormer')[]
+  voor: ('thuisbatterij' | 'omvormer' | 'laadpaal')[]
   hint?: string
 }
 
@@ -105,6 +105,14 @@ export const SPEC_VELDEN: SpecVeld[] = [
   { sleutel: 'ip_klasse', label: 'Beschermingsklasse', voor: ['thuisbatterij', 'omvormer'], hint: 'bv. IP65' },
   { sleutel: 'temperatuur', label: 'Werktemperatuur', voor: ['thuisbatterij', 'omvormer'], hint: 'bv. −10 tot 50 °C' },
   { sleutel: 'communicatie', label: 'Communicatie', voor: ['thuisbatterij', 'omvormer'], hint: 'bv. wifi, ethernet' },
+  // Laadpalen (offertepagina: lib/laadpaal.ts en components/OfferteLaadpaal.tsx); garantie staat in garantie_jaren
+  { sleutel: 'laad_kw', label: 'Max. laadvermogen', eenheid: 'kW', voor: ['laadpaal'], hint: 'bv. 22' },
+  { sleutel: 'laad_fasen', label: 'Fasen', voor: ['laadpaal'], hint: 'bv. 1- of 3-fase, automatisch schakelen' },
+  { sleutel: 'laad_aansluiting', label: 'Aansluiting', voor: ['laadpaal'], hint: 'bv. Type 2-contactdoos of vaste kabel' },
+  { sleutel: 'mid_meter', label: 'MID-meter', voor: ['laadpaal'], hint: 'ja of nee' },
+  { sleutel: 'rfid', label: 'RFID', voor: ['laadpaal'], hint: 'ja of nee' },
+  { sleutel: 'connectiviteit', label: 'Connectiviteit', voor: ['laadpaal'], hint: 'bv. 4G, wifi, OCPP' },
+  { sleutel: 'bescherming', label: 'Beschermingsgraad', voor: ['laadpaal'], hint: 'bv. IP54 / IK10' },
 ]
 
 export const SPEC_SLEUTELS = SPEC_VELDEN.map(v => v.sleutel)

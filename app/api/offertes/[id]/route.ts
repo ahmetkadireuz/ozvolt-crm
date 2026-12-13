@@ -6,6 +6,7 @@ import { ensureUoKolom } from '@/lib/offerte-sjablonen'
 import { parseUoItems } from '@/lib/uitgangspunten'
 import { bewaarInkoopInRegels, rolUitSessie } from '@/lib/producten-shared'
 import { batterijVoorOpslaan, ensureBatterijKolom } from '@/lib/thuisbatterij-server'
+import { legLaadpaalVast } from '@/lib/laadpaal-server'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireSession()
@@ -28,6 +29,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (cur[0]?.status === 'vervangen' && body.status !== 'vervangen') {
       return NextResponse.json({ error: 'Deze offerte is vervangen door een nieuwere versie.' }, { status: 409 })
     }
+    // Handmatig op geaccepteerd: laadpaalgegevens vastleggen zoals bij tekenen door de klant
+    if (body.status === 'geaccepteerd') await legLaadpaalVast(offerteId)
     // Alleen status: de notitie blijft staan (een statusknop wiste hem eerder)
     if (body.status_notitie === undefined) {
       await sql`UPDATE offertes SET status = ${body.status}, bijgewerkt_op = NOW() WHERE id = ${offerteId}`

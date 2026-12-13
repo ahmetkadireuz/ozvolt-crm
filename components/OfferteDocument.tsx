@@ -17,6 +17,8 @@ import {
 import {
   batterijIngevuld, berekenRekenvoorbeeld, berekenSysteem, fmtGetal, fmtKwh, leesBatterij, nettoInvestering,
 } from '@/lib/thuisbatterij'
+import { HfdLaadpaal, laadvermogen } from '@/components/OfferteLaadpaal'
+import { laadpaalNaam, laadpaalOmslag, leesLaadpaal } from '@/lib/laadpaal'
 
 // Offerte zoals de klant hem ziet. Gedeeld door de publieke link (/offerte/<token>)
 // en het klantportaal (/klant/offerte/<id>), zodat beide er precies hetzelfde uitzien.
@@ -473,6 +475,8 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   const systeem = volledig ? berekenSysteem(volledig) : null
   const herkend = thuisbatterij(regels, uoItems)
   const batterij = volledig ? { merk: systeem?.merk || herkend?.merk || null } : herkend
+  // Laadpaal uit de productlijst met foto (o.laadpaal, door de server gezet). Een thuisbatterij gaat altijd voor.
+  const laadpaal = batterij ? null : leesLaadpaal(o.laadpaal)?.product ?? null
   const fmtDatum = (d: any) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Amsterdam' })
   const datum = o.datum ? fmtDatum(o.datum) : null
   const geldigTot = o.geldig_tot ? fmtDatum(o.geldig_tot) : null
@@ -500,7 +504,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   const toonSituatie = uitgangspunten.length > 0
   const rv = volledig && systeem && volledig.rekenvoorbeeld.aan ? berekenRekenvoorbeeld(volledig, systeem) : null
   const netto = volledig ? nettoInvestering(volledig, totalen.inclBtw) : null
-  const fotoOmslag = volledig ? omslagFoto(volledig) : null
+  const fotoOmslag = volledig ? omslagFoto(volledig) : laadpaal ? laadpaalOmslag(laadpaal) : null
   const renderOmslag = !!fotoOmslag?.vrijstaand
   const sysTekst = systeem ? systeemTekst(systeem) : ''
   const toonInvestering = regels.length > 0 || opties.length > 0
@@ -513,6 +517,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
     (volledig.aansluiting || systeem.fasen) && { k: 'Aansluiting', v: volledig.aansluiting || systeem.fasen },
     noodstroomLabel(volledig) && { k: 'Noodstroom', v: noodstroomLabel(volledig) },
   ] : [
+    laadpaal && laadvermogen(laadpaal) && { k: 'Laadvermogen', v: laadvermogen(laadpaal)! },
     heeftBedrag && { k: `Totaal incl. ${btwPct}% btw`, v: formatEuro(totalen.inclBtw) },
     o.geldig_tot && { k: 'Geldig tot', v: new Date(o.geldig_tot).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Amsterdam' }).replace('.', '') },
   ]).filter(Boolean) as { k: string; v: string }[]
@@ -531,7 +536,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
 
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: OD_CSS + OD_OFFERTE_CSS + (volledig ? OD_BATTERIJ_CSS : '') }} />
+      <style dangerouslySetInnerHTML={{ __html: OD_CSS + OD_OFFERTE_CSS + (volledig || laadpaal ? OD_BATTERIJ_CSS : '') }} />
       <div className={`od od-o${volledig ? ' od-batterij' : ''}`}>
 
         {/* Omslag */}
@@ -547,11 +552,11 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
 
             <div className={renderOmslag ? 'od-cover-grid' : undefined}>
             <div>
-              <div className="od-mono od-cover-boven">Persoonlijke offerte{batterij ? ' · Thuisbatterij' : ''}</div>
+              <div className="od-mono od-cover-boven">Persoonlijke offerte{batterij ? ' · Thuisbatterij' : laadpaal ? ' · Laadpaal' : ''}</div>
               <h1 className="od-cover-titel">
-                {batterij ? 'Uw thuisbatterij' : omslagTitel(regels)}
+                {batterij ? 'Uw thuisbatterij' : laadpaal ? 'Uw laadpaal' : omslagTitel(regels)}
                 <br />
-                <span>{batterij?.merk ? `van ${batterij.merk}` : klantNaam ? `voor ${klantNaam}` : offerteNr}</span>
+                <span>{batterij?.merk ? `van ${batterij.merk}` : laadpaal ? laadpaalNaam(laadpaal) : klantNaam ? `voor ${klantNaam}` : offerteNr}</span>
               </h1>
               <p className="od-cover-tekst">{coverTekst}</p>
 
@@ -610,6 +615,9 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
             </div>
           </Hoofdstuk>
         )}
+
+        {/* Laadpaal: specificaties uit de datasheet */}
+        {laadpaal && <HfdLaadpaal nr={volgende()} p={laadpaal} />}
 
         {/* Uw situatie: de uitgangspunten waarop de offerte is gebaseerd */}
         {volledig && systeem && (
