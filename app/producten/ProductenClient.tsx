@@ -188,12 +188,13 @@ export default function ProductenClient({ producten, eigenaar }: { producten: Pr
         <textarea className="form-ctrl" rows={2} value={form.omschrijving} onChange={e => zet('omschrijving', e.target.value)}
           placeholder="Deze tekst komt op de offerteregel" style={{ fontFamily: 'inherit', resize: 'vertical' }} />
       </div>
-      {(form.categorie === 'thuisbatterij' || form.categorie === 'omvormer') && (
+      {(form.categorie === 'thuisbatterij' || form.categorie === 'omvormer' || form.categorie === 'laadpaal') && (
         <details className="mini-meer" open={Object.keys(form.specs).length > 0 || !!form.foto} style={{ marginBottom: 16 }}>
           <summary>Specificaties en productfoto voor de offertepagina</summary>
           <div style={{ fontSize: '.76rem', color: 'var(--text-soft)', margin: '6px 0 10px' }}>
-            Alleen overnemen uit de officiële datasheet van de fabrikant. De klant ziet deze gegevens op een thuisbatterij-offerte; een leeg veld komt er niet op.
+            Alleen overnemen uit de officiële datasheet van de fabrikant. De klant ziet deze gegevens op een {form.categorie === 'laadpaal' ? 'laadpaal' : 'thuisbatterij'}-offerte; een leeg veld komt er niet op.
             {form.categorie === 'thuisbatterij' && ' Capaciteit en garantie staan hierboven; vul de waarden per module in.'}
+            {form.categorie === 'laadpaal' && ' Garantie staat hierboven. Met een foto krijgt een offerte met deze laadpaal (via "Product toevoegen") een omslag met de foto en een blok met de specificaties. Een png met transparante achtergrond staat vrijstaand op de omslag; een jpg vult de omslag als foto.'}
           </div>
           <div className="pr-form-grid">
             {SPEC_VELDEN.filter(v => v.voor.includes(form.categorie as any)).map(v => (
@@ -207,7 +208,7 @@ export default function ProductenClient({ producten, eigenaar }: { producten: Pr
           <div className="form-group">
             <label className="form-label">Bron van de specificaties</label>
             <input className="form-ctrl" value={form.datasheet_bron} maxLength={200} onChange={e => zet('datasheet_bron', e.target.value)}
-              placeholder="bv. AlphaESS datasheet SMILE-G3, versie 1.2, 2025" />
+              placeholder={form.categorie === 'laadpaal' ? 'bv. Zaptec Go 2 datasheet, 2025' : 'bv. AlphaESS datasheet SMILE-G3, versie 1.2, 2025'} />
           </div>
           <FotoKiezer
             waarde={form.foto}

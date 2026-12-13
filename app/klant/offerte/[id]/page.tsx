@@ -12,6 +12,7 @@ import SignForm from '@/components/OfferteSignForm'
 import OfferteGeopendMelder from '@/components/OfferteGeopendMelder'
 import { offerteFonts } from '@/lib/offerte-fonts'
 import { batterijVoorWeergave } from '@/lib/thuisbatterij-server'
+import { laadpaalVoorWeergave } from '@/lib/laadpaal-server'
 import { batterijIngevuld } from '@/lib/thuisbatterij'
 import OffertePdfKnop from '@/components/OffertePdfKnop'
 import crypto from 'crypto'
@@ -38,6 +39,8 @@ export default async function KlantOffertePagina({ params }: { params: Promise<{
   }
   // Thuisbatterij: actuele productgegevens en standaard omslagfoto (alleen publieke velden)
   o.batterij = await batterijVoorWeergave(o)
+  // Laadpaal uit de productlijst (foto + specificaties); na tekenen de vastgelegde gegevens
+  o.laadpaal = await laadpaalVoorWeergave(o)
   const totalen = offerteTotalen(o)
   // Token/klantsessie is hierboven al gecontroleerd: alleen dan de Tikkie-links bepalen
   const isGeaccepteerd = !!o.accepted_at || o.status === 'geaccepteerd'

@@ -12,7 +12,8 @@ export async function ensureBatterijKolom(): Promise<void> {
   _kolom = true
 }
 
-async function publiekeProducten(ids: number[]): Promise<Map<number, PubliekProduct>> {
+/** Publieke productgegevens per id (ook gebruikt door lib/laadpaal-server.ts). */
+export async function publiekeProducten(ids: number[]): Promise<Map<number, PubliekProduct>> {
   const uniek = Array.from(new Set(ids.filter(Boolean)))
   const uit = new Map<number, PubliekProduct>()
   if (uniek.length === 0) return uit

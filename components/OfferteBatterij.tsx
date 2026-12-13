@@ -204,16 +204,16 @@ export const OD_BATTERIJ_CSS = `
 
 const kw = (n: number) => `${fmtGetal(n, 1)} kW`
 const jaren = (n: number) => `${fmtGetal(n, 1)} jaar`
-const metEenheid = (v: string | undefined, eenheid?: string) => {
+export const metEenheid = (v: string | undefined, eenheid?: string) => {
   if (!v) return null
   return eenheid && !v.toLowerCase().includes(eenheid.toLowerCase()) ? `${v} ${eenheid}` : v
 }
 const euroRond = (n: number) => formatEuro(Math.round(n)).replace(/,00$/, '')
 
-type Rij = [string, ReactNode]
-const rijen = (r: (Rij | null | false | undefined | '' | 0)[]) => r.filter((x): x is Rij => !!x && x[1] !== null && x[1] !== '' && x[1] !== undefined)
+export type Rij = [string, ReactNode]
+export const rijen = (r: (Rij | null | false | undefined | '' | 0)[]) => r.filter((x): x is Rij => !!x && x[1] !== null && x[1] !== '' && x[1] !== undefined)
 
-function Tabel({ titel, rijen: rs }: { titel?: string; rijen: Rij[] }) {
+export function Tabel({ titel, rijen: rs }: { titel?: string; rijen: Rij[] }) {
   if (rs.length === 0) return null
   return (
     <div>
@@ -231,7 +231,7 @@ function Tabel({ titel, rijen: rs }: { titel?: string; rijen: Rij[] }) {
 
 function Indicatief() { return <span className="od-ind">indicatief</span> }
 
-function ProductFoto({ p, className }: { p: PubliekProduct | null; className?: string }) {
+export function ProductFoto({ p, className }: { p: PubliekProduct | null; className?: string }) {
   if (!p?.foto_url) return null
   return (
     <figure className={`od-product${className ? ` ${className}` : ''}`}>
