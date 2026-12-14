@@ -4,8 +4,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
 import Icon from '@/components/Icon'
-import Logo, { Bars } from '@/components/Logo'
-import BedrijfFooter from '@/components/BedrijfFooter'
+import { BEDRIJF_INFO, OPENBARE_PAGINAS } from '@/lib/bedrijf'
 import './login.css'
 
 export const metadata: Metadata = {
@@ -29,21 +28,18 @@ export default async function LoginPage({
 
   return (
     <div className="lg">
-      {/* Linker paneel — alleen het logo (bewust geen tekst over het systeem) */}
-      <aside className="lg-merk">
-        <Bars variant="neg" thickness={34} gap={26} className="lg-deco" />
+      <main className="lg-midden">
+        <div className="lg-kaart">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo-transparant.png"
+            alt="Ozvolt Elektrotechniek"
+            width={1108}
+            height={291}
+            className="lg-logo"
+          />
 
-        <div className="lg-merk-logo">
-          <Logo size={56} variant="neg" />
-        </div>
-      </aside>
-
-      {/* Rechter paneel — inlogformulier */}
-      <main className="lg-form-paneel">
-        <div className="lg-form-wrap">
-          <div className="lg-mobiel-logo"><Logo size={36} variant="pos" /></div>
-
-          <h1 className="lg-welkom">Inloggen</h1>
+          <h1 className="lg-titel">Inloggen</h1>
 
           {error && (
             <div className="lg-fout" role="alert">
@@ -82,8 +78,17 @@ export default async function LoginPage({
             <a href="mailto:info@ozvoltelektro.nl">info@ozvoltelektro.nl</a>
           </p>
         </div>
-        <BedrijfFooter style={{ paddingTop: 28 }} />
       </main>
+
+      {/* Kale linkregel; de volledige bedrijfsgegevens staan op de gelinkte pagina's */}
+      <footer className="lg-voet">
+        <span>{BEDRIJF_INFO.naam}</span>
+        <nav aria-label="Juridische informatie">
+          {OPENBARE_PAGINAS.map(p => (
+            <a key={p.href} href={p.href}>{p.label}</a>
+          ))}
+        </nav>
+      </footer>
     </div>
   )
 }
