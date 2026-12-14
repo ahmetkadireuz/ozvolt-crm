@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error('[offerte geopend notificatie]', err)
   }
-  await stuurPushMelding({ titel, bericht: 'De klant bekijkt de offerte nu.', link: `/offertes/${o.id}` })
+  await stuurPushMelding({ titel, bericht: 'De klant bekijkt de offerte nu.', link: `/offertes/${o.id}`, soort: 'offerte_geopend' })
 
   return NextResponse.json({ ok: true })
 }

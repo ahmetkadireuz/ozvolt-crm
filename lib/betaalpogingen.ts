@@ -3,6 +3,8 @@ import { sql } from '@/lib/db'
 import { betaalProvider } from '@/lib/betalen'
 import { ensureFactuurKolommen } from '@/lib/facturen'
 import { factuurBedragCenten } from '@/lib/tikkie'
+import { meld } from '@/lib/melding'
+import { meldFactuurBetaald } from '@/lib/betaal-melding'
 import {
   raboAan, raboOmgeving, maakRaboOrder, haalRaboOrder, handtekeningKlopt,
   type RaboOrderResultaat,
@@ -174,7 +176,8 @@ export async function startBetaling(token: string): Promise<{ redirectUrl: strin
       const melding = err instanceof Error ? err.message : String(err)
       await sql`UPDATE betaalpogingen SET status = 'mislukt', fout = ${melding.slice(0, 500)}, afgerond_op = NOW() WHERE id = ${poging.id}`
       console.error('[rabo order]', f.factuurnummer, melding)
-      await meldBeheerder('rabo_fout', `Rabo-betaling niet gestart: ${f.factuurnummer}`, `De klant kon niet online betalen: ${melding}`, f.id, true)
+      await meldBeheerder('rabo_fout', `Rabo-betaling niet gestart: ${f.factuurnummer}`, `De klant kon niet online betalen: ${melding}`, f.id, true,
+        { titel: '⚠️ Betaling mislukt', bericht: `${await factuurKort(f.id)} · de klant kon niet online betalen` })
       return { fout: 'Online betalen lukt nu even niet. Probeer het later opnieuw of maak het bedrag over.' }
     }
   }
@@ -185,7 +188,9 @@ export async function startBetaling(token: string): Promise<{ redirectUrl: strin
 
 const euro = (c: number) => `€ ${(c / 100).toFixed(2).replace('.', ',')}`
 
-async function meldBeheerder(type: string, titel: string, bericht: string, factuurId: number, eenPerDag = false) {
+// Betaalprobleem: belletje + push (niet vaker dan het belletje; eenPerDag blijft gelden). Nooit bij demo.
+async function meldBeheerder(type: string, titel: string, bericht: string, factuurId: number, eenPerDag = false,
+  push?: { titel: string; bericht: string }) {
   try {
     if (eenPerDag) {
       const al = await sql`
@@ -193,8 +198,27 @@ async function meldBeheerder(type: string, titel: string, bericht: string, factu
       `
       if (al[0]) return
     }
-    await sql`INSERT INTO admin_notifications (type, titel, bericht, link) VALUES (${type}, ${titel}, ${bericht}, ${`/facturen/${factuurId}`})`
+    let demo = false
+    if (push) {
+      const d = await sql`
+        SELECT COALESCE((to_jsonb(f) ->> 'is_demo')::boolean, false) OR COALESCE((to_jsonb(k) ->> 'is_demo')::boolean, false) AS demo
+        FROM facturen f LEFT JOIN klanten k ON k.id = f.klant_id WHERE f.id = ${factuurId}
+      `
+      demo = !!d[0]?.demo
+    }
+    await meld({
+      type, titel, bericht, link: `/facturen/${factuurId}`,
+      push: push && !demo ? 'betaalprobleem' : false,
+      pushTitel: push?.titel, pushBericht: push?.bericht,
+    })
   } catch { /* melding is bijzaak */ }
+}
+
+async function factuurKort(factuurId: number): Promise<string> {
+  try {
+    const r = await sql`SELECT f.factuurnummer, k.naam FROM facturen f LEFT JOIN klanten k ON k.id = f.klant_id WHERE f.id = ${factuurId}`
+    return r[0] ? `${r[0].factuurnummer} · ${r[0].naam ?? 'onbekende klant'}` : `factuur ${factuurId}`
+  } catch { return `factuur ${factuurId}` }
 }
 
 const STATUS_NAAR: Record<string, string> = {
@@ -241,8 +265,10 @@ export async function verwerkUitkomst(p: {
         SELECT (SELECT COUNT(*)::int FROM p) AS poging, (SELECT factuurnummer FROM f LIMIT 1) AS factuurnummer
       `
       if (r[0]?.factuurnummer) {
-        await meldBeheerder('offerte_akkoord', 'Factuur betaald via iDEAL | Wero',
-          `Factuur ${r[0].factuurnummer} is betaald via Rabo Smart Pay (${euro(Number(poging.bedrag_centen))}) en bijgewerkt in het CRM.`, poging.factuur_id)
+        await meldFactuurBetaald(Number(poging.factuur_id), 'iDEAL | Wero', {
+          titel: 'Factuur betaald via iDEAL | Wero',
+          bericht: `Factuur ${r[0].factuurnummer} is betaald via Rabo Smart Pay (${euro(Number(poging.bedrag_centen))}) en bijgewerkt in het CRM.`,
+        })
         return `betaald: ${r[0].factuurnummer}`
       }
       return r[0]?.poging ? `poging betaald (factuur stond al op betaald)` : 'al verwerkt'
@@ -257,7 +283,8 @@ export async function verwerkUitkomst(p: {
     if (r[0]) {
       await meldBeheerder('rabo_afwijkend', `Betaling wijkt af: ${f?.factuurnummer ?? `factuur ${poging.factuur_id}`}`,
         `Via Rabo Smart Pay is ${p.betaaldCenten != null ? euro(p.betaaldCenten) : 'een onbekend bedrag'}${p.valuta && p.valuta !== 'EUR' ? ` (${p.valuta})` : ''} betaald voor deze poging van ${euro(Number(poging.bedrag_centen))}, maar de factuur staat nu op ${huidig >= 0 ? euro(huidig) : 'onbekend'}. De factuur is NIET automatisch op betaald gezet: controleer de betaling en zet hem zelf op betaald of betaal het verschil terug.`,
-        poging.factuur_id)
+        poging.factuur_id, false,
+        { titel: '⚠️ Betaling wijkt af', bericht: `${await factuurKort(poging.factuur_id)} · ${p.betaaldCenten != null ? euro(p.betaaldCenten) : 'onbekend bedrag'} betaald, factuur staat op ${huidig >= 0 ? euro(huidig) : 'onbekend'}. Niet op betaald gezet.` })
     }
     return `afwijkend: poging ${poging.id}`
   }

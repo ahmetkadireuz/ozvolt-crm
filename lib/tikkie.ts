@@ -1,5 +1,6 @@
 import { sql, berekenTotalen } from '@/lib/db'
 import { offerteNummer } from '@/lib/facturen'
+import { meldFactuurBetaald } from '@/lib/betaal-melding'
 
 /**
  * Tikkie wordt uitgefaseerd: er worden GEEN nieuwe Tikkies meer gemaakt (niet bij versturen,
@@ -329,6 +330,7 @@ export async function verwerkTikkieBetaling(token: string): Promise<{ factuurId:
         RETURNING id
       `
       if (bijgewerkt[0] && f.status !== 'betaald') {
+        await meldFactuurBetaald(Number(f.id), 'Tikkie')
         if (betaaldCenten > nodig) {
           // Meer betaald dan de factuur (bv. via een oude Tikkie van vóór een bedragwijziging):
           // de factuur is voldaan, maar dit mag niet stil gebeuren: het verschil moet terug.
