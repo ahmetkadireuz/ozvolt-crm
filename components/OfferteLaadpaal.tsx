@@ -25,7 +25,7 @@ export function HfdLaadpaal({ nr, p }: { nr: number; p: PubliekProduct }) {
   const kw = getal(s.laad_kw)
   const cijfers = ([
     kw !== null && { k: 'Laadvermogen tot', v: fmtGetal(kw, 1), e: 'kW' },
-    p.garantie_jaren !== null && { k: 'Garantie', v: fmtGetal(p.garantie_jaren, 0), e: 'jaar' },
+    p.garantie_jaren !== null && { k: 'Fabrieksgarantie', v: fmtGetal(p.garantie_jaren, 0), e: 'jaar' },
   ].filter(Boolean) as { k: string; v: string; e: string }[])
 
   const specs = rijen([
