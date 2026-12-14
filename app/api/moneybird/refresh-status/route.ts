@@ -3,6 +3,7 @@ import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { mbHaalFactuur } from '@/lib/moneybird'
 import { ensureTikkieKolommen, tikkieAan, verwerkTikkieBetaling } from '@/lib/tikkie'
+import { meldFactuurBetaald } from '@/lib/betaal-melding'
 
 export async function POST(req: NextRequest) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -48,6 +49,8 @@ export async function POST(req: NextRequest) {
 
     if (statusVeranderd) {
       await sql`UPDATE facturen SET status = ${nieuweStatus}, bijgewerkt_op = NOW() WHERE id = ${factuur.id}`
+      // Moneybird zegt betaald (bankkoppeling): push, max. één per factuur
+      if (nieuweStatus === 'betaald') await meldFactuurBetaald(Number(factuur.id), 'overschrijving')
     }
 
     return NextResponse.json({

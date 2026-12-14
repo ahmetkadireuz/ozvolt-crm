@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { legLaadpaalVast } from '@/lib/laadpaal-server'
 import { sql, berekenTotalen, formatEuro } from '@/lib/db'
+import { meld } from '@/lib/melding'
 import { sendMail, offerteBevestigingMailHtml } from '@/lib/mail'
 import { offerteBetaling } from '@/lib/offerte-betalen'
 
@@ -15,6 +16,7 @@ export async function POST(req: NextRequest) {
   const rows = await sql`
     SELECT o.id, o.status, o.accepted_at, o.klant_id, o.offertenummer, o.regels, o.korting_pct, o.btw_pct, o.accept_token,
            o.betaling_50_50, o.betaal_url, o.betaal_url_2, o.datum,
+           COALESCE((to_jsonb(o) ->> 'is_demo')::boolean, false) OR COALESCE((to_jsonb(k) ->> 'is_demo')::boolean, false) AS is_demo,
            k.naam AS klant_naam, k.email AS klant_email, k.telefoon AS klant_telefoon, k.type AS klant_type
     FROM offertes o JOIN klanten k ON k.id = o.klant_id
     WHERE o.accept_token = ${token}
@@ -53,16 +55,16 @@ export async function POST(req: NextRequest) {
   const offerteNr = `OZVT-${String(offerte.offertenummer).padStart(4, '0')}`
   const siteUrl = process.env.SITE_URL ?? 'https://portaal.ozvoltelektro.nl'
 
-  // Notificatie aanmaken zodat admin direct ziet dat offerte getekend is
-  await sql`
-    INSERT INTO admin_notifications (type, titel, bericht, link)
-    VALUES (
-      'offerte_geaccepteerd',
-      ${`✅ ${offerte.klant_naam} heeft offerte ${offerteNr} geaccepteerd`},
-      ${`Ondertekend door: ${naam}${email ? ` (${email})` : ''}`},
-      ${`/offertes/${offerte.id}`}
-    )
-  `
+  // Notificatie (belletje) + push naar de telefoon; push nooit bij demo
+  await meld({
+    type: 'offerte_geaccepteerd',
+    titel: `✅ ${offerte.klant_naam} heeft offerte ${offerteNr} geaccepteerd`,
+    bericht: `Ondertekend door: ${naam}${email ? ` (${email})` : ''}`,
+    link: `/offertes/${offerte.id}`,
+    push: offerte.is_demo ? false : 'offerte_geaccepteerd',
+    pushTitel: '✅ Offerte geaccepteerd',
+    pushBericht: `${offerteNr} · ${offerte.klant_naam} · ${formatEuro(totalen.inclBtw)}`,
+  })
 
   // Betaalknoppen: Tikkie van de factuur bij deze offerte (token is hierboven gecontroleerd).
   // Bestaat er nog geen verstuurde factuur, dan ziet de klant "U ontvangt de factuur binnenkort".

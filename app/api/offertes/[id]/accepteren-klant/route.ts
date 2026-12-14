@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { legLaadpaalVast } from '@/lib/laadpaal-server'
 import { sql, berekenTotalen, formatEuro } from '@/lib/db'
+import { meld } from '@/lib/melding'
 import { sendMail, offerteBevestigingMailHtml } from '@/lib/mail'
 import { getKlantSessie } from '@/lib/klant-sessie'
 
@@ -20,6 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const rows = await sql`
     SELECT o.id, o.status, o.accepted_at, o.klant_id, o.offertenummer, o.regels,
            o.korting_pct, o.btw_pct,
+           COALESCE((to_jsonb(o) ->> 'is_demo')::boolean, false) OR COALESCE((to_jsonb(k) ->> 'is_demo')::boolean, false) AS is_demo,
            k.naam AS klant_naam, k.email AS klant_email
     FROM offertes o JOIN klanten k ON k.id = o.klant_id
     WHERE o.id = ${offerteId} AND o.klant_id = ${klantId}
@@ -58,15 +60,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const offerteNr = `OZVT-${String(offerte.offertenummer).padStart(4, '0')}`
   const siteUrl = process.env.SITE_URL ?? 'https://portaal.ozvoltelektro.nl'
 
-  await sql`
-    INSERT INTO admin_notifications (type, titel, bericht, link)
-    VALUES (
-      'offerte_geaccepteerd',
-      ${`✅ ${offerte.klant_naam} heeft offerte ${offerteNr} geaccepteerd`},
-      ${`Ondertekend via klantportaal door: ${naam}`},
-      ${`/offertes/${offerte.id}`}
-    )
-  `
+  // Notificatie (belletje) + push naar de telefoon; push nooit bij demo
+  await meld({
+    type: 'offerte_geaccepteerd',
+    titel: `✅ ${offerte.klant_naam} heeft offerte ${offerteNr} geaccepteerd`,
+    bericht: `Ondertekend via klantportaal door: ${naam}`,
+    link: `/offertes/${offerte.id}`,
+    push: offerte.is_demo ? false : 'offerte_geaccepteerd',
+    pushTitel: '✅ Offerte geaccepteerd',
+    pushBericht: `${offerteNr} · ${offerte.klant_naam} · ${formatEuro(totalen.inclBtw)}`,
+  })
 
   // Bevestiging naar Ozvolt
   try {

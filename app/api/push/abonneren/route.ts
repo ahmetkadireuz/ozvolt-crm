@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   }
   const apparaat = (req.headers.get('user-agent') ?? '').slice(0, 255) || null
   await bewaarAbonnement(subscription, apparaat)
-  if (test) await stuurPushMelding({ titel: '🔔 Meldingen staan aan', bericht: 'Je krijgt nu een melding als een klant een offerte opent.', link: '/notificaties' })
+  if (test) await stuurPushMelding({ titel: test === 'handmatig' ? '🔔 Testmelding' : '🔔 Meldingen staan aan', bericht: 'Zo ziet een pushmelding van het CRM eruit.', link: '/notificaties' })
   return NextResponse.json({ ok: true })
 }
 
