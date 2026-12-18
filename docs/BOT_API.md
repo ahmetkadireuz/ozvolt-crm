@@ -85,9 +85,11 @@ Per offerte: `id`, `offertenummer`, `titel`, `status`, `datum`, `klant_id`, `kla
 
 ### `GET /api/bot/offertes/[id]`
 Kopgegevens (`status_notitie`, `geldig_tot`, `verstuurd_op`, `geaccepteerd_op`, `geaccepteerd_door`, `notities_intern`), `regels` (omschrijving, beschrijving, aantal, `prijs_ex_btw`, `btw_tarief`, `regeltotaal_ex_btw`), `uitgangspunten`, `opties` (`meerprijs_ex_btw`), `betaalplan` (`volledig` of `50/50` met termijnen), `totalen`, `klant`, `project`.
+`klant`: `id`, `naam` (bij zakelijk de bedrijfsnaam), `plaats` (volledige adresregel, zoals voorheen), `type` (`Particulier`/`Zakelijk`), `adres` (straat + huisnummer), `postcode`, `woonplaats`, `contactpersoon`, `kvk_nummer`, `btw_nummer`, `email`, `telefoon`. Lege velden zijn `null`.
 
 ### `GET /api/bot/klanten`
-Filters: `zoek` (naam, plaats), `limit`. Per klant: `id`, `naam`, `plaats`, `type`, `offerte_ids`.
+Filters: `zoek` (naam, plaats, contactpersoon, KvK-nummer), `limit`. Per klant: `id`, `naam`, `plaats` (volledige adresregel), `type`, `adres`, `postcode`, `woonplaats`, `contactpersoon`, `kvk_nummer`, `btw_nummer`, `offerte_ids`.
+Zakelijke klant: `naam` = bedrijfsnaam, `contactpersoon` = t.a.v. Bij particulieren zijn `contactpersoon`/`kvk_nummer`/`btw_nummer` meestal `null`.
 
 ### `GET /api/bot/klussen`
 Projecten. Filters: `zoek` (klantnaam, werktype, omschrijving, product), `status`, `limit`.

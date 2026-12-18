@@ -8,6 +8,8 @@ import { sql } from '@/lib/db'
 import StatusBadge from '@/components/StatusBadge'
 import KlantActions from './KlantActions'
 import Icon from '@/components/Icon'
+import { ensureKlantKolommen } from '@/lib/klant-gegevens'
+import { isZakelijk, klantAdresRegels } from '@/lib/klant-zakelijk'
 
 export const metadata: Metadata = { title: 'Klantprofiel' }
 
@@ -23,6 +25,7 @@ export default async function KlantDetailPage({
   const klantId = parseInt(id)
   if (isNaN(klantId)) notFound()
 
+  await ensureKlantKolommen().catch(err => console.error('[klanten] kolommen:', err))
   const [klantRows, klussen, offertes, facturen] = await Promise.all([
     sql`SELECT * FROM klanten WHERE id = ${klantId}`,
     sql`SELECT * FROM klussen WHERE klant_id = ${klantId} ORDER BY aangemaakt_op DESC`,
@@ -32,6 +35,7 @@ export default async function KlantDetailPage({
 
   const klant = klantRows[0]
   if (!klant) notFound()
+  const zakelijk = isZakelijk(klant)
 
   return (
     <div>
@@ -58,14 +62,19 @@ export default async function KlantDetailPage({
           <div className="card">
             <div className="section-label">Gegevens</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 20px', fontSize: '.84rem' }}>
-              {[
-                ['Naam', klant.naam],
+              {([
+                [zakelijk ? 'Bedrijfsnaam' : 'Naam', klant.naam],
                 ['Type', klant.type],
+                ...(zakelijk ? [
+                  ['Contactpersoon', klant.contactpersoon],
+                  ['KvK-nummer', klant.kvk_nummer],
+                  ['Btw-nummer', klant.btw_nummer],
+                ] : []),
                 ['Telefoon', klant.telefoon],
                 ['E-mail', klant.email],
-                ['Locatie', klant.locatie],
-                ['Klant sinds', new Date(klant.aangemaakt_op).toLocaleDateString('nl-NL')],
-              ].map(([label, value]) => (
+                ['Adres', klantAdresRegels(klant).join(', ')],
+                ['Klant sinds', klant.aangemaakt_op ? new Date(klant.aangemaakt_op).toLocaleDateString('nl-NL') : ''],
+              ] as [string, string | null][]).map(([label, value]) => (
                 <div key={label}>
                   <span style={{ color: 'var(--text-soft)', display: 'block', fontSize: '.72rem' }}>{label}</span>
                   <span>{value || '—'}</span>

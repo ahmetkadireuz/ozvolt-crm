@@ -3,11 +3,38 @@
 import { useRouter } from 'next/navigation'
 import { useState, useRef } from 'react'
 import Icon from '@/components/Icon'
+import { btwGeldig, kvkGeldig, normBtw, normKvk, splitsLocatie } from '@/lib/klant-zakelijk'
+
+const tekst = (v: unknown) => String(v ?? '')
+
+// Formulier vullen vanuit de klant. Zijn de losse adresvelden nog leeg, dan de oude
+// vrije `locatie` zo goed mogelijk splitsen (wordt pas bij opslaan bewaard).
+function beginWaarden(klant: any) {
+  const los = klant.adres || klant.postcode || klant.plaats
+    ? { adres: tekst(klant.adres), postcode: tekst(klant.postcode), plaats: tekst(klant.plaats) }
+    : splitsLocatie(klant.locatie)
+  return {
+    naam: tekst(klant.naam),
+    email: tekst(klant.email),
+    telefoon: tekst(klant.telefoon),
+    ...los,
+    type: klant.type === 'Zakelijk' ? 'Zakelijk' : 'Particulier',
+    contactpersoon: tekst(klant.contactpersoon),
+    kvk_nummer: tekst(klant.kvk_nummer),
+    btw_nummer: tekst(klant.btw_nummer),
+    status_notitie: tekst(klant.status_notitie),
+  }
+}
 
 export default function KlantActions({ klant, klantId }: { klant: any; klantId: number }) {
   const router = useRouter()
-  const [form, setForm] = useState({ naam: klant.naam, email: klant.email ?? '', telefoon: klant.telefoon ?? '', locatie: klant.locatie ?? '', type: klant.type ?? 'Particulier', status_notitie: klant.status_notitie ?? '' })
+  const [form, setForm] = useState(() => beginWaarden(klant))
   const [saving, setSaving] = useState(false)
+  const [saveFout, setSaveFout] = useState('')
+  const [saveMelding, setSaveMelding] = useState('')
+  const zakelijk = form.type === 'Zakelijk'
+  const kvkFout = zakelijk && form.kvk_nummer.trim() !== '' && !kvkGeldig(form.kvk_nummer)
+  const btwWaarschuwing = zakelijk && form.btw_nummer.trim() !== '' && !btwGeldig(form.btw_nummer)
   const [portaalLink, setPortaalLink] = useState('')
   const [linkBezig, setLinkBezig] = useState(false)
 
@@ -38,15 +65,37 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
   }
 
   async function save() {
+    setSaveFout('')
+    setSaveMelding('')
+    if (!form.naam.trim()) { setSaveFout(zakelijk ? 'Vul de bedrijfsnaam in.' : 'Vul de naam in.'); return }
+    if (kvkFout) { setSaveFout('KvK-nummer moet uit 8 cijfers bestaan.'); return }
     setSaving(true)
-    await fetch(`/api/klanten/${klantId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    })
-    setSaving(false)
-    router.refresh()
+    try {
+      const res = await fetch(`/api/klanten/${klantId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...form,
+          kvk_nummer: normKvk(form.kvk_nummer),
+          btw_nummer: normBtw(form.btw_nummer),
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setSaveFout(data?.error || `Opslaan mislukt (fout ${res.status})`)
+        return
+      }
+      setSaveMelding(data?.waarschuwing ? `Opgeslagen. Let op: ${data.waarschuwing}` : 'Opgeslagen ✓')
+      router.refresh()
+    } catch {
+      setSaveFout('Opslaan mislukt: geen verbinding. Probeer het opnieuw.')
+    } finally {
+      setSaving(false)
+    }
   }
+
+  // Aanhef in WhatsApp/mail: bij een bedrijf de contactpersoon, anders de voornaam van de klant
+  const aanhefNaam = String((klant.type === 'Zakelijk' && klant.contactpersoon) || klant.naam || '').split(' ')[0]
 
   async function maakPortaalLink() {
     setLinkBezig(true)
@@ -61,7 +110,7 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
   }
 
   async function deleteKlant() {
-    if (!confirm(`${klant.naam} verwijderen? Alle klussen, offertes en facturen worden ook verwijderd.`)) return
+    if (!confirm(`${klant.naam ?? 'Deze klant'} verwijderen? Alle klussen, offertes en facturen worden ook verwijderd.`)) return
     await fetch(`/api/klanten/${klantId}`, { method: 'DELETE' })
     router.refresh()
     router.push('/klanten')
@@ -71,28 +120,29 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="card">
         <div className="section-label">Gegevens bewerken</div>
-        {[
-          { label: 'Naam', key: 'naam', type: 'text' },
-          { label: 'Telefoon', key: 'telefoon', type: 'tel' },
-          { label: 'E-mail', key: 'email', type: 'email' },
-          { label: 'Locatie', key: 'locatie', type: 'text' },
-        ].map(f => (
-          <div key={f.key} className="form-group">
-            <label className="form-label">{f.label}</label>
-            <input
-              className="form-ctrl"
-              type={f.type}
-              value={(form as any)[f.key]}
-              onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
-            />
-          </div>
-        ))}
         <div className="form-group">
           <label className="form-label">Type</label>
           <select className="form-ctrl" value={form.type} onChange={e => setForm(prev => ({ ...prev, type: e.target.value }))}>
             <option>Particulier</option>
             <option>Zakelijk</option>
           </select>
+        </div>
+        <Veld label={zakelijk ? 'Bedrijfsnaam' : 'Naam'} waarde={form.naam} zet={v => setForm(p => ({ ...p, naam: v }))} />
+        {zakelijk && (
+          <>
+            <Veld label="Contactpersoon" waarde={form.contactpersoon} placeholder="bijv. Robert Suge" zet={v => setForm(p => ({ ...p, contactpersoon: v }))} />
+            <Veld label="KvK-nummer" waarde={form.kvk_nummer} placeholder="8 cijfers" inputMode="numeric" zet={v => setForm(p => ({ ...p, kvk_nummer: v }))}
+              hint={kvkFout ? { fout: true, tekst: 'Een KvK-nummer heeft 8 cijfers.' } : null} />
+            <Veld label="Btw-nummer (optioneel)" waarde={form.btw_nummer} placeholder="NL000000000B00" zet={v => setForm(p => ({ ...p, btw_nummer: v }))}
+              hint={btwWaarschuwing ? { fout: false, tekst: 'Ongebruikelijk formaat; verwacht NL000000000B00. Wordt wel opgeslagen.' } : null} />
+          </>
+        )}
+        <Veld label="Telefoon" type="tel" waarde={form.telefoon} zet={v => setForm(p => ({ ...p, telefoon: v }))} />
+        <Veld label="E-mail" type="email" waarde={form.email} zet={v => setForm(p => ({ ...p, email: v }))} />
+        <Veld label="Adres (straat en huisnummer)" waarde={form.adres} placeholder="bijv. Boomkamp 17" zet={v => setForm(p => ({ ...p, adres: v }))} />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10 }}>
+          <Veld label="Postcode" waarde={form.postcode} placeholder="1234 AB" zet={v => setForm(p => ({ ...p, postcode: v }))} />
+          <Veld label="Plaats" waarde={form.plaats} zet={v => setForm(p => ({ ...p, plaats: v }))} />
         </div>
         <div className="form-group">
           <label className="form-label">Situatie / notitie</label>
@@ -108,6 +158,8 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
         <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={saving} style={{ width: '100%', justifyContent: 'center' }}>
           {saving ? 'Opslaan…' : 'Wijzigingen opslaan'}
         </button>
+        {saveFout && <p role="alert" style={{ color: 'var(--tint-red, #dc2626)', fontSize: 12, margin: '8px 0 0' }}>{saveFout}</p>}
+        {saveMelding && !saveFout && <p style={{ color: saveMelding.startsWith('Opgeslagen ✓') ? '#16a34a' : 'var(--tint-amber, #b45309)', fontSize: 12, margin: '8px 0 0' }}>{saveMelding}</p>}
       </div>
 
       {/* Klantportaal link */}
@@ -138,7 +190,7 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
               {klant.telefoon && (() => {
                 const tel = (klant.telefoon ?? '').replace(/[^0-9+]/g, '')
                 const waNum = tel.startsWith('0') ? '31' + tel.slice(1) : tel.replace(/^\+/, '')
-                const waMsg = `Goedendag ${klant.naam.split(' ')[0]}, hier is Ozvolt Elektrotechniek. Via deze link kunt u uw dossier bekijken: ${portaalLink}`
+                const waMsg = `Goedendag ${aanhefNaam}, hier is Ozvolt Elektrotechniek. Via deze link kunt u uw dossier bekijken: ${portaalLink}`
                 return (
                   <a
                     href={`https://wa.me/${waNum}?text=${encodeURIComponent(waMsg)}`}
@@ -152,7 +204,7 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
               })()}
               {klant.email && (
                 <a
-                  href={`mailto:${klant.email}?subject=${encodeURIComponent('Uw dossier bij Ozvolt Elektrotechniek')}&body=${encodeURIComponent(`Goedendag ${klant.naam.split(' ')[0]},\n\nVia onderstaande link kunt u uw dossier bekijken:\n${portaalLink}\n\nMet vriendelijke groet,\nOzvolt Elektrotechniek`)}`}
+                  href={`mailto:${klant.email}?subject=${encodeURIComponent('Uw dossier bij Ozvolt Elektrotechniek')}&body=${encodeURIComponent(`Goedendag ${aanhefNaam},\n\nVia onderstaande link kunt u uw dossier bekijken:\n${portaalLink}\n\nMet vriendelijke groet,\nOzvolt Elektrotechniek`)}`}
                   style={{ flex: 1, padding: '7px', borderRadius: 6, background: 'var(--tint-blue-bg)', border: '1px solid #93c5fd', fontSize: 12, cursor: 'pointer', textAlign: 'center', textDecoration: 'none', color: 'var(--tint-blue)', fontWeight: 600 }}
                 >
                   ✉️ E-mail
@@ -203,6 +255,24 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
         <Icon name="trash" size={16} />
         Klant verwijderen
       </button>
+    </div>
+  )
+}
+
+function Veld({ label, waarde, zet, type = 'text', placeholder, inputMode, hint }: {
+  label: string
+  waarde: string
+  zet: (v: string) => void
+  type?: string
+  placeholder?: string
+  inputMode?: 'numeric' | 'text'
+  hint?: { fout: boolean; tekst: string } | null
+}) {
+  return (
+    <div className="form-group">
+      <label className="form-label">{label}</label>
+      <input className="form-ctrl" type={type} value={waarde} placeholder={placeholder} inputMode={inputMode} onChange={e => zet(e.target.value)} />
+      {hint && <p style={{ color: hint.fout ? 'var(--tint-red, #dc2626)' : 'var(--tint-amber, #b45309)', fontSize: 11.5, margin: '4px 0 0' }}>{hint.tekst}</p>}
     </div>
   )
 }

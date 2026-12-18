@@ -8,6 +8,7 @@ import type { Metadata } from 'next'
 import SignForm from '@/components/OfferteSignForm'
 import OfferteGeopendMelder from '@/components/OfferteGeopendMelder'
 import { offerteBetaling } from '@/lib/offerte-betalen'
+import { haalKlantBlok } from '@/lib/klant-gegevens'
 import OfferteDocument, { offerteNummer, offerteTotalen } from '@/components/OfferteDocument'
 import { offerteFonts } from '@/lib/offerte-fonts'
 import { batterijVoorWeergave } from '@/lib/thuisbatterij-server'
@@ -64,6 +65,8 @@ export default async function OffertePage({ params }: { params: Promise<{ token:
   o.batterij = await batterijVoorWeergave(o)
   // Laadpaal uit de productlijst (foto + specificaties); na tekenen de vastgelegde gegevens
   o.laadpaal = await laadpaalVoorWeergave(o)
+  // Adresblok (zakelijk: bedrijfsnaam, t.a.v., KvK en btw-nummer); alleen weergave
+  o.klant_blok = await haalKlantBlok(o.klant_id, o.klant_naam)
   const totalen = offerteTotalen(o)
   // Token/klantsessie is hierboven al gecontroleerd: alleen dan de Tikkie-links bepalen
   const isGeaccepteerd = !!o.accepted_at || o.status === 'geaccepteerd'

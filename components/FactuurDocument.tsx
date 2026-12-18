@@ -1,6 +1,7 @@
 import { OPENBARE_PAGINAS, bedrijfAdres } from '@/lib/bedrijf'
 import type { ReactNode } from 'react'
 import { formatEuro } from '@/lib/utils'
+import { maakKlantBlok, type KlantBlok } from '@/lib/klant-zakelijk'
 import KopieerKnop from '@/components/KopieerKnop'
 import OzvoltLogo from '@/components/OzvoltLogo'
 import { OD_CSS, OD_OFFERTE_CSS, IcoonCheck, IcoonPijl, IcoonTelefoon, IcoonWhatsApp, IcoonMail } from '@/components/OfferteDocument'
@@ -136,8 +137,11 @@ export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelli
   const verval = new Date(f.factuurdatum)
   verval.setDate(verval.getDate() + (Number(f.betalingstermijn) || 14))
   const teLaat = !isBetaald && (f.status === 'te_laat' || verval < new Date())
-  const klantNaam = String(f.klant_naam ?? '').trim()
-  const klantAdres = String(f.klant_locatie ?? '').trim()
+  // Adresblok: door de server gezet (f.klant_blok, zie lib/klant-gegevens.ts); anders naam + locatie
+  const blok: KlantBlok = f.klant_blok ?? maakKlantBlok({ naam: f.klant_naam, locatie: f.klant_locatie })
+  const zakelijk = blok.zakelijk
+  const klantNaam = String(blok.naam || f.klant_naam || '').trim()
+  const klantAdres = blok.adresRegels.join(', ')
   const fmtAantal = (n: any) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 2 })
   const eersteTikkie = termijnen.length === 1 ? termijnen[0].tikkieUrl : null
   const rabo = betaalSoort === 'rabo'
@@ -153,6 +157,7 @@ export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelli
       : 'Hartelijk dank voor uw opdracht. Hieronder vindt u de factuur en de gegevens om te betalen.'
 
   const stats = [
+    zakelijk && { k: 'Totaal excl. btw', v: formatEuro(totalen.sub) },
     { k: `${isBetaald ? 'Betaald' : 'Te betalen'} incl. ${btwPct}% btw`, v: formatEuro(totalen.totaal) },
     !isBetaald && { k: teLaat ? 'Vervallen op' : 'Te betalen vóór', v: fmtKort(verval), laat: teLaat },
     { k: 'Factuurdatum', v: fmtKort(f.factuurdatum) },
@@ -196,9 +201,12 @@ export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelli
 
               <dl className="od-cover-meta">
                 {klantNaam && <div><dt className="od-mono">Factuur aan</dt><dd>{klantNaam}</dd></div>}
+                {blok.tav && <div><dt className="od-mono">T.a.v.</dt><dd>{blok.tav}</dd></div>}
                 <div><dt className="od-mono">Factuurnummer</dt><dd>{f.factuurnummer}</dd></div>
                 <div><dt className="od-mono">Betalingstermijn</dt><dd>{Number(f.betalingstermijn) || 14} dagen</dd></div>
                 {klantAdres && <div><dt className="od-mono">Adres</dt><dd>{klantAdres}</dd></div>}
+                {blok.kvk && <div><dt className="od-mono">KvK</dt><dd>{blok.kvk}</dd></div>}
+                {blok.btw && <div><dt className="od-mono">Btw-nummer</dt><dd>{blok.btw}</dd></div>}
               </dl>
 
               <dl className="od-stats" style={{ ['--od-n' as any]: stats.length }}>
@@ -238,7 +246,7 @@ export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelli
 
           <div className="od-totals">
             <div className="od-totals-box">
-              <div className="od-tot-row"><span className="od-tot-l">Subtotaal excl. btw</span><span className="od-tot-v">{formatEuro(totalen.sub)}</span></div>
+              <div className="od-tot-row"><span className="od-tot-l" style={zakelijk ? { fontWeight: 700 } : undefined}>{zakelijk ? 'Totaal excl. btw' : 'Subtotaal excl. btw'}</span><span className="od-tot-v" style={zakelijk ? { fontWeight: 700 } : undefined}>{formatEuro(totalen.sub)}</span></div>
               <div className="od-tot-row"><span className="od-tot-l">Btw {btwPct}%</span><span className="od-tot-v">{formatEuro(totalen.btw)}</span></div>
               <div className="od-tot-final">
                 <span className="od-l od-mono">{isBetaald ? 'Betaald' : 'Te betalen'} incl. btw</span>

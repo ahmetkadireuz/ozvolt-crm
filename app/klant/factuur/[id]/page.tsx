@@ -6,6 +6,7 @@ import { getKlantSessie } from '@/lib/klant-sessie'
 import { sql, formatEuro } from '@/lib/db'
 import { BEDRIJF, betaalQrSvg, ibanAanwezig, ibanLeesbaar, idealAan, linkQrSvg } from '@/lib/betalen'
 import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovider'
+import { haalKlantBlok } from '@/lib/klant-gegevens'
 import FactuurDocument, { type Termijn } from '@/components/FactuurDocument'
 import BetaalKnop from './BetaalKnop'
 import Icon from '@/components/Icon'
@@ -26,6 +27,8 @@ export default async function KlantFactuurPagina({ params }: { params: Promise<{
   if (!rows[0]) notFound()
 
   const f = rows[0]
+  // Adresblok (zakelijk: bedrijfsnaam, t.a.v., KvK, btw-nummer); alleen weergave
+  f.klant_blok = await haalKlantBlok(f.klant_id, f.klant_naam)
   const regels: { omschrijving: string; beschrijving?: string; aantal: number; prijs: number; correctie?: boolean }[] = Array.isArray(f.regels) ? f.regels : []
   const sub = regels.reduce((s, r) => s + Number(r.aantal) * Number(r.prijs), 0)
   const btw = sub * (Number(f.btw_pct) / 100)

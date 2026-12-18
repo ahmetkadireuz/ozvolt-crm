@@ -60,14 +60,22 @@ const OPENBAAR = ['/voorwaarden', '/privacy', '/terugbetaling', '/contact', '/be
 const NO_SIDEBAR_PATHS = ['/login', '/api', '/offerte/', '/werkafspraak/', '/klant', '/rapporten/', ...OPENBAAR]
 const BARE_PATHS = ['/offerte/', '/werkafspraak/', '/klant', '/rapporten/', ...OPENBAAR] // volledig kaal — eigen layout
 
+// Segment-bewust vergelijken: '/klant' is het klantportaal (/klant, /klant/...), maar NIET
+// '/klanten'. Met een kale startsWith viel /klanten/<id> onder het klantportaal, kreeg de
+// pagina geen <html>/<body>/zijbalk en crashte React bij router.refresh() (klant opslaan).
+function opPad(pathname: string, p: string): boolean {
+  if (p.endsWith('/')) return pathname.startsWith(p)
+  return pathname === p || pathname.startsWith(p + '/')
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const headersList = await headers()
   const pathname = headersList.get('x-pathname') ?? headersList.get('x-invoke-path') ?? ''
 
-  const isBare = BARE_PATHS.some(p => pathname.startsWith(p))
+  const isBare = BARE_PATHS.some(p => opPad(pathname, p))
   if (isBare) return <>{children}</>
 
-  const showSidebar = !NO_SIDEBAR_PATHS.some(p => pathname.startsWith(p))
+  const showSidebar = !NO_SIDEBAR_PATHS.some(p => opPad(pathname, p))
 
   let nieuwCount = 0
   let notifCount = 0

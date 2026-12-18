@@ -7,6 +7,7 @@ import {
   type BatterijConfig,
 } from '@/lib/thuisbatterij'
 import { botAuth, botJson, botAlleenLezen, offerteNummer, parseRegels, rond, datumStr } from '@/lib/bot-auth'
+import { ensureKlantKolommen } from '@/lib/klant-gegevens'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,9 +21,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const offerteId = parseInt(id)
 
   try {
+    await ensureKlantKolommen()
     const rows = await sql`
       SELECT o.*,
              k.naam AS klant_naam, k.locatie AS klant_locatie, k.type AS klant_type,
+             k.adres AS klant_adres_straat, k.postcode AS klant_postcode, k.plaats AS klant_plaatsnaam,
+             k.kvk_nummer AS klant_kvk, k.btw_nummer AS klant_btw, k.contactpersoon AS klant_contactpersoon,
              k.email AS klant_email, k.telefoon AS klant_telefoon,
              ks.id AS project_id, ks.type_werk AS project_type_werk, ks.status AS project_status,
              ks.omschrijving AS project_omschrijving, ks.product AS project_product
@@ -99,6 +103,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         naam: o.klant_naam,
         plaats: o.klant_locatie ?? null,
         type: o.klant_type ?? null,
+        adres: o.klant_adres_straat ?? null,
+        postcode: o.klant_postcode ?? null,
+        woonplaats: o.klant_plaatsnaam ?? null,
+        contactpersoon: o.klant_contactpersoon ?? null,
+        kvk_nummer: o.klant_kvk ?? null,
+        btw_nummer: o.klant_btw ?? null,
         email: o.klant_email ?? null,
         telefoon: o.klant_telefoon ?? null,
       },
