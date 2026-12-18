@@ -1,11 +1,25 @@
 'use client'
 
 import { useState } from 'react'
+import { splitsLocatie } from '@/lib/klant-zakelijk'
 
-type Klant = { naam: string; email: string; telefoon: string; locatie: string }
+export type ProfielKlant = {
+  naam: string; email: string | null; telefoon: string | null; locatie: string | null
+  type?: string | null; adres?: string | null; postcode?: string | null; plaats?: string | null
+  contactpersoon?: string | null; kvk_nummer?: string | null; btw_nummer?: string | null
+}
+type Klant = { naam: string; email: string; telefoon: string; adres: string; postcode: string; plaats: string; contactpersoon: string }
 
-export default function ProfielForm({ klantId, klant }: { klantId: number; klant: Klant }) {
-  const [form, setForm] = useState<Klant>(klant)
+function beginWaarden(k: ProfielKlant): Klant {
+  const los = k.adres || k.postcode || k.plaats
+    ? { adres: k.adres ?? '', postcode: k.postcode ?? '', plaats: k.plaats ?? '' }
+    : splitsLocatie(k.locatie)
+  return { naam: k.naam ?? '', email: k.email ?? '', telefoon: k.telefoon ?? '', contactpersoon: k.contactpersoon ?? '', ...los }
+}
+
+export default function ProfielForm({ klantId, klant }: { klantId: number; klant: ProfielKlant }) {
+  const zakelijk = klant.type === 'Zakelijk'
+  const [form, setForm] = useState<Klant>(() => beginWaarden(klant))
   const [bezig, setBezig] = useState(false)
   const [succes, setSucces] = useState(false)
   const [error, setError] = useState('')
@@ -27,17 +41,30 @@ export default function ProfielForm({ klantId, klant }: { klantId: number; klant
     if (res.ok) {
       setSucces(true)
     } else {
-      setError('Opslaan mislukt. Probeer het opnieuw.')
+      const data = await res.json().catch(() => ({}))
+      setError(data?.error || 'Opslaan mislukt. Probeer het opnieuw.')
     }
     setBezig(false)
   }
 
   return (
     <form onSubmit={opslaan}>
-      <Veld label="Naam" value={form.naam} onChange={v => set('naam', v)} />
-      <Veld label="E-mailadres" type="email" value={form.email ?? ''} onChange={v => set('email', v)} />
-      <Veld label="Telefoonnummer" type="tel" value={form.telefoon ?? ''} onChange={v => set('telefoon', v)} />
-      <Veld label="Adres / locatie" value={form.locatie ?? ''} onChange={v => set('locatie', v)} />
+      <Veld label={zakelijk ? 'Bedrijfsnaam' : 'Naam'} value={form.naam} onChange={v => set('naam', v)} />
+      {zakelijk && <Veld label="Contactpersoon" value={form.contactpersoon} onChange={v => set('contactpersoon', v)} />}
+      {zakelijk && (klant.kvk_nummer || klant.btw_nummer) && (
+        <div style={{ marginBottom: 16, fontSize: 13, color: '#475569', lineHeight: 1.7 }}>
+          {klant.kvk_nummer && <div>KvK-nummer: <b style={{ color: '#0d1b3e' }}>{klant.kvk_nummer}</b></div>}
+          {klant.btw_nummer && <div>Btw-nummer: <b style={{ color: '#0d1b3e' }}>{klant.btw_nummer}</b></div>}
+          <div style={{ fontSize: 12, color: '#94a3b8' }}>Klopt dit niet? Laat het ons weten, dan passen wij het aan.</div>
+        </div>
+      )}
+      <Veld label="E-mailadres" type="email" value={form.email} onChange={v => set('email', v)} />
+      <Veld label="Telefoonnummer" type="tel" value={form.telefoon} onChange={v => set('telefoon', v)} />
+      <Veld label="Adres (straat en huisnummer)" value={form.adres} onChange={v => set('adres', v)} />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12 }}>
+        <Veld label="Postcode" value={form.postcode} onChange={v => set('postcode', v)} />
+        <Veld label="Plaats" value={form.plaats} onChange={v => set('plaats', v)} />
+      </div>
 
       {error && <p style={{ color: '#dc2626', fontSize: 13, margin: '0 0 12px' }}>{error}</p>}
       {succes && <p style={{ color: '#16a34a', fontSize: 13, margin: '0 0 12px' }}>✓ Gegevens opgeslagen</p>}

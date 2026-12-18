@@ -1,3 +1,4 @@
+import { haalKlantBlok } from '@/lib/klant-gegevens'
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { berekenTotalen, betaalplanTermijnen, formatEuro } from '@/lib/utils'
@@ -71,6 +72,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!o || (!isAdmin && (o.klant_id !== klantId || o.status === 'concept'))) {
     return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
   }
+
+  // Adresblok: bij zakelijke klant bedrijfsnaam, t.a.v., adres, KvK en btw-nummer (alleen weergave)
+  const blok = await haalKlantBlok(o.klant_id, o.klant_naam)
 
   // Zorg dat regels altijd een array is
   let regels: any[] = []
@@ -309,9 +313,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     <div class="info-row">
       <div class="info-card">
         <div class="info-card-label">Offerte voor</div>
-        <h3>${o.klant_naam}</h3>
+        <h3>${esc(blok.naam || o.klant_naam)}</h3>
         <p>
-          ${o.klant_adres ? o.klant_adres.replace(/\n/g, '<br>') + '<br>' : ''}
+          ${blok.tav ? `t.a.v. ${esc(blok.tav)}<br>` : ''}
+          ${blok.adresRegels.map(r => esc(r) + '<br>').join('')}
+          ${blok.kvk ? `KvK ${esc(blok.kvk)}<br>` : ''}
+          ${blok.btw ? `Btw ${esc(blok.btw)}<br>` : ''}
           ${o.klant_email ? o.klant_email + '<br>' : ''}
           ${o.klant_telefoon ? o.klant_telefoon : ''}
         </p>
@@ -360,8 +367,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     <div class="totals-wrap">
       <div class="totals-box">
-        <div class="tot-row"><span class="l">Subtotaal (ex. BTW)</span><span class="v">${formatEuro(totalen.subtotaal)}</span></div>
+        <div class="tot-row"><span class="l">${blok.zakelijk && totalen.korting <= 0 ? '<b>Totaal ex. BTW</b>' : 'Subtotaal (ex. BTW)'}</span><span class="v">${blok.zakelijk && totalen.korting <= 0 ? `<b>${formatEuro(totalen.subtotaal)}</b>` : formatEuro(totalen.subtotaal)}</span></div>
         ${totalen.korting > 0 ? `<div class="tot-row korting"><span class="l">Korting</span><span class="v">− ${formatEuro(totalen.korting)}</span></div>` : ''}
+        ${blok.zakelijk && totalen.korting > 0 ? `<div class="tot-row"><span class="l"><b>Totaal ex. BTW</b></span><span class="v"><b>${formatEuro(totalen.naTotaal)}</b></span></div>` : ''}
         <div class="tot-row"><span class="l">BTW ${btwPct}%</span><span class="v">${formatEuro(totalen.btw)}</span></div>
         <div class="tot-final"><span class="l">Te betalen incl. BTW</span><span class="v">${formatEuro(totalen.inclBtw)}</span></div>
       </div>

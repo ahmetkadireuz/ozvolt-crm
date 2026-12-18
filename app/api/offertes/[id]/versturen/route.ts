@@ -4,6 +4,7 @@ import { requireSession } from '@/lib/session'
 import { sendMail, offerteMailHtml } from '@/lib/mail'
 import crypto from 'crypto'
 import { offerteMailBetaalUrl } from '@/lib/offerte-betalen'
+import { haalKlantBlok } from '@/lib/klant-gegevens'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -61,6 +62,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         // Tikkie van de factuur (indien al verstuurd); Moneybird-link alleen als iDEAL aan staat
         betaalUrl: await offerteMailBetaalUrl(offerte),
         totaal: formatEuro(totalen.inclBtw),
+        totaalExBtw: formatEuro(totalen.naTotaal),
+        klantBlok: await haalKlantBlok(offerte.klant_id, offerte.klant_naam),
         werkafspraakUrl,
         werkafspraakNr,
       }),

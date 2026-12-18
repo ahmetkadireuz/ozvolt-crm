@@ -1,3 +1,6 @@
+import { haalKlantVelden } from '@/lib/klant-gegevens'
+import { normBtw, normKvk, normPostcode, splitsNaam, type KlantVelden } from '@/lib/klant-zakelijk'
+
 const BASE = 'https://moneybird.com/api/v2'
 
 function adminId() {
@@ -87,27 +90,68 @@ export async function mbZoekContact(email: string) {
   return Array.isArray(results) ? results[0] ?? null : null
 }
 
-export async function mbMaakContact(klant: {
-  naam: string; email?: string | null; telefoon?: string | null; type?: string
-}) {
-  const isZakelijk = klant.type === 'Zakelijk'
-  const payload = isZakelijk
-    ? { contact: { company_name: klant.naam, email: klant.email ?? '', phone: klant.telefoon ?? '' } }
-    : { contact: { firstname: klant.naam.split(' ')[0], lastname: klant.naam.split(' ').slice(1).join(' '), email: klant.email ?? '', phone: klant.telefoon ?? '' } }
+/** Contactvelden voor Moneybird. Zakelijk: bedrijfsnaam, KvK, btw-nummer en contactpersoon. */
+function contactVelden(klant: { naam: string; email?: string | null; telefoon?: string | null; type?: string }, extra: KlantVelden | null) {
+  const zakelijk = klant.type === 'Zakelijk' || extra?.type === 'Zakelijk'
+  const adresDelen = extra
+    ? (extra.adres || extra.postcode || extra.plaats
+        ? { address1: extra.adres ?? '', zipcode: normPostcode(extra.postcode) || '', city: extra.plaats ?? '' }
+        : (extra.locatie ? { address1: extra.locatie } : {}))
+    : {}
+  const basis = { email: klant.email ?? '', phone: klant.telefoon ?? '', ...adresDelen }
+  if (!zakelijk) {
+    const { voornaam, achternaam } = splitsNaam(klant.naam)
+    return { ...basis, firstname: voornaam, lastname: achternaam }
+  }
+  const cp = splitsNaam(extra?.contactpersoon)
+  return {
+    ...basis,
+    company_name: klant.naam,
+    ...(extra?.contactpersoon ? { firstname: cp.voornaam, lastname: cp.achternaam, attention: extra.contactpersoon } : {}),
+    ...(extra?.kvk_nummer ? { chamber_of_commerce: normKvk(extra.kvk_nummer) } : {}),
+    ...(extra?.btw_nummer ? { tax_number: normBtw(extra.btw_nummer) } : {}),
+  }
+}
 
-  return mbFetch('/contacts', { method: 'POST', body: JSON.stringify(payload) })
+export async function mbMaakContact(klant: {
+  id?: number; naam: string; email?: string | null; telefoon?: string | null; type?: string
+}, extra?: KlantVelden | null) {
+  const velden = extra === undefined ? await haalKlantVelden(klant.id) : extra
+  return mbFetch('/contacts', { method: 'POST', body: JSON.stringify({ contact: contactVelden(klant, velden) }) })
+}
+
+/**
+ * Bestaand Moneybird-contact van een zakelijke klant aanvullen met KvK, btw-nummer,
+ * bedrijfsnaam en t.a.v. Alleen lege velden; wat in Moneybird al is ingevuld blijft staan.
+ * Faalt stil (de factuur mag hier niet op vastlopen).
+ */
+async function mbVulZakelijkContactAan(contact: any, klant: { naam: string; type?: string }, extra: KlantVelden | null) {
+  if (!contact?.id || !(klant.type === 'Zakelijk' || extra?.type === 'Zakelijk')) return contact
+  const gewenst = contactVelden({ naam: klant.naam, type: 'Zakelijk' }, extra) as Record<string, string>
+  const patch: Record<string, string> = {}
+  for (const k of ['company_name', 'chamber_of_commerce', 'tax_number', 'attention', 'firstname', 'lastname', 'address1', 'zipcode', 'city']) {
+    if (gewenst[k] && !String(contact[k] ?? '').trim()) patch[k] = gewenst[k]
+  }
+  if (!Object.keys(patch).length) return contact
+  try {
+    return (await mbFetch(`/contacts/${contact.id}`, { method: 'PATCH', body: JSON.stringify({ contact: patch }) })) ?? contact
+  } catch (err) {
+    console.error('[moneybird] contact aanvullen mislukt:', err)
+    return contact
+  }
 }
 
 export async function mbHaalOfMaakContact(klant: {
   id: number; naam: string; email?: string | null; telefoon?: string | null; type?: string
 }) {
+  const extra = await haalKlantVelden(klant.id)
   // Zoek op e-mail
   if (klant.email) {
     const gevonden = await mbZoekContact(klant.email)
-    if (gevonden) return gevonden
+    if (gevonden) return mbVulZakelijkContactAan(gevonden, klant, extra)
   }
   // Maak nieuw aan
-  return mbMaakContact(klant)
+  return mbMaakContact(klant, extra)
 }
 
 // ── Verkoopfacturen ───────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import { sql } from '@/lib/db'
 import { formatEuro } from '@/lib/utils'
 import Icon from '@/components/Icon'
 import { offerteBetaling } from '@/lib/offerte-betalen'
+import { haalKlantBlok } from '@/lib/klant-gegevens'
 import OfferteDocument, { offerteTotalen } from '@/components/OfferteDocument'
 import SignForm from '@/components/OfferteSignForm'
 import OfferteGeopendMelder from '@/components/OfferteGeopendMelder'
@@ -41,6 +42,8 @@ export default async function KlantOffertePagina({ params }: { params: Promise<{
   o.batterij = await batterijVoorWeergave(o)
   // Laadpaal uit de productlijst (foto + specificaties); na tekenen de vastgelegde gegevens
   o.laadpaal = await laadpaalVoorWeergave(o)
+  // Adresblok (zakelijk: bedrijfsnaam, t.a.v., KvK en btw-nummer); alleen weergave
+  o.klant_blok = await haalKlantBlok(o.klant_id, o.klant_naam)
   const totalen = offerteTotalen(o)
   // Token/klantsessie is hierboven al gecontroleerd: alleen dan de Tikkie-links bepalen
   const isGeaccepteerd = !!o.accepted_at || o.status === 'geaccepteerd'

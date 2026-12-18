@@ -9,6 +9,7 @@ import { ensureTikkieKolommen, tikkieLinkVoorKlant } from '@/lib/tikkie'
 import { betaalProvider } from '@/lib/betalen'
 import { raboBetaalLink } from '@/lib/betaalpogingen'
 import { zetEindfactuurMeeOpen } from '@/lib/facturen'
+import { haalKlantBlok } from '@/lib/klant-gegevens'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -61,6 +62,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
 
+  // Adresblok (zakelijk: bedrijfsnaam, t.a.v., KvK, btw-nummer)
+  const klantBlok = await haalKlantBlok(factuur.klant_id, factuur.klant_naam)
+
   // Genereer PDF bijlage
   let pdfBuffer: Buffer | null = null
   try {
@@ -70,6 +74,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       klantEmail: factuur.klant_email,
       klantAdres: factuur.klant_adres,
       klantTelefoon: factuur.klant_telefoon,
+      klantBlok,
       factuurdatum: factuur.factuurdatum,
       betalingstermijn: factuur.betalingstermijn ?? 14,
       regels,
@@ -92,6 +97,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         klantNaam: factuur.klant_naam,
         factuurNr: factuur.factuurnummer,
         bedrag: formatEuro(totalen.inclBtw),
+        bedragExBtw: formatEuro(totalen.naTotaal),
+        klantBlok,
         vervaldatum: vervalDatum.toLocaleDateString('nl-NL'),
         betaalUrl: betaalUrl ?? undefined,
         tikkieUrl: tikkieUrl ?? undefined,

@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit'
 import QRCode from 'qrcode'
 import { BEDRIJF, ibanAanwezig, ibanLeesbaar } from '@/lib/betalen'
+import type { KlantBlok } from '@/lib/klant-zakelijk'
 
 const NAVY = '#1d2f4c'
 const BLUE = '#4c7191'
@@ -26,6 +27,8 @@ export async function genereerFactuurPDF(params: {
   klantEmail?: string | null
   klantAdres?: string | null
   klantTelefoon?: string | null
+  /** Adresblok (zakelijk: bedrijfsnaam, t.a.v., KvK, btw-nummer); vervangt klantNaam/klantAdres */
+  klantBlok?: KlantBlok | null
   factuurdatum: string
   betalingstermijn: number
   regels: Array<{ omschrijving: string; beschrijving?: string; aantal: number; prijs: number; btw?: number }>
@@ -83,26 +86,28 @@ export async function genereerFactuurPDF(params: {
     // ── Info blokken ──────────────────────────────────────────────────────
     let y = 140
 
-    // Factuur aan (links)
-    doc.rect(margin, y, 230, 100).fill(LIGHT)
+    // Factuur aan (links). Zakelijk: bedrijfsnaam, t.a.v., adres, KvK en btw-nummer.
+    const blok = params.klantBlok
+    const klantNaam = blok?.naam || params.klantNaam
+    const klantRegels = [
+      ...(blok?.tav ? [`t.a.v. ${blok.tav}`] : []),
+      ...(blok ? blok.adresRegels : String(params.klantAdres ?? '').split('\n').map(r => r.trim()).filter(Boolean)),
+      ...(blok?.kvk ? [`KvK ${blok.kvk}`] : []),
+      ...(blok?.btw ? [`Btw ${blok.btw}`] : []),
+      ...(params.klantEmail ? [params.klantEmail] : []),
+      ...(params.klantTelefoon ? [params.klantTelefoon] : []),
+    ]
+    const boxH = Math.max(100, 43 + klantRegels.length * 13 + 10)
+    doc.rect(margin, y, 230, boxH).fill(LIGHT)
     doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(7.5)
        .text('FACTUUR AAN', margin + 14, y + 12)
     doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(12)
-       .text(params.klantNaam, margin + 14, y + 25, { width: 200 })
+       .text(klantNaam, margin + 14, y + 25, { width: 200, lineBreak: false, ellipsis: true })
     let adresY = y + 43
-    if (params.klantAdres) {
+    for (const regel of klantRegels) {
       doc.fillColor(MUTED).font('Helvetica').fontSize(9)
-         .text(params.klantAdres, margin + 14, adresY, { width: 200 })
-      adresY += (params.klantAdres.split('\n').length * 13)
-    }
-    if (params.klantEmail) {
-      doc.fillColor(MUTED).font('Helvetica').fontSize(9)
-         .text(params.klantEmail, margin + 14, adresY, { width: 200 })
+         .text(regel, margin + 14, adresY, { width: 200, lineBreak: false, ellipsis: true })
       adresY += 13
-    }
-    if (params.klantTelefoon) {
-      doc.fillColor(MUTED).font('Helvetica').fontSize(9)
-         .text(params.klantTelefoon, margin + 14, adresY, { width: 200 })
     }
 
     // Factuurgegevens (rechts)
@@ -129,7 +134,7 @@ export async function genereerFactuurPDF(params: {
     })
 
     // ── Regels tabel ──────────────────────────────────────────────────────
-    y = 260
+    y = Math.max(260, 140 + boxH + 20)
     doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(7.5)
        .text('GEFACTUREERDE WERKZAAMHEDEN', margin, y)
     doc.moveTo(margin, y + 12).lineTo(W - margin, y + 12).strokeColor('#d0dce8').lineWidth(1).stroke()
@@ -185,7 +190,7 @@ export async function genereerFactuurPDF(params: {
     const totX = W - margin - totWidth
 
     const totRows = [
-      [`Subtotaal (excl. BTW)`, euro(subtotaal), false],
+      [blok?.zakelijk ? 'Totaal excl. BTW' : 'Subtotaal (excl. BTW)', euro(subtotaal), false],
       [`BTW ${params.btwPct}%`, euro(btwBedrag), false],
     ]
     totRows.forEach(([l, v]) => {

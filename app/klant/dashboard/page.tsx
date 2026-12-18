@@ -12,6 +12,7 @@ import { isMeerregelig } from '@/lib/tekst'
 import { isCorrectieRegel } from '@/lib/utils'
 import { ensureFactuurKolommen } from '@/lib/facturen'
 import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovider'
+import { ensureKlantKolommen } from '@/lib/klant-gegevens'
 
 type Regel = { aantal: number; prijs: number }
 
@@ -65,9 +66,10 @@ export default async function KlantDashboard() {
   await ensureProjectbeheerTables()
   await ensureFactuurKolommen()
   await ensureBetaalKolommen()
+  await ensureKlantKolommen()
 
   const [klantRows, klussen, offertes, facturen, werkafspraken, rapporten, documenten] = await Promise.all([
-    sql`SELECT naam, email, telefoon, locatie FROM klanten WHERE id = ${klantId}`,
+    sql`SELECT naam, email, telefoon, locatie, type, contactpersoon FROM klanten WHERE id = ${klantId}`,
     sql`SELECT id, type_werk, omschrijving, status, aangemaakt_op FROM klussen WHERE klant_id = ${klantId} ORDER BY aangemaakt_op DESC`,
     sql`SELECT id, klus_id, offertenummer, status, datum, regels, korting_pct, btw_pct, wa_items, bijlagen FROM offertes WHERE klant_id = ${klantId} AND status NOT IN ('concept', 'vervangen') ORDER BY datum DESC`,
     sql`SELECT * FROM facturen WHERE klant_id = ${klantId} AND status <> 'concept' ORDER BY factuurdatum DESC, id DESC`,
@@ -97,7 +99,8 @@ export default async function KlantDashboard() {
     .filter((f: any) => f.status === 'betaald')
     .reduce((s: number, f: any) => s + totaalFactuur(f), 0)
 
-  const voornaam = (klant.naam ?? '').split(' ')[0] || 'klant'
+  // Zakelijke klant: begroet de contactpersoon, niet de bedrijfsnaam
+  const voornaam = ((klant.type === 'Zakelijk' && klant.contactpersoon) || klant.naam || '').split(' ')[0] || 'klant'
 
   // 50/50: voorschot- en eindfactuur horen bij elkaar en staan samen in één kaart, elk met een eigen Tikkie.
   // De query hierboven filtert op de klant van deze sessie: alleen díe klant krijgt de Tikkie-links.

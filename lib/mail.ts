@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer'
+import { klantBlokRegels, type KlantBlok } from '@/lib/klant-zakelijk'
 import { BEDRIJF, ibanAanwezig, ibanLeesbaar } from '@/lib/betalen'
 import { escapeHtml, tekstHtml } from '@/lib/tekst'
 
@@ -156,6 +157,27 @@ function divider() {
   </table>`
 }
 
+// ── Zakelijke klant: aanhef aan de contactpersoon en een adresblok ────────────
+
+/** "Robert" (contactpersoon) bij een bedrijf, anders de voornaam van de klant. */
+function aanhefNaam(klantNaam: string, blok?: KlantBlok | null): string {
+  if (blok?.zakelijk) return (blok.tav || '').split(' ')[0] || ''
+  return String(klantNaam ?? '').split(' ')[0]
+}
+
+function aanhefRegel(klantNaam: string, blok?: KlantBlok | null): string {
+  const naam = aanhefNaam(klantNaam, blok)
+  return naam ? `Beste <strong>${escapeHtml(naam)}</strong>,` : 'Geachte heer/mevrouw,'
+}
+
+/** Klein adresblok (alleen bij zakelijke klanten): bedrijfsnaam, t.a.v., adres, KvK, btw. */
+function klantBlokHtml(blok?: KlantBlok | null): string {
+  if (!blok?.zakelijk) return ''
+  return `<p style="margin:0 0 22px;font-size:12.5px;color:#64748b;line-height:1.6;font-family:${F};">
+      ${klantBlokRegels(blok).map((r, i) => i === 0 ? `<strong style="color:#1b2d4a;">${escapeHtml(r)}</strong>` : escapeHtml(r)).join('<br>')}
+    </p>`
+}
+
 // ── Werkvoorstel mail (naar klant) ────────────────────────────────────────────
 
 export function offerteMailHtml(params: {
@@ -166,9 +188,12 @@ export function offerteMailHtml(params: {
   totaal?: string
   werkafspraakUrl?: string
   werkafspraakNr?: string
+  /** Zakelijke klant: adresblok + aanhef aan de contactpersoon */
+  klantBlok?: KlantBlok | null
+  /** Zakelijke klant: totaal excl. btw naast het totaal incl. */
+  totaalExBtw?: string
 }) {
-  const { klantNaam, offerteNr, acceptUrl, betaalUrl, totaal, werkafspraakUrl, werkafspraakNr } = params
-  const voornaam = klantNaam.split(' ')[0]
+  const { klantNaam, offerteNr, acceptUrl, betaalUrl, totaal, werkafspraakUrl, werkafspraakNr, klantBlok, totaalExBtw } = params
   const heeftAfspraak = !!(werkafspraakUrl && werkafspraakNr)
 
   const body = `
@@ -176,9 +201,9 @@ export function offerteMailHtml(params: {
        letter-spacing:0.16em;font-family:${F};">${heeftAfspraak ? 'Werkvoorstel &amp; Werkafspraken' : 'Persoonlijk werkvoorstel'}</p>
     <p style="margin:0 0 28px;font-size:30px;font-weight:900;color:#1b2d4a;letter-spacing:-0.8px;
        font-family:${F};line-height:1.1;">${offerteNr}</p>
-
+    ${klantBlokHtml(klantBlok)}
     <p style="margin:0 0 10px;font-size:16px;color:#1b2d4a;line-height:1.5;font-family:${F};">
-      Beste <strong>${voornaam}</strong>,
+      ${aanhefRegel(klantNaam, klantBlok)}
     </p>
     <p style="margin:0 0 32px;font-size:14.5px;color:#4a5568;line-height:1.9;font-family:${F};">
       ${heeftAfspraak
@@ -194,7 +219,8 @@ export function offerteMailHtml(params: {
     ${totaal ? infoBox([
       { label: 'Referentie', value: offerteNr, borderRight: true },
       ...(heeftAfspraak ? [{ label: 'Werkafspraken', value: werkafspraakNr!, borderRight: true }] : []),
-      { label: 'Totaalbedrag', value: totaal, valueColor: GREEN },
+      ...(klantBlok?.zakelijk && totaalExBtw ? [{ label: 'Excl. btw', value: totaalExBtw, borderRight: true }] : []),
+      { label: klantBlok?.zakelijk ? 'Incl. btw' : 'Totaalbedrag', value: totaal, valueColor: GREEN },
     ]) : ''}
 
     ${divider()}
@@ -266,20 +292,23 @@ export function factuurMailHtml(params: {
   tikkieUrl?: string
   /** 'rabo' = tikkieUrl is de eigen iDEAL | Wero-betaallink (Rabo Smart Pay) */
   betaalSoort?: 'tikkie' | 'rabo'
+  /** Zakelijke klant: adresblok + aanhef aan de contactpersoon */
+  klantBlok?: KlantBlok | null
+  /** Zakelijke klant: bedrag excl. btw naast het totaal incl. */
+  bedragExBtw?: string
 }) {
-  const { klantNaam, factuurNr, bedrag, vervaldatum, betaalUrl, tikkieUrl } = params
+  const { klantNaam, factuurNr, bedrag, vervaldatum, betaalUrl, tikkieUrl, klantBlok, bedragExBtw } = params
   const rabo = params.betaalSoort === 'rabo'
   const metIban = ibanAanwezig()
-  const voornaam = klantNaam.split(' ')[0]
 
   const body = `
     <p style="margin:0 0 6px;font-size:11px;font-weight:700;color:#7b92b2;text-transform:uppercase;
        letter-spacing:0.16em;font-family:${F};">Betaalnota</p>
     <p style="margin:0 0 28px;font-size:30px;font-weight:900;color:#1b2d4a;letter-spacing:-0.8px;
        font-family:${F};line-height:1.1;">${factuurNr}</p>
-
+    ${klantBlokHtml(klantBlok)}
     <p style="margin:0 0 10px;font-size:16px;color:#1b2d4a;line-height:1.5;font-family:${F};">
-      Beste <strong>${voornaam}</strong>,
+      ${aanhefRegel(klantNaam, klantBlok)}
     </p>
     <p style="margin:0 0 10px;font-size:14.5px;color:#4a5568;line-height:1.9;font-family:${F};">
       Hartelijk dank voor uw opdracht. Hierbij ontvangt u de <strong style="color:#1b2d4a;">betaalnota</strong>
@@ -297,7 +326,8 @@ export function factuurMailHtml(params: {
 
     ${infoBox([
       { label: 'Betaalnota', value: factuurNr, borderRight: true },
-      { label: 'Te betalen', value: bedrag, borderRight: true, valueColor: GREEN },
+      ...(klantBlok?.zakelijk && bedragExBtw ? [{ label: 'Excl. btw', value: bedragExBtw, borderRight: true }] : []),
+      { label: klantBlok?.zakelijk ? 'Te betalen incl. btw' : 'Te betalen', value: bedrag, borderRight: true, valueColor: GREEN },
       { label: 'Uiterlijk', value: vervaldatum, valueColor: '#c0392b' },
     ])}
 

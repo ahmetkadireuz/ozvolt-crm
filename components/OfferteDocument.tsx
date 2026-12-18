@@ -2,6 +2,7 @@ import { OPENBARE_PAGINAS, bedrijfAdres } from '@/lib/bedrijf'
 import type { ReactNode } from 'react'
 import type { OfferteBetaling } from '@/lib/offerte-betalen'
 import { berekenTotalen, betaalplanTermijnen, formatEuro } from '@/lib/utils'
+import { maakKlantBlok, type KlantBlok } from '@/lib/klant-zakelijk'
 import Icon from '@/components/Icon'
 import OfferteTekenBalk from '@/components/OfferteTekenBalk'
 import OzvoltLogo from '@/components/OzvoltLogo'
@@ -485,8 +486,11 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   const isVervangen = !isGeaccepteerd && o.status === 'vervangen'
   const isVerlopen = !isGeaccepteerd && o.status === 'verlopen'
   const kanTekenen = !isGeaccepteerd && !isVervangen && !isVerlopen
-  const klantNaam = tekst(o.klant_naam)
-  const klantAdres = tekst(o.klant_adres)
+  // Adresblok: door de server gezet (o.klant_blok, zie lib/klant-gegevens.ts); anders alleen naam + locatie
+  const blok: KlantBlok = o.klant_blok ?? maakKlantBlok({ naam: o.klant_naam, locatie: o.klant_adres })
+  const zakelijk = blok.zakelijk
+  const klantNaam = tekst(blok.naam) || tekst(o.klant_naam)
+  const klantAdres = blok.adresRegels.join(', ')
   const getekendOp = o.accepted_at
     ? new Date(o.accepted_at).toLocaleString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' })
     : null
@@ -518,6 +522,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
     noodstroomLabel(volledig) && { k: 'Noodstroom', v: noodstroomLabel(volledig) },
   ] : [
     laadpaal && laadvermogen(laadpaal) && { k: 'Laadvermogen', v: laadvermogen(laadpaal)! },
+    zakelijk && heeftBedrag && { k: 'Totaal excl. btw', v: formatEuro(totalen.naTotaal) },
     heeftBedrag && { k: `Totaal incl. ${btwPct}% btw`, v: formatEuro(totalen.inclBtw) },
     o.geldig_tot && { k: 'Geldig tot', v: new Date(o.geldig_tot).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Amsterdam' }).replace('.', '') },
   ]).filter(Boolean) as { k: string; v: string }[]
@@ -575,10 +580,13 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
 
               <dl className="od-cover-meta">
                 {klantNaam && <div><dt className="od-mono">Voorstel voor</dt><dd>{klantNaam}</dd></div>}
+                {blok.tav && <div><dt className="od-mono">T.a.v.</dt><dd>{blok.tav}</dd></div>}
                 <div><dt className="od-mono">Offertenummer</dt><dd>{offerteNr}</dd></div>
                 {datum && <div><dt className="od-mono">Datum</dt><dd>{datum}</dd></div>}
                 {volledig && geldigTot && <div><dt className="od-mono">Geldig tot</dt><dd>{geldigTot}</dd></div>}
                 {klantAdres && <div><dt className="od-mono">Adres</dt><dd>{klantAdres}</dd></div>}
+                {blok.kvk && <div><dt className="od-mono">KvK</dt><dd>{blok.kvk}</dd></div>}
+                {blok.btw && <div><dt className="od-mono">Btw-nummer</dt><dd>{blok.btw}</dd></div>}
                 {sysTekst && <div><dt className="od-mono">Systeem</dt><dd>{sysTekst}</dd></div>}
               </dl>
 
@@ -666,12 +674,17 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
 
                 <div className="od-totals">
                   <div className="od-totals-box">
-                    <div className="od-tot-row"><span className="od-tot-l">Subtotaal excl. btw</span><span className="od-tot-v">{formatEuro(totalen.subtotaal)}</span></div>
+                    {!(zakelijk && totalen.korting <= 0) && (
+                      <div className="od-tot-row"><span className="od-tot-l">Subtotaal excl. btw</span><span className="od-tot-v">{formatEuro(totalen.subtotaal)}</span></div>
+                    )}
                     {totalen.korting > 0 && (
                       <div className="od-tot-row">
                         <span className="od-tot-l" style={{ color: ACCENT_DONKER }}>Korting</span>
                         <span className="od-tot-v" style={{ color: ACCENT_DONKER }}>− {formatEuro(totalen.korting)}</span>
                       </div>
+                    )}
+                    {zakelijk && (
+                      <div className="od-tot-row"><span className="od-tot-l" style={{ fontWeight: 700 }}>Totaal excl. btw</span><span className="od-tot-v" style={{ fontWeight: 700 }}>{formatEuro(totalen.naTotaal)}</span></div>
                     )}
                     <div className="od-tot-row"><span className="od-tot-l">Btw {btwPct}%</span><span className="od-tot-v">{formatEuro(totalen.btw)}</span></div>
                     <div className="od-tot-final">
@@ -757,7 +770,9 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
           <div className="od-kaart">
             <ul className="od-punten">
               {geldigTot && <Punt>Deze offerte is geldig tot <b>{geldigTot}</b>.</Punt>}
-              {heeftBedrag && <Punt>Alle bedragen in het totaal zijn inclusief {btwPct}% btw.</Punt>}
+              {heeftBedrag && (zakelijk
+                ? <Punt>Totaal <b>{formatEuro(totalen.naTotaal)}</b> excl. btw, <b>{formatEuro(totalen.inclBtw)}</b> incl. {btwPct}% btw.</Punt>
+                : <Punt>Alle bedragen in het totaal zijn inclusief {btwPct}% btw.</Punt>)}
               {opties.length > 0 && <Punt>Opties zijn niet in het totaal opgenomen en voeren wij alleen uit na overleg met u.</Punt>}
               <Punt>1 jaar garantie op de uitgevoerde werkzaamheden, vanaf de dag van oplevering.</Punt>
               <Punt>Op al onze werkzaamheden zijn onze <a href={VOORWAARDEN_URL} target="_blank" rel="noreferrer">algemene voorwaarden</a> van toepassing.</Punt>

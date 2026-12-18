@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { sql } from '@/lib/db'
 import { botAuth, botJson, botAlleenLezen } from '@/lib/bot-auth'
+import { ensureKlantKolommen } from '@/lib/klant-gegevens'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,14 +17,18 @@ export async function GET(req: NextRequest) {
   const patroon = zoek ? `%${zoek.replace(/[\\%_]/g, m => '\\' + m)}%` : null
 
   try {
+    await ensureKlantKolommen()
     const rows = await sql`
       SELECT k.id, k.naam, k.locatie, k.type,
+             k.adres, k.postcode, k.plaats AS plaatsnaam,
+             k.kvk_nummer, k.btw_nummer, k.contactpersoon,
              COALESCE(
                (SELECT json_agg(o.id ORDER BY o.datum DESC, o.id DESC) FROM offertes o WHERE o.klant_id = k.id),
                '[]'::json
              ) AS offerte_ids
       FROM klanten k
       WHERE ${patroon}::text IS NULL OR k.naam ILIKE ${patroon} OR k.locatie ILIKE ${patroon}
+         OR k.contactpersoon ILIKE ${patroon} OR k.kvk_nummer ILIKE ${patroon}
       ORDER BY k.naam ASC
       LIMIT ${limit}
     `
@@ -33,6 +38,12 @@ export async function GET(req: NextRequest) {
       naam: k.naam,
       plaats: k.locatie ?? null,
       type: k.type ?? null,
+      adres: k.adres ?? null,
+      postcode: k.postcode ?? null,
+      woonplaats: k.plaatsnaam ?? null,
+      contactpersoon: k.contactpersoon ?? null,
+      kvk_nummer: k.kvk_nummer ?? null,
+      btw_nummer: k.btw_nummer ?? null,
       offerte_ids: Array.isArray(k.offerte_ids) ? k.offerte_ids : [],
     }))
 
