@@ -160,7 +160,7 @@ export default function AgendaClient({ items, klanten, klussen, vandaag, nu }: {
         body: JSON.stringify(body),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) { setFout(data.error ?? 'Opslaan mislukt.'); return }
+      if (!res.ok || !data.item) { setFout(data.error ?? 'Opslaan mislukt. Ben je nog ingelogd?'); return }
       const klant = klanten.find(k => k.id === Number(form.klant_id))
       const klus = klussen.find(k => k.id === Number(form.klus_id))
       const item: AgendaItem = {
