@@ -170,7 +170,7 @@ export default function WerkafsprakenEditor({ initialItems = [], initialBijlagen
         <input
           type="file"
           ref={fileRef}
-          accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+          accept=".pdf,.png,.jpg,.jpeg,.webp"
           style={{ display: 'none' }}
           onChange={e => { const f = e.target.files?.[0]; if (f) uploadFile(f); e.target.value = '' }}
         />

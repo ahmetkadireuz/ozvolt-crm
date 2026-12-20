@@ -16,8 +16,16 @@ export function isHtmlDocumentRoute(pathname: string) {
 
 const GOOGLE_FONTS_CSS = 'https://fonts.googleapis.com'
 const GOOGLE_FONTS_FILES = 'https://fonts.gstatic.com'
-// Vercel Blob (foto's, handtekeningen, productafbeeldingen) en het eigen portaaldomein (logo's)
+// Geüploade bestanden komen via /api/bestanden/<id> van het eigen domein ('self').
+// Het openbare Blob-domein is alleen nog nodig voor oude URL's in de database, zolang de migratie in
+// Instellingen → Bestanden niet gedraaid is; daarna kan het eruit. Portaaldomein: logo's in pdf/mail-HTML.
 const AFBEELDINGEN = ['https://*.public.blob.vercel-storage.com', 'https://portaal.ozvoltelektro.nl']
+
+/** /api/bestanden/<id>: streamt een afbeelding of pdf zelf (geen HTML, nosniff, alleen gecontroleerde types).
+ *  Geen document-CSP op die respons: Chrome's pdf-viewer kan haperen op object-src 'none' van de pdf zelf. */
+export function isBestandRoute(pathname: string) {
+  return pathname.startsWith('/api/bestanden/')
+}
 // Rabo Smart Pay: /api/betalen/<token> antwoordt op de formulier-POST met een 303 naar de Rabo-checkout.
 // Browsers toetsen form-action ook op die doorverwijzing.
 const RABO_CHECKOUT = 'https://*.rabobank.nl'

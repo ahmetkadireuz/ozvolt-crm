@@ -8,14 +8,18 @@ const securityHeaders = [
   // Eigen browsing-context-groep: andere sites die het CRM in een venster openen krijgen geen window-handle.
   // Vensters die het CRM zelf opent (PDF, klantportaal) zijn same-origin en werken gewoon.
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
-  // Afgedwongen basis-CSP (zeker veilig). Het volledige beleid met nonce zet middleware.ts — zie lib/csp.ts
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
 ]
 
 const nextConfig = {
   async headers() {
     return [
       { source: '/(.*)', headers: securityHeaders },
+      // Afgedwongen basis-CSP (zeker veilig). Het volledige beleid met nonce zet middleware.ts — zie lib/csp.ts.
+      // Niet op /api/bestanden/<id> (gestreamde afbeelding/pdf, geen HTML; X-Frame-Options blijft wel gelden).
+      {
+        source: '/((?!api/bestanden/).*)',
+        headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" }],
+      },
       {
         source: '/klant/:path*',
         headers: [

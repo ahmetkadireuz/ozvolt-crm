@@ -10,9 +10,12 @@ export type NoodstroomStand = 'inbegrepen' | 'optie' | 'niet'
 /** vrijstaand: productrender met transparante achtergrond (eigen opmaak op de omslag). */
 export type Foto = { url: string; alt: string; bijschrift?: string; vrijstaand?: boolean }
 
-/** Foto-links: https, of een eigen bestand onder /producten/ (meegeleverde productrenders). */
+/** Foto-links: https, een eigen bestand onder /producten/ (meegeleverde productrenders)
+    of een geüpload bestand (/api/bestanden/<id>, zie lib/bestanden.ts). */
 export function fotoUrlGeldig(url: string): boolean {
-  return /^https:\/\//i.test(url) || /^\/producten\/[a-z0-9][a-z0-9._\/-]*$/i.test(url) && !url.includes('..')
+  return /^https:\/\//i.test(url)
+    || /^\/api\/bestanden\/[A-Za-z0-9_-]{22}$/.test(url)
+    || /^\/producten\/[a-z0-9][a-z0-9._\/-]*$/i.test(url) && !url.includes('..')
 }
 
 /** Product zoals het op de offerte mag: geen prijzen, geen leverancier, geen notities. */

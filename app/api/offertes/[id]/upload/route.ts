@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { put } from '@vercel/blob'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { bewaarFoto } from '@/lib/foto-upload'
+import { bewaarBestand, DOCUMENT_TYPES } from '@/lib/bestanden'
+
+const MAX_BIJLAGE = 20 * 1024 * 1024
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
   const { id } = await params
   const offerteId = parseInt(id)
+  if (!Number.isFinite(offerteId)) return NextResponse.json({ error: 'Ongeldige offerte' }, { status: 400 })
+
+  const rows = await sql`SELECT klant_id, bijlagen FROM offertes WHERE id = ${offerteId}`
+  if (!rows[0]) return NextResponse.json({ error: 'Offerte niet gevonden' }, { status: 404 })
+  const klantId = rows[0].klant_id ?? null
 
   const form = await req.formData()
   const file = form.get('file') as File | null
@@ -16,24 +23,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // Foto voor de offertepagina (omslag of schouw): alleen opslaan, niet als bijlage toevoegen.
   // De link komt in offertes.batterij zodra de offerte wordt opgeslagen.
   if (form.get('soort') === 'foto') {
-    if (!Number.isFinite(offerteId)) return NextResponse.json({ error: 'Ongeldige offerte' }, { status: 400 })
-    const r = await bewaarFoto(file, `offertes/${offerteId}`)
+    const r = await bewaarFoto(file, { soort: 'offertefoto', offerte_id: offerteId, klant_id: klantId })
     if ('fout' in r) return NextResponse.json({ error: r.fout }, { status: r.status })
     return NextResponse.json({ ok: true, url: r.url })
   }
 
-  const ext = file.name.split('.').pop()?.toLowerCase() ?? 'pdf'
-  const filename = `offertes/${offerteId}/${Date.now()}-${file.name.replace(/[^a-z0-9.\-_]/gi, '_')}`
+  const r = await bewaarBestand(file, {
+    soort: 'offertebijlage', offerte_id: offerteId, klant_id: klantId,
+    toegestaan: DOCUMENT_TYPES, maxBytes: MAX_BIJLAGE,
+  })
+  if ('fout' in r) return NextResponse.json({ error: r.fout }, { status: r.status })
 
-  const blob = await put(filename, file, { access: 'public', contentType: file.type || 'application/pdf' })
+  // Bijlage opslaan in DB (alleen de eigen /api/bestanden-link)
+  const bijlage = { naam: r.naam ?? `bijlage.${r.type}`, url: r.url, type: r.type, grootte: r.grootte }
+  const bestaand: any[] = Array.isArray(rows[0].bijlagen) ? rows[0].bijlagen : []
+  await sql`UPDATE offertes SET bijlagen = ${JSON.stringify([...bestaand, bijlage])}::jsonb, bijgewerkt_op = NOW() WHERE id = ${offerteId}`
 
-  // Bijlage opslaan in DB
-  const rows = await sql`SELECT bijlagen FROM offertes WHERE id = ${offerteId}`
-  const bestaand: any[] = Array.isArray(rows[0]?.bijlagen) ? rows[0].bijlagen : []
-  const nieuw = [...bestaand, { naam: file.name, url: blob.url, type: ext, grootte: file.size }]
-  await sql`UPDATE offertes SET bijlagen = ${JSON.stringify(nieuw)}::jsonb, bijgewerkt_op = NOW() WHERE id = ${offerteId}`
-
-  return NextResponse.json({ ok: true, bijlage: { naam: file.name, url: blob.url, type: ext, grootte: file.size } })
+  return NextResponse.json({ ok: true, bijlage })
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

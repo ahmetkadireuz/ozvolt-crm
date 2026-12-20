@@ -133,3 +133,8 @@ export function berekenTotalen(regels: RegelItem[], kortingBedrag: number, btwPc
 export function formatEuro(n: number) {
   return new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(n)
 }
+
+/** Query met zelf opgebouwde SQL-tekst (alleen voor beheer-scripts met veilig gequote identifiers) */
+export function sqlQuery(tekst: string, params: unknown[] = []) {
+  return getClient().query(tekst, params) as Promise<Record<string, any>[]>
+}

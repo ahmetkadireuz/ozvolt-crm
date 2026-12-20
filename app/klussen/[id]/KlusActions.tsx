@@ -258,7 +258,7 @@ export default function KlusActions({ klus, statuses, statusLabels, klusId, docu
         <input
           ref={docFileRef}
           type="file"
-          accept=".pdf,.doc,.docx,image/*"
+          accept=".pdf,.png,.jpg,.jpeg,.webp"
           style={{ display: 'none' }}
           onChange={e => e.target.files?.[0] && uploadDocument(e.target.files[0])}
         />
