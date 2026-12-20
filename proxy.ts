@@ -13,6 +13,9 @@ const PUBLIC_PATHS = [
   '/api/offertes/accepteren',
   '/sw.js',                  // service worker voor pushmeldingen
   '/robots.txt',             // zoekmachine-instructies (zie app/robots.ts)
+  // PWA-manifest (alleen naam, iconen, snelkoppelingen). Next 16 zet crossorigin="use-credentials" niet in
+  // elke omgeving op de manifest-link (lokaal `next start` niet); zonder cookie mag het manifest dus niet naar /login.
+  '/manifest.webmanifest',
   '/api/offertes/geopend',  // offertepagina meldt eerste opening (alleen token)
   '/api/afspraken/accepteren',
   '/klant/login',
@@ -58,7 +61,7 @@ function matchPad(pathname: string, p: string) {
 
 const SESSION_COOKIE = 'ozvolt_crm_session'
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
 
   const isStaticFile = /\.(png|jpg|jpeg|gif|svg|webp|ico|woff|woff2|ttf)$/i.test(pathname)
@@ -77,7 +80,7 @@ export async function middleware(req: NextRequest) {
 
   const res = NextResponse.next({ request: { headers: reqHeaders } })
   res.headers.set('x-pathname', pathname)
-  // Let op: Next.js 14 neemt CSP-responseheaders uit middleware ook over in de request (en leest daar de
+  // Let op: Next.js neemt CSP-responseheaders uit de proxy ook over in de request (en leest daar de
   // nonce uit). Zet hier dus alleen beleid mét deze nonce; de vaste basisregels staan in next.config.mjs.
   if (isBestandRoute(pathname)) {
     // geen document-CSP op gestreamde bestanden (zie lib/csp.ts)

@@ -16,6 +16,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   manifest: null,
   appleWebApp: null,
+  other: { 'apple-mobile-web-app-capable': '' }, // leeg = geen tag (root-layout zet hem voor de CRM-app)
 }
 
 const CSS = `

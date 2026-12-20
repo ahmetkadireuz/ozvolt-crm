@@ -63,5 +63,6 @@ export function openbareMetadata(titel: string, description: string) {
     robots: { index: true, follow: true },
     manifest: null,
     appleWebApp: null,
+    other: { 'apple-mobile-web-app-capable': '' }, // leeg = geen tag (root-layout zet hem voor de CRM-app)
   }
 }

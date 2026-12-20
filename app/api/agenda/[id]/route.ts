@@ -3,8 +3,11 @@ import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { AGENDA_STATUSSEN, ensureAgendaKolommen, leesAgendaInvoer } from '@/lib/agenda'
 
+type Ctx = { params: Promise<{ id: string }> }
+
 // Volledig bewerken: titel, tijden (= verplaatsen), duur, klant/project, notities, status
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(req: NextRequest, props: Ctx) {
+  const params = await props.params
   const session = await requireSession()
   if (!session) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
 
@@ -29,7 +32,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 }
 
 // Alleen de status wijzigen (bijv. voltooid/geannuleerd)
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: Ctx) {
+  const params = await props.params
   const session = await requireSession()
   if (!session) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
 
@@ -41,7 +45,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   return NextResponse.json({ ok: true })
 }
 
-export async function DELETE(_: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_: NextRequest, props: Ctx) {
+  const params = await props.params
   const session = await requireSession()
   if (!session) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
 
