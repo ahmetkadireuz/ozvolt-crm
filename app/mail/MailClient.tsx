@@ -64,7 +64,7 @@ export default function MailClient({ klanten, klussen, aiActief }: {
     <div>
       <h1 className="page-title" style={{ marginBottom: 24 }}>Mail AI-opsteller</h1>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20, alignItems: 'start' }}>
         {/* Invoer */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="card">

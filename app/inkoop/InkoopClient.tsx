@@ -458,10 +458,10 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
       {/* Nieuwe lijst modal */}
       {showNieuweLijst && (
         <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
           onClick={() => setShowNieuweLijst(false)}
         >
-          <div className="card" style={{ width: 440, margin: 0 }} onClick={e => e.stopPropagation()}>
+          <div className="card" style={{ width: 440, maxWidth: '100%', margin: 0, maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
               <h3 style={{ margin: 0 }}>Nieuwe inkooplijst</h3>
               <button className="btn btn-ghost btn-sm" onClick={() => setShowNieuweLijst(false)}>✕</button>
