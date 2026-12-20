@@ -5,7 +5,7 @@ import { leesBetaaltermijnen, zetBetaaltermijnen } from '@/lib/facturen'
 
 export const dynamic = 'force-dynamic'
 
-// Betalingstermijn voor nieuwe facturen: { standaard, eind } in dagen (eind null = gelijk aan standaard).
+// Betalingstermijnen voor nieuwe facturen: { standaard, eind } in dagen (eind = eindfactuur bij 50/50).
 export async function GET() {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
   return NextResponse.json(await leesBetaaltermijnen())

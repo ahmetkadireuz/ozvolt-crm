@@ -393,38 +393,50 @@ export function controleerSplitsing(voorschot: any, eind: any): SplitsingControl
 }
 
 /* ── Betalingstermijn ──────────────────────────────────────────────────────
-   Eén instelling (Instellingen → Boekhouding), standaard 14 dagen zoals in de algemene
-   voorwaarden. De eindfactuur van een 50/50-splitsing volgt die termijn, tenzij Ahmet bewust
-   een afwijkende termijn instelt (zichtbaar op dezelfde plek). Bestaande facturen houden hun termijn. */
+   Twee instellingen (Instellingen → Boekhouding):
+   - factuur_betalingstermijn  standaard 14 dagen (algemene voorwaarden): nieuwe facturen,
+                               ook de voorschotfactuur van een 50/50-splitsing.
+   - betaaltermijn_eindfactuur standaard 7 dagen: de eindfactuur bij een 50/50-betaalplan.
+   Bestaande facturen houden hun eigen termijn. */
 
 export const BETAALTERMIJN_SLEUTEL = 'factuur_betalingstermijn'
+export const BETAALTERMIJN_EIND_SLEUTEL = 'betaaltermijn_eindfactuur'
 export const STANDAARD_BETAALTERMIJN = 14
-export type Betaaltermijnen = { standaard: number; eind: number | null }
+export const STANDAARD_BETAALTERMIJN_EIND = 7
+export type Betaaltermijnen = { standaard: number; eind: number }
 
 const termijnOk = (n: unknown) => {
+  if (n === null || n === undefined || n === '') return null
   const v = Math.round(Number(n))
   return Number.isFinite(v) && v >= 1 && v <= 90 ? v : null
 }
 
-/** Ingestelde termijnen; eind = null betekent: gelijk aan de standaardtermijn. */
 export async function leesBetaaltermijnen(): Promise<Betaaltermijnen> {
   try {
-    const w = await leesInstelling<Partial<Betaaltermijnen>>(BETAALTERMIJN_SLEUTEL)
-    return { standaard: termijnOk(w?.standaard) ?? STANDAARD_BETAALTERMIJN, eind: termijnOk(w?.eind) }
+    const [std, eind] = await Promise.all([
+      leesInstelling<unknown>(BETAALTERMIJN_SLEUTEL),
+      leesInstelling<unknown>(BETAALTERMIJN_EIND_SLEUTEL),
+    ])
+    // Oudere vorm { standaard } wordt ook gelezen
+    const stdWaarde = std && typeof std === 'object' ? (std as any).standaard : std
+    return {
+      standaard: termijnOk(stdWaarde) ?? STANDAARD_BETAALTERMIJN,
+      eind: termijnOk(eind) ?? STANDAARD_BETAALTERMIJN_EIND,
+    }
   } catch (err) {
-    console.error('[facturen] betalingstermijn lezen mislukt, standaard 14 dagen', err)
-    return { standaard: STANDAARD_BETAALTERMIJN, eind: null }
+    console.error('[facturen] betalingstermijn lezen mislukt, standaardwaarden', err)
+    return { standaard: STANDAARD_BETAALTERMIJN, eind: STANDAARD_BETAALTERMIJN_EIND }
   }
 }
 
 export async function zetBetaaltermijnen(t: { standaard: unknown; eind: unknown }): Promise<Betaaltermijnen> {
   const standaard = termijnOk(t.standaard)
   if (!standaard) throw new Error('Kies een betalingstermijn tussen 1 en 90 dagen')
-  const eindRaw = t.eind === null || t.eind === undefined || t.eind === '' ? null : termijnOk(t.eind)
-  if (t.eind !== null && t.eind !== undefined && t.eind !== '' && !eindRaw) throw new Error('Kies voor de eindfactuur een termijn tussen 1 en 90 dagen, of laat hem leeg')
-  const waarde: Betaaltermijnen = { standaard, eind: eindRaw === standaard ? null : eindRaw }
-  await zetInstelling(BETAALTERMIJN_SLEUTEL, waarde)
-  return waarde
+  const eind = termijnOk(t.eind)
+  if (!eind) throw new Error('Kies voor de eindfactuur (50/50) een termijn tussen 1 en 90 dagen')
+  await zetInstelling(BETAALTERMIJN_SLEUTEL, standaard)
+  await zetInstelling(BETAALTERMIJN_EIND_SLEUTEL, eind)
+  return { standaard, eind }
 }
 
 /**
@@ -595,8 +607,8 @@ export async function splitsInVoorschot(factuurId: number) {
     klant_id: f.klant_id,
     klus_id: f.klus_id,
     offerte_id: f.offerte_id,
-    // Ingestelde eindfactuur-termijn als Ahmet die bewust heeft gekozen, anders die van de voorschotfactuur
-    betalingstermijn: termijnen.eind ?? Number(f.betalingstermijn ?? termijnen.standaard),
+    // Eindfactuur bij 50/50: eigen instelling (standaard 7 dagen); de voorschotfactuur houdt zijn termijn
+    betalingstermijn: termijnen.eind,
     regels: [...regels, aftrekRegel(f.factuurnummer, voorschot, btw)],
     btw_pct: btw,
     notities: f.notities,
