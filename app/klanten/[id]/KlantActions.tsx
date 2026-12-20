@@ -38,7 +38,7 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
   const [portaalLink, setPortaalLink] = useState('')
   const [linkBezig, setLinkBezig] = useState(false)
 
-  // Groenverklaring
+  // Groepenverklaring (opslag heet intern nog groenverklaringen)
   const gvFileRef = useRef<HTMLInputElement>(null)
   const [gvNaam, setGvNaam] = useState('')
   const [gvUploading, setGvUploading] = useState(false)
@@ -110,7 +110,7 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
   }
 
   async function deleteKlant() {
-    if (!confirm(`${klant.naam ?? 'Deze klant'} verwijderen? Alle klussen, offertes en facturen worden ook verwijderd.`)) return
+    if (!confirm(`${klant.naam ?? 'Deze klant'} verwijderen? Alle projecten, offertes en facturen worden ook verwijderd.`)) return
     await fetch(`/api/klanten/${klantId}`, { method: 'DELETE' })
     router.refresh()
     router.push('/klanten')
@@ -215,9 +215,9 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
         )}
       </div>
 
-      {/* Groenverklaring / dossier */}
+      {/* Groepenverklaring / dossier */}
       <div className="card">
-        <div className="section-label">Groenverklaring / dossier</div>
+        <div className="section-label">Groepenverklaring / dossier</div>
         <p style={{ fontSize: 12, color: 'var(--text-mute)', margin: '0 0 10px' }}>
           Upload een PDF of document dat de klant kan downloaden in zijn portaal.
         </p>
@@ -227,7 +227,7 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
             className="form-ctrl"
             value={gvNaam}
             onChange={e => setGvNaam(e.target.value)}
-            placeholder="bijv. Groenverklaring 2025"
+            placeholder="bijv. Groepenverklaring 2025"
           />
         </div>
         <input

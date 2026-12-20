@@ -126,7 +126,7 @@ export default function KostenClient({ kosten, klanten, klussen }: {
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
         {(['alles', 'klus', 'vast'] as const).map(f => (
           <button key={f} className={`btn btn-sm ${filter === f ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setFilter(f)}>
-            {f === 'alles' ? 'Alles' : f === 'klus' ? 'Per klus' : 'Vaste kosten'}
+            {f === 'alles' ? 'Alles' : f === 'klus' ? 'Per project' : 'Vaste kosten'}
           </button>
         ))}
         <div style={{ width: 1, background: 'var(--line)', margin: '0 4px' }} />
@@ -145,7 +145,7 @@ export default function KostenClient({ kosten, klanten, klussen }: {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'var(--surface-mute)', borderBottom: '1px solid var(--line)' }}>
-                {['Datum', 'Omschrijving', 'Categorie', 'Leverancier', 'Klus', 'Bedrag', ''].map(h => (
+                {['Datum', 'Omschrijving', 'Categorie', 'Leverancier', 'Project', 'Bedrag', ''].map(h => (
                   <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '.75rem', fontWeight: 700, color: 'var(--text-mute)', textTransform: 'uppercase', letterSpacing: .5 }}>{h}</th>
                 ))}
               </tr>
@@ -177,9 +177,9 @@ export default function KostenClient({ kosten, klanten, klussen }: {
 
       {/* Formulier modal */}
       {showForm && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
           onClick={() => setShowForm(false)}>
-          <div className="card" style={{ width: 480, margin: 0, maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
+          <div className="card" style={{ width: 480, maxWidth: '100%', margin: 0, maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
               <h3 style={{ margin: 0, color: 'var(--text)' }}>Kost toevoegen</h3>
               <button className="btn btn-ghost btn-sm" onClick={() => setShowForm(false)}>✕</button>
@@ -188,7 +188,7 @@ export default function KostenClient({ kosten, klanten, klussen }: {
             <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {/* Type */}
               <div style={{ display: 'flex', gap: 8 }}>
-                {[['klus', 'Per klus'], ['vast', 'Vaste kost']].map(([v, l]) => (
+                {[['klus', 'Per project'], ['vast', 'Vaste kost']].map(([v, l]) => (
                   <button key={v} type="button"
                     className={`btn btn-sm ${form.type === v ? 'btn-primary' : 'btn-ghost'}`}
                     onClick={() => setForm(f => ({ ...f, type: v }))}>
@@ -237,11 +237,11 @@ export default function KostenClient({ kosten, klanten, klussen }: {
                   </div>
                   {form.klant_id && (
                     <div>
-                      <label className="form-label">Klus</label>
+                      <label className="form-label">Project</label>
                       <select className="form-ctrl" value={form.klus_id} onChange={e => setForm(f => ({ ...f, klus_id: e.target.value }))}>
-                        <option value="">— Kies klus —</option>
+                        <option value="">— Kies project —</option>
                         {klussen.filter(k => k.klant_id === Number(form.klant_id)).map(k => (
-                          <option key={k.id} value={k.id}>{k.type_werk || `Klus #${k.id}`}</option>
+                          <option key={k.id} value={k.id}>{k.type_werk || `Project #${k.id}`}</option>
                         ))}
                       </select>
                     </div>

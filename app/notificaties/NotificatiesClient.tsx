@@ -60,7 +60,7 @@ export default function NotificatiesClient({ notifs }: { notifs: Notif[] }) {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <h1 className="page-title">Notificaties</h1>
+          <h1 className="page-title">Meldingen</h1>
           {ongelezen > 0 && (
             <span style={{ background: '#dc2626', color: '#fff', borderRadius: 20, padding: '2px 10px', fontSize: '.75rem', fontWeight: 700 }}>
               {ongelezen} nieuw

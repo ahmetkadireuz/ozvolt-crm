@@ -74,8 +74,8 @@ export async function GET(req: NextRequest) {
   for (const k of stilstand) {
     await sql`
       INSERT INTO admin_notifications (type, titel, bericht, link)
-      VALUES ('klus_stilstand', ${`Klus staat 7 dagen stil`},
-        ${`${k.klant_naam} — ${k.type_werk || 'Klus'} heeft al 7 dagen geen update.`},
+      VALUES ('klus_stilstand', ${`Project staat 7 dagen stil`},
+        ${`${k.klant_naam} — ${k.type_werk || 'Project'} heeft al 7 dagen geen update.`},
         ${`/klussen/${k.id}`})
     `
     resultaten.push(`klus_stilstand: ${k.id}`)

@@ -63,7 +63,17 @@ export default function GroepenverklaringClient({ klanten, klussen }: { klanten:
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+      <style>{`
+        .gv-kolommen { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+        .gv-groep-velden { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 6px; }
+        .gv-groep-velden select { min-width: 0; text-overflow: ellipsis; }
+        @media (max-width: 900px) { .gv-kolommen { grid-template-columns: 1fr; } }
+        @media (max-width: 520px) {
+          .gv-groep-velden { grid-template-columns: 1fr 1fr; }
+          .gv-groep-velden > :last-child { grid-column: 1 / -1; }
+        }
+      `}</style>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, gap: 12, flexWrap: 'wrap' }}>
         <h1 className="page-title">Groepenverklaring</h1>
         <button className="btn btn-primary" onClick={genereerPDF} disabled={genereren}>
           <Icon name="download" size={18} />
@@ -71,7 +81,7 @@ export default function GroepenverklaringClient({ klanten, klussen }: { klanten:
         </button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
+      <div className="gv-kolommen">
         {/* Projectgegevens */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="card">
@@ -89,11 +99,11 @@ export default function GroepenverklaringClient({ klanten, klussen }: { klanten:
               </div>
               {form.klant_id && (
                 <div>
-                  <label className="form-label">Klus</label>
+                  <label className="form-label">Project</label>
                   <select className="form-ctrl" value={form.klus_id} onChange={e => setForm(f => ({ ...f, klus_id: e.target.value }))}>
-                    <option value="">— Kies klus —</option>
+                    <option value="">— Kies project —</option>
                     {klussen.filter(k => k.klant_id === Number(form.klant_id)).map(k => (
-                      <option key={k.id} value={k.id}>{k.type_werk || `Klus #${k.id}`}</option>
+                      <option key={k.id} value={k.id}>{k.type_werk || `Project #${k.id}`}</option>
                     ))}
                   </select>
                 </div>
@@ -165,12 +175,12 @@ export default function GroepenverklaringClient({ klanten, klussen }: { klanten:
               <div key={i} style={{ padding: '12px', background: 'var(--surface-mute)', borderRadius: 8, border: '1px solid var(--line)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                   <span style={{ width: 24, height: 24, background: '#0d1b3e', color: '#fff', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '.75rem', fontWeight: 800, flexShrink: 0 }}>{groep.nummer}</span>
-                  <input className="form-ctrl" style={{ flex: 1 }} value={groep.naam} onChange={e => updateGroep(i, 'naam', e.target.value)} placeholder="Naam groep" />
+                  <input className="form-ctrl" style={{ flex: 1, minWidth: 0 }} value={groep.naam} onChange={e => updateGroep(i, 'naam', e.target.value)} placeholder="Naam groep" />
                   <button className="btn btn-ghost btn-sm" onClick={() => verwijderGroep(i)}>
                     <Icon name="trash" size={16} />
                   </button>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 6 }}>
+                <div className="gv-groep-velden">
                   <div>
                     <label style={{ fontSize: '.7rem', color: 'var(--text-soft)', display: 'block', marginBottom: 3 }}>Ampere</label>
                     <select className="form-ctrl" value={groep.ampere} onChange={e => updateGroep(i, 'ampere', e.target.value)}>

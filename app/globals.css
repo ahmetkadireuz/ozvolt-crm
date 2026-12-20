@@ -476,6 +476,10 @@ textarea.form-ctrl { resize: vertical; min-height: 90px; }
   transition: transform .15s, box-shadow .15s;
 }
 .mobile-fab:active { transform: scale(.94); box-shadow: 0 4px 10px rgba(13,27,62,.24); }
+/* Pagina's met de zwevende knop: genoeg ruimte onderaan zodat de laatste rij (bedragen, marges) niet onder de knop valt */
+@media (max-width: 768px) {
+  body:has(.mobile-fab) .main-content { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+}
 
 /* ── Mobile tab bar ──────────────────────────────────── */
 .mobile-tab-bar {

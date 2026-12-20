@@ -5,7 +5,7 @@ import type { Metadata } from 'next'
 import { sql } from '@/lib/db'
 import NotificatiesClient from './NotificatiesClient'
 
-export const metadata: Metadata = { title: 'Notificaties' }
+export const metadata: Metadata = { title: 'Meldingen' }
 
 export default async function NotificatiesPage() {
   const notifs = await sql`

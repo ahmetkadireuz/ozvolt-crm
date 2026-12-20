@@ -6,7 +6,7 @@ import Icon from '@/components/Icon'
 const SJABLONEN = [
   { label: 'Offerte follow-up', prompt: 'Schrijf een vriendelijke follow-up mail voor een openstaande offerte.' },
   { label: 'Afspraak bevestiging', prompt: 'Schrijf een mail om een afspraak voor een installatie te bevestigen.' },
-  { label: 'Oplevering bericht', prompt: 'Schrijf een mail om de oplevering van een klus te melden.' },
+  { label: 'Oplevering bericht', prompt: 'Schrijf een mail om de oplevering van een project te melden.' },
   { label: 'Betalingsherinnering', prompt: 'Schrijf een vriendelijke betalingsherinnering voor een openstaande factuur.' },
   { label: 'Welkomstmail nieuwe klant', prompt: 'Schrijf een welkomstmail voor een nieuwe klant.' },
 ]
@@ -65,7 +65,7 @@ export default function MailClient({ klanten, klussen, aiActief }: {
     <div>
       <h1 className="page-title" style={{ marginBottom: 24 }}>Mail AI-opsteller</h1>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20, alignItems: 'start' }}>
         {/* Invoer */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="card">
@@ -81,11 +81,11 @@ export default function MailClient({ klanten, klussen, aiActief }: {
               </div>
               {form.klant_id && (
                 <div>
-                  <label className="form-label">Klus</label>
+                  <label className="form-label">Project</label>
                   <select className="form-ctrl" value={form.klus_id} onChange={e => setForm(f => ({ ...f, klus_id: e.target.value }))}>
-                    <option value="">— Geen klus —</option>
+                    <option value="">— Geen project —</option>
                     {klussen.filter(k => k.klant_id === Number(form.klant_id)).map(k => (
-                      <option key={k.id} value={k.id}>{k.type_werk || `Klus #${k.id}`}</option>
+                      <option key={k.id} value={k.id}>{k.type_werk || `Project #${k.id}`}</option>
                     ))}
                   </select>
                 </div>
@@ -128,8 +128,13 @@ export default function MailClient({ klanten, klussen, aiActief }: {
 
           <button className="btn btn-primary" onClick={genereerMail} disabled={genereren || !aiActief} style={{ width: '100%' }}>
             <Icon name="sparkles" size={18} />
-            {genereren ? 'Genereren...' : aiActief ? 'Mail genereren met AI' : 'AI niet ingesteld (OPENAI_API_KEY)'}
+            {genereren ? 'Genereren...' : aiActief ? 'Mail genereren met AI' : 'AI niet ingesteld'}
           </button>
+          {!aiActief && (
+            <p style={{ fontSize: '.8rem', color: 'var(--text-mute)', margin: 0, lineHeight: 1.5 }}>
+              Voeg in Vercel de omgevingsvariabele <code>ANTHROPIC_API_KEY</code> toe (dezelfde sleutel als bij Bonnen) en deploy opnieuw.
+            </p>
+          )}
         </div>
 
         {/* Output */}

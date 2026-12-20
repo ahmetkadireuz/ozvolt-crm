@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
     <h2>Projectgegevens</h2>
     <div class="grid">
       <div class="veld"><label>Klant</label><span>${e(klantNaam ?? '—')}</span></div>
-      <div class="veld"><label>Klus</label><span>${e(klusNaam ?? '—')}</span></div>
+      <div class="veld"><label>Project</label><span>${e(klusNaam ?? '—')}</span></div>
       <div class="veld"><label>Installatieadres</label><span>${e(form.adres || '—')}</span></div>
       <div class="veld"><label>Postcode & Plaats</label><span>${e(form.postcode || '')} ${e(form.plaats || '')}</span></div>
       <div class="veld"><label>Installatiedatum</label><span>${datum}</span></div>
