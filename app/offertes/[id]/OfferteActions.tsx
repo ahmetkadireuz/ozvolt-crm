@@ -8,6 +8,7 @@ import Icon from '@/components/Icon'
 import WhatsAppKnop from './WhatsAppKnop'
 import PortaalOpenKnop from '@/components/PortaalOpenKnop'
 import { waNummer } from '@/lib/whatsapp'
+import { formatDatum, formatDatumTijdKort, vandaagSleutel } from '@/lib/tijd'
 
 export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl, facturen, afspraken, idealAan = false }: {
   offerte: any; offerteId: number; totalen: any; acceptUrl: string | null; facturen: any[]; afspraken: any[]; idealAan?: boolean
@@ -63,7 +64,7 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
     const res = await fetch('/api/afspraken', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ klant_id: offerte.klant_id, offerte_id: offerteId, datum: new Date().toISOString().slice(0, 10), afspraken: [] }),
+      body: JSON.stringify({ klant_id: offerte.klant_id, offerte_id: offerteId, datum: vandaagSleutel(), afspraken: [] }),
     })
     const data = await res.json()
     setMaakAfspraakLoading(false)
@@ -152,7 +153,7 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
     router.refresh()
   }
 
-  const dt = (v: string) => new Date(v).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
+  const dt = (v: string) => formatDatumTijdKort(v)
   const werkafspraakNr = (a: any) => `OZWA-${String(a.afspraaknummer).padStart(4, '0')}`
   const soortNaam = (f: any) => f.soort === 'voorschot' ? 'Voorschotfactuur' : f.soort === 'eind' ? 'Eindfactuur' : 'Factuur'
 
@@ -361,7 +362,7 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
           <Link key={a.id} href={`/afspraken/${a.id}`} className="zk-link">
             <strong>{werkafspraakNr(a)}</strong>
             <span style={{ fontSize: '.74rem', color: 'var(--text-soft)' }}>
-              {a.sent_at ? `verstuurd ${new Date(a.sent_at).toLocaleDateString('nl-NL')}` : 'niet verstuurd'}
+              {a.sent_at ? `verstuurd ${formatDatum(a.sent_at)}` : 'niet verstuurd'}
             </span>
           </Link>
         ))}

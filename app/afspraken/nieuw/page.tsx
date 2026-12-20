@@ -38,7 +38,7 @@ export default async function NieuweAfspraakPage({
 
     const result = await sql`
       INSERT INTO werkafspraken (afspraaknummer, klant_id, klus_id, datum, afspraken, accept_token, bijgewerkt_op)
-      VALUES (${nr}, ${klantId}, ${klusId}, CURRENT_DATE, '[]'::jsonb, ${token}, NOW())
+      VALUES (${nr}, ${klantId}, ${klusId}, (NOW() AT TIME ZONE 'Europe/Amsterdam')::date, '[]'::jsonb, ${token}, NOW())
       RETURNING id`
     redirect(`/afspraken/${result[0].id}`)
   }

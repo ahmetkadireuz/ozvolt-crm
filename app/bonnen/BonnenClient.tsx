@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatEuro } from '@/lib/utils'
 import type { AnalyseRij, DocSoort } from '@/lib/bonnen/data'
+import { formatDatum } from '@/lib/tijd'
 
 export type BonItem = {
   id: string
@@ -160,7 +161,7 @@ function BonKaart({ item, grootboeken, naam, adminId, bezig, fout, onAnalyseer, 
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700, color: 'var(--text)', fontSize: '.9rem' }}>{item.leverancier}</div>
           <div style={{ fontSize: '.76rem', color: 'var(--text-mute)', marginTop: 2 }}>
-            {item.datum ? new Date(item.datum).toLocaleDateString('nl-NL') : '—'} · {item.soort === 'receipts' ? 'bon' : 'inkoopfactuur'}
+            {item.datum ? formatDatum(item.datum) : '—'} · {item.soort === 'receipts' ? 'bon' : 'inkoopfactuur'}
             {!item.heeftBijlage && <span style={{ color: '#dc2626', fontWeight: 700 }}> · geen bijlage</span>}
             {a?.samenvatting && <> · {a.samenvatting}</>}
           </div>

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { formatEuro } from '@/lib/utils'
 import Icon from '@/components/Icon'
 import PortaalOpenKnop from '@/components/PortaalOpenKnop'
+import { formatDatum, formatDatumTijd, vandaagSleutel, vervalSleutel } from '@/lib/tijd'
 
 export default function FactuurActions({ factuur, factuurId, totalen, mbConfigured = false, tikkie = { aan: false, geldig: false }, rabo = null }: { factuur: any; factuurId: number; totalen: any; mbConfigured?: boolean; tikkie?: { aan: boolean; geldig: boolean }; rabo?: RaboInfo | null }) {
   const router = useRouter()
@@ -77,10 +78,10 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
     concept: 'Concept', verstuurd: 'Verstuurd', betaald: 'Betaald', te_laat: 'Te laat',
   }
 
-  const vervalDatum = new Date(factuur.factuurdatum)
-  vervalDatum.setDate(vervalDatum.getDate() + (factuur.betalingstermijn ?? 14))
+  // Kalenderrekenen in Nederlandse dagen (zelfde regel als het dashboard: te laat vanaf de dag ná de vervaldatum)
+  const vervalDatum = vervalSleutel(factuur.factuurdatum, factuur.betalingstermijn ?? 14)
 
-  const teLaat = factuur.status === 'verstuurd' && vervalDatum < new Date()
+  const teLaat = factuur.status === 'verstuurd' && vervalDatum < vandaagSleutel()
   const toonBetalen = !!rabo || !!factuur.tikkie_url || !!factuur.tikkie_betaald_op
   const soort: string = factuur.soort ?? 'normaal'
   const planOpen = soort === 'voorschot' || soort === 'eind' || !!factuur.betaling_50_50
@@ -92,7 +93,7 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
         <div className="zk-label">Totaal incl. {Number(factuur.btw_pct)}% btw</div>
         <div className="zk-bedrag">{formatEuro(totalen.inclBtw)}</div>
         <div style={{ fontSize: '.8rem', marginTop: 4, color: teLaat ? 'var(--red)' : 'var(--text-soft)', fontWeight: teLaat ? 700 : 400 }}>
-          {teLaat ? 'Te laat · ' : ''}Vervalt {vervalDatum.toLocaleDateString('nl-NL')}
+          {teLaat ? 'Te laat · ' : ''}Vervalt {formatDatum(vervalDatum)}
         </div>
 
         <hr className="zk-scheiding" />
@@ -352,7 +353,7 @@ function TikkieBlok({ factuur, factuurId, tikkie }: { factuur: any; factuurId: n
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {betaaldViaTikkie ? (
         <div style={{ fontSize: '.72rem', color: 'var(--tint-green)', fontWeight: 700 }}>
-          ✓ Betaald via Tikkie ({new Date(factuur.tikkie_betaald_op).toLocaleDateString('nl-NL')})
+          ✓ Betaald via Tikkie ({formatDatum(factuur.tikkie_betaald_op)})
         </div>
       ) : factuur.tikkie_url && tikkie.geldig ? (
         <>
@@ -428,7 +429,7 @@ function RaboBlok({ factuurId, rabo }: { factuurId: number; rabo: RaboInfo }) {
         <div style={{ fontSize: '.72rem', display: 'flex', flexDirection: 'column', gap: 3 }}>
           {rabo.pogingen.map(p => (
             <div key={p.id} title={p.fout ?? p.merchant_order_id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ color: 'var(--text-soft)' }}>{new Date(p.aangemaakt_op).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })} · {formatEuro(p.bedrag_centen / 100)}</span>
+              <span style={{ color: 'var(--text-soft)' }}>{formatDatumTijd(p.aangemaakt_op)} · {formatEuro(p.bedrag_centen / 100)}</span>
               <strong style={{ color: POGING_KLEUR[p.status] ?? 'var(--text)' }}>{p.status}</strong>
             </div>
           ))}

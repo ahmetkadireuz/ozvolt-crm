@@ -17,6 +17,7 @@ import { laadpaalVoorWeergave } from '@/lib/laadpaal-server'
 import { batterijIngevuld } from '@/lib/thuisbatterij'
 import OffertePdfKnop from '@/components/OffertePdfKnop'
 import crypto from 'crypto'
+import { formatDatumTijd } from '@/lib/tijd'
 
 export default async function KlantOffertePagina({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -61,7 +62,7 @@ export default async function KlantOffertePagina({ params }: { params: Promise<{
             token={o.accept_token}
             isGeaccepteerd={!!o.accepted_at || o.status === 'geaccepteerd'}
             acceptedName={o.accepted_name}
-            acceptedAt={o.accepted_at ? new Date(o.accepted_at).toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam' }) : null}
+            acceptedAt={o.accepted_at ? formatDatumTijd(o.accepted_at) : null}
             klantEmail={o.klant_email ?? ''}
             totaal={formatEuro(totalen.inclBtw)}
             btwPct={Number(o.btw_pct ?? 21)}

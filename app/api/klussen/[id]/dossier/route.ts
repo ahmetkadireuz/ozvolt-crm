@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { HANDMATIGE_STAPPEN, zorgVoorDossier } from '@/lib/project-dossier'
+import { vandaagSleutel } from '@/lib/tijd'
 
 const sleutelOk = (k: unknown): k is string => typeof k === 'string' && /^[a-z_]{1,40}$/.test(k)
 
@@ -30,11 +31,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     await sql`UPDATE project_dossier SET schouwing = schouwing || ${JSON.stringify(schoon)}::jsonb, bijgewerkt_op = NOW() WHERE klus_id = ${klusId}`
   } else if (typeof body.schouwing_gedaan === 'boolean') {
-    await sql`UPDATE project_dossier SET schouwing_op = ${body.schouwing_gedaan ? new Date().toISOString().slice(0, 10) : null}, bijgewerkt_op = NOW() WHERE klus_id = ${klusId}`
+    await sql`UPDATE project_dossier SET schouwing_op = ${body.schouwing_gedaan ? vandaagSleutel() : null}, bijgewerkt_op = NOW() WHERE klus_id = ${klusId}`
   } else if (typeof body.stap === 'string' && typeof body.gedaan === 'boolean') {
     if (!HANDMATIGE_STAPPEN.includes(body.stap)) return NextResponse.json({ error: 'Deze stap volgt vanzelf uit het project' }, { status: 400 })
     if (body.gedaan) {
-      await sql`UPDATE project_dossier SET stappen = stappen || jsonb_build_object(${body.stap}::text, ${new Date().toISOString().slice(0, 10)}::text), bijgewerkt_op = NOW() WHERE klus_id = ${klusId}`
+      await sql`UPDATE project_dossier SET stappen = stappen || jsonb_build_object(${body.stap}::text, ${vandaagSleutel()}::text), bijgewerkt_op = NOW() WHERE klus_id = ${klusId}`
     } else {
       await sql`UPDATE project_dossier SET stappen = stappen - ${body.stap}::text, bijgewerkt_op = NOW() WHERE klus_id = ${klusId}`
     }
@@ -44,7 +45,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const oud = (huidig[0]?.v && typeof huidig[0].v === 'object') ? huidig[0].v : {}
     const nieuw = {
       ...oud,
-      ...(typeof o.gedaan === 'boolean' ? { gedaan: o.gedaan, op: o.gedaan ? new Date().toISOString().slice(0, 10) : undefined } : {}),
+      ...(typeof o.gedaan === 'boolean' ? { gedaan: o.gedaan, op: o.gedaan ? vandaagSleutel() : undefined } : {}),
       ...(typeof o.waarde === 'string' ? { waarde: o.waarde.slice(0, 500) } : {}),
     }
     await sql`UPDATE project_dossier SET oplevering = jsonb_set(oplevering, ARRAY[${o.sleutel}::text], ${JSON.stringify(nieuw)}::jsonb, true), bijgewerkt_op = NOW() WHERE klus_id = ${klusId}`

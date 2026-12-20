@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import Icon from '@/components/Icon'
+import { formatDatumTijd } from '@/lib/tijd'
 
 export default function AfspraakActions({ afspraak, afspraakId, acceptUrl }: { afspraak: any; afspraakId: number; acceptUrl: string | null }) {
   const router = useRouter()
@@ -62,7 +63,7 @@ export default function AfspraakActions({ afspraak, afspraakId, acceptUrl }: { a
         )}
         {afspraak.sent_at && (
           <div style={{ fontSize: '.75rem', color: 'var(--text-soft)', marginTop: 8 }}>
-            Verzonden: {new Date(afspraak.sent_at).toLocaleString('nl-NL')}
+            Verzonden: {formatDatumTijd(afspraak.sent_at)}
           </div>
         )}
         {afspraak.accepted_at && (
