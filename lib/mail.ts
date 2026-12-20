@@ -1,9 +1,9 @@
-import nodemailer from 'nodemailer'
+import nodemailer, { type Transporter } from 'nodemailer'
 import { klantBlokRegels, type KlantBlok } from '@/lib/klant-zakelijk'
 import { BEDRIJF, ibanAanwezig, ibanLeesbaar } from '@/lib/betalen'
 import { escapeHtml, tekstHtml } from '@/lib/tekst'
 
-let transporter: nodemailer.Transporter | null = null
+let transporter: Transporter | null = null
 
 function getTransporter() {
   if (!transporter) {
