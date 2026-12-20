@@ -68,10 +68,11 @@ export default async function NieuweKlusPage({
             <div className="section-label">Project details</div>
             <div className="form-group">
               <label className="form-label">Type werk</label>
-              <select className="form-ctrl" name="type_werk">
-                <option value="">Kies type werk</option>
-                {TYPE_WERK_OPTIES.map(t => <option key={t}>{t}</option>)}
-              </select>
+              <input className="form-ctrl" name="type_werk" list="type-werk-opties" maxLength={255} autoComplete="off"
+                placeholder="Kies uit de lijst of typ zelf, bv. Thuisbatterij plaatsen" />
+              <datalist id="type-werk-opties">
+                {TYPE_WERK_OPTIES.map(t => <option key={t} value={t} />)}
+              </datalist>
             </div>
             <div className="form-group">
               <label className="form-label">Omschrijving</label>
