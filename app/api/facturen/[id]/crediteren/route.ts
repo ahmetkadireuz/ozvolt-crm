@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { crediteerFactuur } from '@/lib/facturen'
-import { syncNaarMoneybird } from '@/lib/moneybird-sync'
+import { naCreditnota } from '@/lib/moneybird-sync'
 
 /**
  * Creditnota bij een definitieve factuur: nieuwe factuur (soort 'credit', regels negatief) met een
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   try {
     const r = await crediteerFactuur(factuurId, typeof body?.reden === 'string' ? body.reden : null)
-    const moneybird = await syncNaarMoneybird(r.creditId)
+    const moneybird = await naCreditnota(r.creditId)
     return NextResponse.json({ ok: true, ...r, moneybird })
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Crediteren mislukt' }, { status: 409 })

@@ -54,16 +54,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: huidig.soort === 'credit' ? 'Een creditnota kan niet gewijzigd worden.' : 'Een vervallen factuur kan niet gewijzigd worden.' }, { status: 409 })
   }
 
-  // Definitief = vast: regels, btw en datum niet meer overschrijven (wel notities en termijn)
-  const definitief = huidig.status !== 'concept' && !!huidig.factuurnummer
-  const vast = definitief && (huidig.moneybird_id || huidig.status === 'betaald' || huidig.tikkie_betaald_op)
+  // Definitief (nummer + niet meer concept) = vast: regels, btw en factuurdatum worden nooit meer
+  // overschreven, ook niet als de Moneybird-sync mislukte. Notities en termijn mogen wel.
+  const vast = huidig.status !== 'concept' && !!huidig.factuurnummer
   if (vast && !isGesplitst(huidig)) {
     const regelsAnders = body.regels !== undefined && JSON.stringify(body.regels ?? []) !== JSON.stringify(huidig.regels ?? [])
     const btwAnders = body.btw_pct !== undefined && Number(body.btw_pct) !== Number(huidig.btw_pct ?? 21)
     const datumAnders = body.factuurdatum && String(body.factuurdatum).slice(0, 10) !== new Date(huidig.factuurdatum).toISOString().slice(0, 10)
     if (regelsAnders || btwAnders || datumAnders) {
       return NextResponse.json({
-        error: 'Deze factuur is definitief (verstuurd, betaald of in Moneybird): regels, btw en datum liggen vast. Crediteer hem en maak een nieuwe factuur.',
+        error: 'Deze factuur is definitief: regels, btw en datum liggen vast. Crediteer hem en maak een nieuwe factuur.',
         vast: true,
       }, { status: 409 })
     }

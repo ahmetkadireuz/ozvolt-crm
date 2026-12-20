@@ -67,7 +67,7 @@ export async function maakDefinitief(
   return { factuurnummer, meegeopend, moneybird }
 }
 
-export type BetaalVia = 'tikkie' | 'rabo' | 'handmatig' | 'moneybird'
+export type BetaalVia = 'tikkie' | 'rabo' | 'handmatig' | 'moneybird' | 'terugbetaald'
 
 /**
  * Na "betaald" (Tikkie, Rabo, handmatig): betaalmoment vastleggen en de betaling naar Moneybird.

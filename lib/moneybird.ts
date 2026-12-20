@@ -236,10 +236,20 @@ export async function mbHaalFactuur(mbFactuurId: string) {
  * Huidige API: POST /sales_invoices/{id}/payments; valt terug op het oudere
  * PATCH /sales_invoices/{id}/register_payment als dat eerste pad niet bestaat.
  */
-export async function mbMarkeerBetaald(mbFactuurId: string, bedrag: number, datum?: string) {
-  const payment = {
+export async function mbMarkeerBetaald(
+  mbFactuurId: string, bedrag: number, datum?: string,
+  extra: { financialAccountId?: string; verrekenMetFactuurId?: string } = {},
+) {
+  const payment: Record<string, string> = {
     payment_date: datum ?? new Date().toISOString().slice(0, 10),
     price: bedrag.toFixed(2),
+  }
+  // Op een (tussen)rekening, zodat de bankbijschrijving er later tegen afgeletterd kan worden
+  if (extra.financialAccountId) payment.financial_account_id = extra.financialAccountId
+  // Factuur en creditfactuur tegen elkaar wegstrepen (geen geldbetaling)
+  if (extra.verrekenMetFactuurId) {
+    payment.manual_payment_action = 'invoices_settlement'
+    payment.invoice_id = extra.verrekenMetFactuurId
   }
   try {
     return await mbFetch(`/sales_invoices/${mbFactuurId}/payments`, { method: 'POST', body: JSON.stringify({ payment }) })

@@ -90,7 +90,7 @@ export async function syncStatus(jaar: number): Promise<SyncVerschillen> {
     if (!m) { res.gekoppeld_maar_niet_gevonden.push({ id: f.id, factuurnummer: f.factuurnummer }); continue }
     const verwacht = crmStatusVoor(m.state)
     // 'te laat' tegen 'verstuurd' is geen boekhoudverschil (beide open)
-    const open = (s: string | null) => s === 'verstuurd' || s === 'te_laat'
+    const open = (s: string | null) => s === 'verstuurd' || s === 'te_laat' || s === 'terug_te_betalen'
     if (verwacht && verwacht !== f.status && !(open(verwacht) && open(f.status))) {
       res.status_verschillen.push({ id: f.id, factuurnummer: f.factuurnummer, crm_status: f.status, moneybird_status: m.state })
     }

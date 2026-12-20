@@ -14,6 +14,7 @@ export const STATUS_LABELS: Record<string, string> = {
   betaald: 'Betaald',
   te_laat: 'Te laat',
   vervallen: 'Vervallen',
+  terug_te_betalen: 'Terug te betalen',
 }
 
 export default function StatusBadge({ status }: { status: string }) {

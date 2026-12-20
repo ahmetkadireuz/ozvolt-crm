@@ -191,8 +191,73 @@ const ymd = (d: unknown) => {
 }
 
 /**
- * Betaling (Tikkie, Rabo of handmatig) ook in Moneybird registreren. Idempotent via
- * moneybird_betaling_op; staat de factuur in Moneybird al op betaald, dan alleen markeren.
+ * Tussenrekening (financial account) in Moneybird per betaalbron. De betaling wordt daarop geregistreerd,
+ * zodat de bankbijschrijving (Tikkie-uitbetaling, gebundelde netto Rabo-uitbetaling, overschrijving) er
+ * later tegen afgeletterd wordt en niet dubbel telt. Zonder rekening: géén betaling registreren.
+ */
+export function rekeningVoor(via: string | null | undefined): { env: string; id: string | null } {
+  const env = via === 'tikkie' ? 'MONEYBIRD_REKENING_TIKKIE'
+    : via === 'rabo' ? 'MONEYBIRD_REKENING_RABO_SMARTPAY'
+    : 'MONEYBIRD_REKENING_HANDMATIG' // handmatig, terugbetaald en onbekend
+  const id = (process.env[env] ?? '').trim()
+  return { env, id: id || null }
+}
+
+/** Betaalbron van een oudere betaalde factuur zonder betaald_via (van vóór deze registratie) */
+async function bepaalBron(f: any): Promise<string> {
+  if (f.betaald_via) return f.betaald_via
+  if (f.tikkie_betaald_op) return 'tikkie'
+  const r = await sql`
+    SELECT CASE WHEN to_regclass('betaalpogingen') IS NULL THEN 0
+      ELSE (SELECT COUNT(*)::int FROM betaalpogingen WHERE factuur_id = ${f.id} AND status = 'betaald') END AS n
+  `.catch(() => [{ n: 0 }])
+  return Number(r[0]?.n ?? 0) > 0 ? 'rabo' : 'handmatig'
+}
+
+/** Eén melding per factuur (ooit): de betaling moet in Moneybird met de hand afgeletterd worden */
+async function meldHandmatigAfletteren(factuurId: number, bron: string, env: string) {
+  try {
+    const link = `/facturen/${factuurId}`
+    const al = await sql`SELECT 1 FROM admin_notifications WHERE type = 'moneybird_betaling_handmatig' AND link = ${link} LIMIT 1`
+    if (al[0]) return
+    const nr = (await sql`SELECT factuurnummer FROM facturen WHERE id = ${factuurId}`)[0]?.factuurnummer ?? `#${factuurId}`
+    await meld({
+      type: 'moneybird_betaling_handmatig', titel: `Betaling handmatig afletteren in Moneybird: ${nr}`,
+      bericht: `De betaling (${bron}) staat in het CRM, maar is niet in Moneybird geregistreerd: er is geen tussenrekening ingesteld (${env}). Letter de bankbijschrijving in Moneybird zelf af tegen factuur ${nr}, of stel ${env} in; dan registreert de nachtelijke sync hem alsnog.`,
+      link, push: false,
+    })
+    await logFactuur(factuurId, 'moneybird_betaling_overgeslagen', { reden: `geen ${env}` })
+  } catch { /* melding is bijzaak */ }
+}
+
+/**
+ * Creditnota op een onbetaalde factuur: in Moneybird de factuur en de creditfactuur tegen elkaar
+ * verrekenen, zodat het origineel daar niet op 'te laat' komt. Idempotent via moneybird_betaling_op.
+ */
+async function verrekenMetCreditnota(f: any): Promise<string> {
+  const credit = (await sql`
+    SELECT id, factuurnummer, moneybird_id FROM facturen
+    WHERE gecrediteerd_factuur_id = ${f.id} AND soort = 'credit' ORDER BY id LIMIT 1
+  `)[0]
+  if (!credit) return 'geen creditnota'
+  if (!credit.moneybird_id) await zorgVoorMoneybirdFactuur(Number(credit.id))
+  const creditMb = credit.moneybird_id ?? (await sql`SELECT moneybird_id FROM facturen WHERE id = ${credit.id}`)[0]?.moneybird_id
+  if (!f.moneybird_id || !creditMb) return 'nog niet beide in moneybird'
+  const mb = await mbHaalFactuur(f.moneybird_id)
+  if (mb?.state !== 'paid') {
+    const openstaand = Number(String(mb?.total_unpaid ?? '').replace(',', '.'))
+    const bedrag = Number.isFinite(openstaand) && openstaand > 0 ? openstaand : bedragIncl(f)
+    await mbMarkeerBetaald(String(f.moneybird_id), bedrag, ymd(f.betaald_op), { verrekenMetFactuurId: String(creditMb) })
+    await logFactuur(f.id, 'moneybird_verrekend', { nieuw: `${bedrag.toFixed(2)} met ${credit.factuurnummer}` })
+  }
+  await sql`UPDATE facturen SET moneybird_betaling_op = NOW() WHERE id IN (${f.id}, ${credit.id}) AND moneybird_betaling_op IS NULL`
+  return 'verrekend met creditnota'
+}
+
+/**
+ * Betaling (Tikkie, Rabo, handmatig, terugbetaling van een creditnota) ook in Moneybird registreren,
+ * op de tussenrekening van die bron. Ontbreekt die rekening: niets registreren, wel een melding.
+ * Creditnota op een onbetaalde factuur: verrekenen. Idempotent via moneybird_betaling_op.
  * Faalt nooit naar buiten: een fout wordt gemeld en de cron probeert het opnieuw.
  */
 export async function betalingNaarMoneybird(factuurId: number): Promise<string> {
@@ -201,29 +266,41 @@ export async function betalingNaarMoneybird(factuurId: number): Promise<string> 
     await ensureFactuurKolommen()
     let f = await haalFactuur(factuurId)
     if (!f || f.status !== 'betaald' || f.moneybird_betaling_op) return 'niets te doen'
-    // Verrekend met een creditnota of door Moneybird zelf gemeld: geen geldbetaling te registreren
-    if (f.betaald_via === 'creditnota' || f.betaald_via === 'moneybird' || f.soort === 'credit') {
-      await sql`UPDATE facturen SET moneybird_betaling_op = NOW() WHERE id = ${factuurId} AND moneybird_betaling_op IS NULL`
-      return 'geen betaling nodig'
-    }
     if (nietNaarMoneybird(f)) return 'niet naar moneybird'
+    if (f.betaald_via === 'moneybird') {
+      await sql`UPDATE facturen SET moneybird_betaling_op = NOW() WHERE id = ${factuurId} AND moneybird_betaling_op IS NULL`
+      return 'betaling kwam uit moneybird'
+    }
     if (!f.moneybird_id) {
       await zorgVoorMoneybirdFactuur(factuurId)
       f = await haalFactuur(factuurId)
     }
+    // Verrekend met een creditnota: het origineel verrekenen (de creditnota zelf volgt daarin mee)
+    if (f.betaald_via === 'creditnota') {
+      if (f.soort === 'credit') return 'creditnota: verrekening loopt via het origineel'
+      return await verrekenMetCreditnota(f)
+    }
+
     const mb = await mbHaalFactuur(f.moneybird_id)
     if (mb?.state === 'paid') {
       await sql`UPDATE facturen SET moneybird_betaling_op = NOW() WHERE id = ${factuurId} AND moneybird_betaling_op IS NULL`
       return 'al betaald in moneybird'
     }
+    const bron = await bepaalBron(f)
+    const rekening = rekeningVoor(bron)
+    if (!rekening.id) {
+      await meldHandmatigAfletteren(factuurId, bron, rekening.env)
+      return `overgeslagen: geen ${rekening.env}`
+    }
+    // Creditnota (terugbetaling): negatief bedrag
     const openstaand = Number(String(mb?.total_unpaid ?? '').replace(',', '.'))
     const crm = bedragIncl(f)
-    const bedrag = Number.isFinite(openstaand) && openstaand > 0 ? openstaand : crm
-    if (bedrag <= 0) return 'geen openstaand bedrag'
+    const bedrag = Number.isFinite(openstaand) && Math.abs(openstaand) > 0.004 ? openstaand : crm
+    if (Math.abs(bedrag) < 0.005) return 'geen openstaand bedrag'
     const datum = ymd(f.betaald_op ?? f.tikkie_betaald_op ?? f.bijgewerkt_op)
-    await mbMarkeerBetaald(String(f.moneybird_id), bedrag, datum)
+    await mbMarkeerBetaald(String(f.moneybird_id), bedrag, datum, { financialAccountId: rekening.id })
     await sql`UPDATE facturen SET moneybird_betaling_op = NOW() WHERE id = ${factuurId}`
-    await logFactuur(factuurId, 'moneybird_betaling', { nieuw: `${bedrag.toFixed(2)} op ${datum}`, reden: f.betaald_via ?? null })
+    await logFactuur(factuurId, 'moneybird_betaling', { nieuw: `${bedrag.toFixed(2)} op ${datum}`, reden: `${bron} → ${rekening.env}` })
     if (Math.abs(bedrag - crm) > 0.01) {
       await meldSyncFout(factuurId, 'Bedrag in Moneybird wijkt af',
         `In Moneybird stond € ${bedrag.toFixed(2)} open, in het CRM is de factuur € ${crm.toFixed(2)}. De betaling is voor het Moneybird-bedrag geregistreerd; controleer de factuur.`)
@@ -236,4 +313,22 @@ export async function betalingNaarMoneybird(factuurId: number): Promise<string> 
     await meldSyncFout(factuurId, 'Betaling niet in Moneybird', `De betaling staat in het CRM, maar niet in Moneybird. Reden: ${fout}. De nachtelijke controle probeert het opnieuw.`)
     return `fout: ${fout}`
   }
+}
+
+/**
+ * Na het aanmaken van een creditnota: de creditfactuur naar Moneybird en, als het origineel onbetaald
+ * was (verrekend), beide in Moneybird tegen elkaar wegstrepen. Gooit niet.
+ */
+export async function naCreditnota(creditId: number) {
+  const moneybird = await syncNaarMoneybird(creditId)
+  try {
+    const orig = (await sql`
+      SELECT o.id FROM facturen c JOIN facturen o ON o.id = c.gecrediteerd_factuur_id
+      WHERE c.id = ${creditId} AND o.betaald_via = 'creditnota'
+    `)[0]
+    if (orig && moneybird.synced) await betalingNaarMoneybird(Number(orig.id))
+  } catch (err) {
+    console.error('[na creditnota]', creditId, err)
+  }
+  return moneybird
 }

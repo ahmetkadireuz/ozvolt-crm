@@ -61,6 +61,22 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
     router.push(`/facturen/${data.creditId}`)
   }
 
+  async function terugbetaald() {
+    const datum = prompt('Op welke datum is het bedrag aan de klant terugbetaald? (JJJJ-MM-DD)', new Date().toISOString().slice(0, 10))
+    if (datum === null) return
+    const res = await fetch(`/api/facturen/${factuurId}/terugbetaald`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ datum }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) alert(data?.error ?? 'Opslaan mislukt')
+    else if (typeof data?.moneybird === 'string' && data.moneybird.startsWith('overgeslagen')) {
+      alert('Vastgelegd. Er is geen tussenrekening ingesteld (MONEYBIRD_REKENING_HANDMATIG): letter de terugbetaling in Moneybird zelf af.')
+    }
+    router.refresh()
+  }
+
   async function zetVervallen() {
     const reden = prompt(`Factuur ${factuur.factuurnummer ?? ''} op vervallen zetten?\n\nHet nummer blijft bestaan, de factuur telt niet mee in de omzet en gaat niet naar Moneybird. Dit kan niet ongedaan gemaakt worden.\n\nReden (verplicht):`, '')
     if (reden === null) return
@@ -158,7 +174,13 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
         <div className="zk-label" style={{ marginBottom: 6 }}>Status</div>
         {statusVast ? (
           <div style={{ fontSize: '.84rem', fontWeight: 700 }}>
-            {vervallen ? 'Vervallen' : factuur.status === 'betaald' ? 'Afgerond' : STATUS_LABELS[factuur.status] ?? factuur.status}
+            {vervallen ? 'Vervallen' : factuur.status === 'betaald' ? 'Afgerond' : factuur.status === 'terug_te_betalen' ? 'Terug te betalen aan de klant' : STATUS_LABELS[factuur.status] ?? factuur.status}
+            {factuur.status === 'terug_te_betalen' && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={terugbetaald} style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>
+                <Icon name="check" size={16} />
+                Terugbetaald
+              </button>
+            )}
           </div>
         ) : (
           <div className="seg" role="group" aria-label="Status">

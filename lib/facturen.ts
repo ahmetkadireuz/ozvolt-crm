@@ -981,8 +981,8 @@ export function crediterenGeblokkeerd(f: any): string | null {
  * Creditnota bij een definitieve factuur: nieuwe factuur (soort 'credit') met dezelfde regels
  * negatief, een nummer uit dezelfde reeks en gecrediteerd_factuur_id = het origineel.
  * Was het origineel nog niet betaald, dan verrekenen origineel en creditnota elkaar (beide 'betaald',
- * betaald_via 'creditnota'; er gaat dan geen betaling naar Moneybird). Was het al betaald, dan is de
- * creditnota ook afgerond en moet het bedrag aan de klant terugbetaald worden.
+ * betaald_via 'creditnota'; in Moneybird worden ze tegen elkaar weggestreept). Was het al betaald, dan
+ * staat de creditnota op 'terug_te_betalen' tot de terugbetaling met "Terugbetaald" is vastgelegd.
  * De Moneybird-sync gebeurt daarna in maakDefinitief / zorgVoorMoneybirdFactuur.
  */
 export async function crediteerFactuur(factuurId: number, reden?: string | null): Promise<{ creditId: number; creditNummer: string; origineelBetaald: boolean }> {
@@ -1008,10 +1008,16 @@ export async function crediteerFactuur(factuurId: number, reden?: string | null)
   if (f.is_demo) await sql`UPDATE facturen SET is_demo = TRUE WHERE id = ${credit.id}`
   const creditNummer = await kenFactuurnummerToe(credit.id)
   const origineelBetaald = isBetaald(f)
-  await sql`
-    UPDATE facturen SET status = 'betaald', betaald_via = 'creditnota', betaald_op = NOW(), bijgewerkt_op = NOW()
-    WHERE id = ${credit.id}
-  `
+  if (origineelBetaald) {
+    // De klant krijgt geld terug: open laten tot de terugbetaling is vastgelegd
+    await sql`UPDATE facturen SET status = 'terug_te_betalen', bijgewerkt_op = NOW() WHERE id = ${credit.id}`
+    await logFactuur(credit.id, 'status', { oud: 'concept', nieuw: 'terug_te_betalen', reden: `factuur ${f.factuurnummer} was al betaald` })
+  } else {
+    await sql`
+      UPDATE facturen SET status = 'betaald', betaald_via = 'creditnota', betaald_op = NOW(), bijgewerkt_op = NOW()
+      WHERE id = ${credit.id}
+    `
+  }
   if (!origineelBetaald) {
     await sql`
       UPDATE facturen SET status = 'betaald', betaald_via = 'creditnota', betaald_op = NOW(), bijgewerkt_op = NOW()

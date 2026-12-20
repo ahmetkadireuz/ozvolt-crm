@@ -55,9 +55,10 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
   `
   factuur.heeft_betaalpoging = Number(pogingen[0]?.n ?? 0) > 0
   const logboek = JSON.parse(JSON.stringify(await factuurLogboek(factuurId)))
-  // Definitief en vast (in Moneybird, betaald of creditnota/vervallen): regels niet meer bewerkbaar
+  // Definitief (nummer + niet meer concept), creditnota of vervallen: regels, btw en datum liggen vast,
+  // ook als de Moneybird-sync mislukte
   const regelsVast = factuur.soort === 'credit' || factuur.status === 'vervallen'
-    || (factuur.status !== 'concept' && !!factuur.factuurnummer && (!!factuur.moneybird_id || factuur.status === 'betaald' || !!factuur.tikkie_betaald_op))
+    || (factuur.status !== 'concept' && !!factuur.factuurnummer)
 
   const totalen = berekenTotalen(factuur.regels ?? [], 0, factuur.btw_pct)
   // Losse factuur (van vóór "project is leidend"): koppelen aan een project van deze klant
@@ -126,7 +127,7 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
       {origineel && (
         <div className="alert alert-warn">
           Creditnota bij factuur <Link href={`/facturen/${origineel.id}`}><strong>{origineel.factuurnummer}</strong></Link>.
-          {factuur.status === 'betaald' && ' Was die factuur al betaald, betaal het bedrag dan terug aan de klant.'}
+          {factuur.status === 'terug_te_betalen' && ' Die factuur was al betaald: betaal het bedrag terug aan de klant en klik daarna op “Terugbetaald”.'}
         </div>
       )}
       {creditnota && (

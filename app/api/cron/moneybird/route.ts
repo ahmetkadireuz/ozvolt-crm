@@ -14,7 +14,8 @@ export const maxDuration = 60
 /**
  * Nachtelijke Moneybird-sync (Vercel Cron, 02:17 UTC):
  * 1. Definitieve facturen die nog niet in Moneybird staan opnieuw proberen (fout = melding).
- * 2. Betalingen (Tikkie, Rabo, handmatig) die nog niet in Moneybird staan registreren.
+ * 2. Betalingen (Tikkie, Rabo, handmatig, terugbetaling) op de tussenrekening per bron registreren,
+ *    en facturen die met een creditnota verrekend zijn ook in Moneybird verrekenen.
  * 3. Betaalstatus uit Moneybird terughalen (betaald via de bank) en in het CRM zetten.
  * 4. Controle CRM ↔ Moneybird bewaren voor de dashboardkaart "Boekhouding sluit niet aan".
  * Alleen facturen vanaf MONEYBIRD_SYNC_VANAF (standaard 2026-01-01); test/demo/concept/vervallen nooit.
@@ -51,14 +52,20 @@ export async function GET(req: NextRequest) {
   const betalingen = await sql`
     SELECT f.id, f.factuurnummer FROM facturen f
     WHERE f.status = 'betaald' AND f.moneybird_betaling_op IS NULL AND f.moneybird_id IS NOT NULL
-      AND NOT f.is_demo AND COALESCE(f.betaald_via, '') NOT IN ('creditnota', 'moneybird')
+      AND NOT f.is_demo AND COALESCE(f.betaald_via, '') <> 'moneybird'
+      AND NOT (f.soort = 'credit' AND f.betaald_via = 'creditnota')
+      -- Overgeslagen wegens ontbrekende tussenrekening: één keer per week opnieuw kijken
+      AND NOT EXISTS (
+        SELECT 1 FROM factuur_log l WHERE l.factuur_id = f.id AND l.actie = 'moneybird_betaling_overgeslagen'
+          AND l.tijdstip > NOW() - INTERVAL '7 days'
+      )
       AND f.factuurdatum >= ${vanaf}::date
     ORDER BY f.factuurdatum, f.id
     LIMIT 25
   `
   for (const f of betalingen) {
     const r = await betalingNaarMoneybird(f.id)
-    if (r.startsWith('betaling geregistreerd')) resultaten.push(`moneybird_betaling: ${f.factuurnummer}`)
+    if (r.startsWith('betaling geregistreerd') || r.startsWith('verrekend')) resultaten.push(`moneybird_betaling: ${f.factuurnummer} (${r})`)
     else if (r.startsWith('fout')) fouten.push(`${f.factuurnummer} (betaling): ${r}`)
   }
 
@@ -66,7 +73,7 @@ export async function GET(req: NextRequest) {
   try {
     const open = await sql`
       SELECT id, factuurnummer, moneybird_id, status FROM facturen
-      WHERE moneybird_id IS NOT NULL AND status IN ('verstuurd', 'te_laat') AND NOT is_demo
+      WHERE moneybird_id IS NOT NULL AND status IN ('verstuurd', 'te_laat', 'terug_te_betalen') AND NOT is_demo
     `
     if (open.length > 0) {
       const jaar = new Date().getFullYear()
@@ -77,7 +84,7 @@ export async function GET(req: NextRequest) {
       for (const f of open) {
         const m = betaald.get(String(f.moneybird_id))
         if (!m) continue
-        const r = await sql`UPDATE facturen SET status = 'betaald', bijgewerkt_op = NOW() WHERE id = ${f.id} AND status IN ('verstuurd', 'te_laat') RETURNING id`
+        const r = await sql`UPDATE facturen SET status = 'betaald', bijgewerkt_op = NOW() WHERE id = ${f.id} AND status IN ('verstuurd', 'te_laat', 'terug_te_betalen') RETURNING id`
         if (!r[0]) continue
         await logFactuur(f.id, 'status', { oud: f.status, nieuw: 'betaald', reden: 'betaald in Moneybird (nachtelijke sync)' })
         await naBetaling(f.id, 'moneybird', m.paid_at ?? null)

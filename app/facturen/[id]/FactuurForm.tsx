@@ -70,7 +70,7 @@ export default function FactuurForm({ factuur, factuurId, vast = false }: { fact
                 : factuur.status === 'vervallen'
                   ? 'Vervallen factuur: niets meer te wijzigen.'
                   : vast
-                    ? 'Definitieve factuur (verstuurd, betaald of in Moneybird): regels, btw en datum liggen vast. Klopt er iets niet, crediteer de factuur en maak een nieuwe.'
+                    ? 'Definitieve factuur: regels, btw en datum liggen vast. Klopt er iets niet, crediteer de factuur en maak een nieuwe.'
                     : 'Gesplitste factuur: maak de splitsing ongedaan om regels te wijzigen. Alleen het bedrag wijzigen (meer-/minderwerk) kan met “Bedrag aanpassen” hierboven.'}
             </div>
             <div className="table-wrap">
