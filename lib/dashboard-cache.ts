@@ -55,7 +55,7 @@ export const getDashboardData = unstable_cache(
               * (1 + btw_pct / 100.0)
             )
             FROM facturen
-            WHERE NOT is_demo AND status = 'betaald'
+            WHERE NOT is_demo AND (status = 'betaald' OR (soort = 'credit' AND status = 'terug_te_betalen'))
               AND DATE_TRUNC('month', factuurdatum) = DATE_TRUNC('month', CURRENT_DATE)
           ), 0) AS omzet_maand,
 
@@ -66,7 +66,7 @@ export const getDashboardData = unstable_cache(
               * (1 + btw_pct / 100.0)
             )
             FROM facturen
-            WHERE NOT is_demo AND status = 'betaald'
+            WHERE NOT is_demo AND (status = 'betaald' OR (soort = 'credit' AND status = 'terug_te_betalen'))
               AND DATE_TRUNC('month', factuurdatum) = DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month')
           ), 0) AS omzet_vorige_maand
       `,
@@ -221,6 +221,7 @@ export const getVandaagData = unstable_cache(
           AND NOT EXISTS (
             SELECT 1 FROM facturen f
             WHERE f.klus_id = k.id AND f.soort IN ('normaal','eind') AND f.status IN ('verstuurd','te_laat','betaald')
+              AND NOT EXISTS (SELECT 1 FROM facturen c WHERE c.gecrediteerd_factuur_id = f.id AND c.soort = 'credit')
           )
         ORDER BY k.bijgewerkt_op DESC NULLS LAST
         LIMIT 5

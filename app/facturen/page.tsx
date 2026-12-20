@@ -33,7 +33,7 @@ export default async function FacturenPage({ searchParams }: { searchParams: Pro
   counts.forEach((r: any) => { cm[r.status] = r.n; cm['alles'] = (cm['alles'] || 0) + r.n })
 
   // Tegels: altijd over alle facturen, los van het filter
-  const alle = await sql`SELECT status, factuurdatum, betalingstermijn, regels, btw_pct FROM facturen WHERE NOT COALESCE(is_demo, FALSE)`
+  const alle = await sql`SELECT status, soort, factuurdatum, betalingstermijn, regels, btw_pct FROM facturen WHERE NOT COALESCE(is_demo, FALSE)`
   const nu = new Date()
   let open = 0, openN = 0, teLaat = 0, teLaatN = 0, betaaldJaar = 0, conceptN = 0
   for (const f of alle as any[]) {
@@ -45,7 +45,9 @@ export default async function FacturenPage({ searchParams }: { searchParams: Pro
       open += bedrag; openN++
       if (f.status === 'te_laat' || verval < nu) { teLaat += bedrag; teLaatN++ }
     }
-    if (f.status === 'betaald' && new Date(f.factuurdatum).getFullYear() === nu.getFullYear()) betaaldJaar += bedrag
+    // Creditnota's tellen mee (negatief), ook als ze nog terugbetaald moeten worden
+    const telt = f.status === 'betaald' || (f.soort === 'credit' && f.status === 'terug_te_betalen')
+    if (telt && new Date(f.factuurdatum).getFullYear() === nu.getFullYear()) betaaldJaar += bedrag
   }
   const tegels = [
     { label: `Openstaand (${openN})`, waarde: formatEuro(open), href: '/facturen?status=verstuurd', rood: false },
