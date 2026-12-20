@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { sql } from '@/lib/db'
-import { put } from '@vercel/blob'
+import { bewaarBestand, DOCUMENT_TYPES } from '@/lib/bestanden'
+
+const MAX_BYTES = 20 * 1024 * 1024
 
 export async function POST(req: NextRequest) {
   const session = await requireSession()
@@ -25,20 +27,20 @@ export async function POST(req: NextRequest) {
     )
   `
 
-  let blobUrl: string
-  try {
-    const safeName = file.name.replace(/[^a-z0-9.\-_]/gi, '_')
-    const blob = await put(`groenverklaring/${klant_id}/${Date.now()}-${safeName}`, file, { access: 'public' })
-    blobUrl = blob.url
-  } catch (err: any) {
-    console.error('[groenverklaring upload]', err)
-    return NextResponse.json({ error: 'Bestandsupload mislukt: ' + (err?.message ?? 'Vercel Blob fout') }, { status: 500 })
-  }
+  const klantId = Number(klant_id)
+  if (!Number.isInteger(klantId) || klantId <= 0) return NextResponse.json({ error: 'Ongeldige klant' }, { status: 400 })
+  const klant = await sql`SELECT 1 FROM klanten WHERE id = ${klantId}`
+  if (!klant[0]) return NextResponse.json({ error: 'Klant niet gevonden' }, { status: 404 })
+
+  // Privé opslaan; in de database komt alleen /api/bestanden/<id>
+  const r = await bewaarBestand(file, { soort: 'groenverklaring', klant_id: klantId, toegestaan: DOCUMENT_TYPES, maxBytes: MAX_BYTES })
+  if ('fout' in r) return NextResponse.json({ error: r.fout }, { status: r.status })
+  const blobUrl = r.url
 
   try {
     await sql`
       INSERT INTO groenverklaringen (klant_id, naam, url, aangemaakt_op)
-      VALUES (${Number(klant_id)}, ${naam || file.name}, ${blobUrl}, NOW())
+      VALUES (${klantId}, ${(naam || r.naam || 'Document').slice(0, 255)}, ${blobUrl}, NOW())
     `
   } catch (err: any) {
     console.error('[groenverklaring db]', err)

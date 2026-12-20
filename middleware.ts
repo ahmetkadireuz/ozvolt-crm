@@ -19,6 +19,7 @@ const PUBLIC_PATHS = [
   '/klant/geen-toegang',
   '/api/moneybird/webhook', // Moneybird betaal-status webhook (geen sessie)
   '/api/bot',               // Alleen-lezen bot-API; de route controleert zelf de BOT_API_KEY
+  '/api/bestanden',         // Geüploade bestanden; de route controleert zelf sessie, klantsessie of ondertekende link
   // Openbare bedrijfspagina's (vereist door o.a. Rabo Smart Pay op het verkooppunt)
   '/voorwaarden',
   '/privacy',

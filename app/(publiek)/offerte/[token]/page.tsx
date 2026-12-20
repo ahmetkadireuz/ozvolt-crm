@@ -13,6 +13,7 @@ import OfferteDocument, { offerteNummer, offerteTotalen } from '@/components/Off
 import { offerteFonts } from '@/lib/offerte-fonts'
 import { batterijVoorWeergave } from '@/lib/thuisbatterij-server'
 import { laadpaalVoorWeergave } from '@/lib/laadpaal-server'
+import { tekenBestandUrlsVoorKlant } from '@/lib/bestanden'
 
 const SITE = 'https://portaal.ozvoltelektro.nl'
 const PAGINA_CSS = `
@@ -71,6 +72,9 @@ export default async function OffertePage({ params }: { params: Promise<{ token:
   // Token/klantsessie is hierboven al gecontroleerd: alleen dan de Tikkie-links bepalen
   const isGeaccepteerd = !!o.accepted_at || o.status === 'geaccepteerd'
   const betaling = isGeaccepteerd ? await offerteBetaling(o).catch(err => { console.error('[offerte betaling]', err); return null }) : null
+  // Bezoeker heeft alleen het offertetoken: geüploade bestanden (bijlagen, foto's) van déze klant
+  // krijgen een tijdelijke ondertekende link; al het andere blijft onbereikbaar.
+  const weergave = await tekenBestandUrlsVoorKlant(o, Number(o.klant_id))
 
   return (
     <>
@@ -78,7 +82,7 @@ export default async function OffertePage({ params }: { params: Promise<{ token:
       <OfferteGeopendMelder token={token} />
       <div className={offerteFonts}>
         <OfferteDocument
-          o={o}
+          o={weergave}
           betaling={betaling}
           tekenen={
             <SignForm

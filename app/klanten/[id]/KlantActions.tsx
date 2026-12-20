@@ -233,7 +233,7 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
         <input
           ref={gvFileRef}
           type="file"
-          accept=".pdf,.doc,.docx,image/*"
+          accept=".pdf,.png,.jpg,.jpeg,.webp"
           style={{ display: 'none' }}
           onChange={e => e.target.files?.[0] && uploadGroenverklaring(e.target.files[0])}
         />
