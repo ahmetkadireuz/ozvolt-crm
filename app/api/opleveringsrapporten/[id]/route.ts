@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { sql } from '@/lib/db'
 import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
+import { werkProjectstatusBijVeilig } from '@/lib/projectstatus'
 
 function veiligeHandtekening(sig: unknown): string | null {
   return typeof sig === 'string' && sig.startsWith('data:image/') ? sig : null
@@ -49,6 +50,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           bijgewerkt_op = NOW()
       WHERE id = ${rapportId}
     `
+    // Getekend rapport kan de opleverlijst compleet maken → project afgerond (nooit terug)
+    if (sig) {
+      const r = await sql`SELECT klus_id FROM opleveringsrapporten WHERE id = ${rapportId}`
+      await werkProjectstatusBijVeilig(r[0]?.klus_id)
+    }
   }
 
   return NextResponse.json({ ok: true })

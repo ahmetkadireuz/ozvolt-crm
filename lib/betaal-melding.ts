@@ -6,6 +6,7 @@
 // de aanroep die hem van NULL naar NOW() zet, stuurt de push. Ook bij herhaalde webhooks
 // of als meerdere bronnen dezelfde betaling melden.
 import { sql, berekenTotalen } from '@/lib/db'
+import { werkProjectstatusBijVoorFactuur } from '@/lib/projectstatus'
 import { meld, stuurPushMelding } from '@/lib/melding'
 
 export type BetaalBron = 'iDEAL | Wero' | 'overschrijving' | 'Tikkie'
@@ -35,6 +36,8 @@ export async function meldFactuurBetaald(
   crm?: { type?: string; titel: string; bericht: string },
 ): Promise<void> {
   const link = `/facturen/${factuurId}`
+  // Betaling (voorschot of eindfactuur) zet het project vooruit; los van de melding zelf
+  await werkProjectstatusBijVoorFactuur(factuurId)
   try {
     await zorgVoorKolom()
     const r = await sql`

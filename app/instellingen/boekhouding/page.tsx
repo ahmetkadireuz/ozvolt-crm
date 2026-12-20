@@ -13,6 +13,9 @@ import { demoKlantStatus } from '@/lib/demo'
 import { tikkieAan, tikkieOmgeving, ensureTikkieKolommen } from '@/lib/tikkie'
 import Icon from '@/components/Icon'
 import SubTabs, { CIJFERS_TABS } from '@/components/SubTabs'
+import { factuurCijfers } from '@/lib/factuur-cijfers'
+import { leesBetaaltermijnen } from '@/lib/facturen'
+import BetaaltermijnBlok from './BetaaltermijnBlok'
 import { formatDatum } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Boekhouding' }
@@ -61,7 +64,7 @@ export default async function BoekhoudingPage() {
   `)[0]?.n ?? 0)
 
   // Synchronisatie-overzicht uit CRM (zonder demo-facturen)
-  const [aantalCRM, gesyncteFacturen, betaaldRecent] = await Promise.all([
+  const [aantalCRM, gesyncteFacturen, betaaldRecent, fc, termijnen] = await Promise.all([
     sql`SELECT COUNT(*)::int AS n FROM facturen WHERE status IN ('verstuurd','te_laat','betaald') AND NOT is_demo`,
     sql`SELECT COUNT(*)::int AS n FROM facturen WHERE moneybird_id IS NOT NULL`,
     sql`
@@ -71,6 +74,10 @@ export default async function BoekhoudingPage() {
       ORDER BY f.bijgewerkt_op DESC NULLS LAST
       LIMIT 5
     `,
+    // Openstaand: zelfde definitie als Cijfers en de facturenlijst (CRM is leidend, niet de
+    // Moneybird-telling: facturen die nog niet in Moneybird staan, zoals F26012, tellen ook mee)
+    factuurCijfers(),
+    leesBetaaltermijnen(),
   ])
   const totaalCRM = aantalCRM[0]?.n ?? 0
   const totaalGesynct = gesyncteFacturen[0]?.n ?? 0
@@ -135,11 +142,16 @@ export default async function BoekhoudingPage() {
         <div className="stat-card" style={{ borderLeft: '3px solid #7c3aed' }}>
           <div className="stat-label">Openstaand</div>
           <div className="stat-value" style={{ fontSize: '1.4rem', color: '#7c3aed' }}>
-            {liveCheck.ok ? (liveCheck.aantal_open ?? 0) : '—'}
+            {fc.open.aantal}
           </div>
-          <div className="stat-sub">Wachten op betaling</div>
+          <div className="stat-sub">
+            {formatEuro(fc.open.bedrag)} wacht op betaling
+            {liveCheck.ok && ` · ${liveCheck.aantal_open ?? 0} open in Moneybird`}
+          </div>
         </div>
       </div>
+
+      <BetaaltermijnBlok standaard={termijnen.standaard} eind={termijnen.eind} />
 
       {/* ── Setup-stappen ── */}
       <div className="card" style={{ marginBottom: 16 }}>

@@ -6,6 +6,7 @@ import { logVerzending } from '@/lib/verzendlog'
 import crypto from 'crypto'
 import { offerteMailBetaalUrl } from '@/lib/offerte-betalen'
 import { haalKlantBlok } from '@/lib/klant-gegevens'
+import { werkProjectstatusBijVeilig } from '@/lib/projectstatus'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -85,6 +86,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (werkafspraakNr && afspraakId) {
     await sql`UPDATE werkafspraken SET sent_at = NOW(), status = CASE WHEN accepted_at IS NOT NULL THEN status ELSE 'gestuurd' END, bijgewerkt_op = NOW() WHERE id = ${afspraakId}`
   }
+  // Offerte verstuurd: project naar 'offerte_gestuurd' (alleen vooruit)
+  await werkProjectstatusBijVeilig(offerte.klus_id)
   await logVerzending({ soort: 'offerte', refId: offerteId, ok: true, ontvanger: offerte.klant_email })
   if (werkafspraakNr && afspraakId) await logVerzending({ soort: 'werkafspraak', refId: afspraakId, ok: true, ontvanger: offerte.klant_email })
   return NextResponse.json({ ok: true, naar: offerte.klant_email, regels: regels.length })

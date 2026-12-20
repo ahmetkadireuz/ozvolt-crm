@@ -26,6 +26,7 @@ import {
   OPLEVER_PUNTEN, RAPPORT_GETEKEND, SCHOUWING_VELDEN, SOORT_LABEL, STAPPEN,
   haalAantekeningen, haalDossier, projectSoort,
 } from '@/lib/project-dossier'
+import { STAP_VOOR_STATUS, type ProjectStatus } from '@/lib/projectstatus'
 import { formatDagMaand } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Project' }
@@ -135,12 +136,24 @@ export default async function KlusDetailPage({
     oplevering: { klaar: punten.every(p => p.gedaan), uitleg: 'Klaar zodra de opleverlijst helemaal is afgevinkt' },
     nazorg: { klaar: !!dossier.stappen.nazorg, uitleg: 'Tik om af te vinken' },
   }
-  const eersteOpen = STAPPEN.findIndex(s => !gedaan[s.sleutel].klaar)
-  const stappen = STAPPEN.map((s, i) => ({
-    sleutel: s.sleutel, label: s.label, handmatig: s.handmatig,
-    // Een handmatige stap die door de inkooplijst al klaar is, hoeft niet afgevinkt te worden
-    gedaan: gedaan[s.sleutel].klaar, huidig: i === eersteOpen, uitleg: gedaan[s.sleutel].uitleg,
-  }))
+  // De stappen lopen alleen vooruit: staat het project al verder (een latere stap is klaar, of de
+  // projectstatus zegt het, bv. 'gepland' = akkoord, 'afgerond' = oplevering), dan tellen de stappen
+  // daarvoor als gepasseerd. Zo blijft de balk gelijk met de status (lib/projectstatus.ts).
+  let verste = Math.max(0, STAP_VOOR_STATUS[klus.status as ProjectStatus] ?? 0)
+  STAPPEN.forEach((s, i) => { if (gedaan[s.sleutel].klaar) verste = Math.max(verste, i) })
+  const isKlaar = (i: number) => gedaan[STAPPEN[i].sleutel].klaar || i <= verste
+  const eersteOpen = STAPPEN.findIndex((_, i) => !isKlaar(i))
+  const stappen = STAPPEN.map((s, i) => {
+    const echt = gedaan[s.sleutel].klaar
+    const gepasseerd = !echt && i <= verste
+    return {
+      sleutel: s.sleutel, label: s.label,
+      // Een gepasseerde stap hoeft niet meer afgevinkt te worden (en kan niet terug)
+      handmatig: s.handmatig && !gepasseerd,
+      gedaan: isKlaar(i), huidig: i === eersteOpen,
+      uitleg: gepasseerd ? 'Gepasseerd: het project staat al verder' : gedaan[s.sleutel].uitleg,
+    }
+  })
 
   // ── Tijdlijn ──
   const tijdlijn: { op: string; tekst: string }[] = [

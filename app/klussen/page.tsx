@@ -4,6 +4,7 @@ export const revalidate = 0
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { sql } from '@/lib/db'
+import { herberekenProjectstatussenEenmalig } from '@/lib/projectstatus'
 import KlussenTable from './KlussenTable'
 import Icon from '@/components/Icon'
 
@@ -24,6 +25,8 @@ export default async function KlussenPage({
   searchParams: Promise<{ status?: string }>
 }) {
   const { status = 'alles' } = await searchParams
+  // Eenmalig na de update: bestaande projecten vooruitzetten naar hun afgeleide status
+  await herberekenProjectstatussenEenmalig()
 
   const validStatuses = ['nieuw','in_behandeling','offerte_gestuurd','gepland','afgerond']
   const filterStatus = validStatuses.includes(status) ? status : null

@@ -11,7 +11,7 @@ import Icon from '@/components/Icon'
 import FactuurForm from './FactuurForm'
 import FactuurActions from './FactuurActions'
 import FactuurKoppelen from '@/app/klussen/[id]/FactuurKoppelen'
-import { bedragAanpassenGeblokkeerd, ensureFactuurKolommen, isGesplitst, offertesVoorFactuur, splitsingControle, standaardOfferte, vullenGeblokkeerd } from '@/lib/facturen'
+import { bedragAanpassenGeblokkeerd, ensureFactuurKolommen, isGesplitst, offertesVoorFactuur, splitsingControle, standaardOfferte, vullenGeblokkeerd, hoogsteFactuurnummers, verwijderenGeblokkeerd } from '@/lib/facturen'
 import SplitsingHerstellen from './SplitsingHerstellen'
 import BedragAanpassen from './BedragAanpassen'
 import RegelsUitOfferte from './RegelsUitOfferte'
@@ -39,6 +39,8 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
 
   if (!factuurRows[0]) notFound()
   const factuur = JSON.parse(JSON.stringify(factuurRows[0]))
+  // Verwijderen alleen bij een nooit verstuurd concept met het laatste nummer; anders de reden tonen
+  factuur.verwijder_blokkade = verwijderenGeblokkeerd(factuurRows[0], await hoogsteFactuurnummers())
   let andereTermijn: { factuurnummer: string; open: boolean } | null = null
   if (factuur.gekoppelde_factuur_id) {
     const g = await sql`SELECT id, factuurnummer, status, moneybird_id, tikkie_betaald_op FROM facturen WHERE id = ${factuur.gekoppelde_factuur_id}`

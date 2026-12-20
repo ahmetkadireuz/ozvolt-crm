@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { HANDMATIGE_STAPPEN, zorgVoorDossier } from '@/lib/project-dossier'
+import { werkProjectstatusBijVeilig } from '@/lib/projectstatus'
 import { vandaagSleutel } from '@/lib/tijd'
 
 const sleutelOk = (k: unknown): k is string => typeof k === 'string' && /^[a-z_]{1,40}$/.test(k)
@@ -52,5 +53,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   } else {
     return NextResponse.json({ error: 'Onbekende wijziging' }, { status: 400 })
   }
+  // Schouwing gedaan / opleverlijst compleet zet het project vooruit (nooit terug)
+  await werkProjectstatusBijVeilig(klusId)
   return NextResponse.json({ ok: true })
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { getKlantSessieFromReq } from '@/lib/klant-sessie'
 import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
+import { werkProjectstatusBijVeilig } from '@/lib/projectstatus'
 
 export async function POST(req: NextRequest) {
   const klantId = await getKlantSessieFromReq(req)
@@ -18,7 +19,7 @@ export async function POST(req: NextRequest) {
 
   // Alleen het eigen rapport, en alleen als er nog niet getekend is
   const rows = await sql`
-    SELECT id, handtekening_klant FROM opleveringsrapporten
+    SELECT id, klus_id, handtekening_klant FROM opleveringsrapporten
     WHERE id = ${rapportId} AND klant_id = ${klantId}
   `
   if (!rows[0]) return NextResponse.json({ error: 'Rapport niet gevonden' }, { status: 404 })
@@ -29,5 +30,7 @@ export async function POST(req: NextRequest) {
     SET handtekening_klant = ${handtekening}, getekend_op = NOW(), bijgewerkt_op = NOW()
     WHERE id = ${rapportId} AND klant_id = ${klantId}
   `
+  // Getekend rapport kan de opleverlijst compleet maken → project afgerond
+  await werkProjectstatusBijVeilig(rows[0].klus_id)
   return NextResponse.json({ ok: true })
 }
