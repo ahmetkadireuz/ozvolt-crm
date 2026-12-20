@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   const { klant_naam, klus_info, onderwerp, context, toon } = await req.json()
 
   if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ error: 'ANTHROPIC_API_KEY niet ingesteld in Vercel' }, { status: 503 })
+    return NextResponse.json({ error: 'AI niet ingesteld: voeg ANTHROPIC_API_KEY toe in Vercel' }, { status: 503 })
   }
 
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
@@ -32,7 +32,7 @@ Schrijf de mail in het Nederlands. Gebruik een professionele aanhef en afsluitin
 
   try {
     const message = await client.messages.create({
-      model: 'claude-haiku-4-5',
+      model: 'claude-haiku-5-5',
       max_tokens: 600,
       messages: [{ role: 'user', content: prompt }],
     })

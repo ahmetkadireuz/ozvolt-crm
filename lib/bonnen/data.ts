@@ -47,6 +47,8 @@ export type AnalyseRij = {
   bijgewerkt_op: string
 }
 
+// Let op: ANALYSE is in PostgreSQL een gereserveerd woord (Britse spelling van ANALYZE);
+// de kolom "analyse" moet daarom in elke query tussen dubbele aanhalingstekens staan.
 let _ensured = false
 
 export async function ensureBonnenTabel() {
@@ -56,7 +58,7 @@ export async function ensureBonnenTabel() {
       doc_id        VARCHAR(40) PRIMARY KEY,
       doc_soort     VARCHAR(30) NOT NULL,
       status        VARCHAR(20) NOT NULL DEFAULT 'geanalyseerd',
-      analyse       JSONB,
+      "analyse"     JSONB,
       fout          TEXT,
       aangemaakt_op TIMESTAMPTZ DEFAULT NOW(),
       bijgewerkt_op TIMESTAMPTZ DEFAULT NOW()
@@ -67,17 +69,17 @@ export async function ensureBonnenTabel() {
 
 export async function haalAnalyses(): Promise<Map<string, AnalyseRij>> {
   await ensureBonnenTabel()
-  const rows = await sql`SELECT doc_id, doc_soort, status, analyse, fout, bijgewerkt_op FROM bon_analyses`
+  const rows = await sql`SELECT doc_id, doc_soort, status, "analyse", fout, bijgewerkt_op FROM bon_analyses`
   return new Map(rows.map((r: any) => [String(r.doc_id), r as AnalyseRij]))
 }
 
 export async function bewaarAnalyse(docId: string, soort: DocSoort, status: AnalyseRij['status'], analyse: BonAnalyse | null, fout: string | null) {
   await ensureBonnenTabel()
   await sql`
-    INSERT INTO bon_analyses (doc_id, doc_soort, status, analyse, fout, bijgewerkt_op)
+    INSERT INTO bon_analyses (doc_id, doc_soort, status, "analyse", fout, bijgewerkt_op)
     VALUES (${docId}, ${soort}, ${status}, ${analyse ? JSON.stringify(analyse) : null}::jsonb, ${fout}, NOW())
     ON CONFLICT (doc_id) DO UPDATE SET
-      doc_soort = EXCLUDED.doc_soort, status = EXCLUDED.status, analyse = EXCLUDED.analyse,
+      doc_soort = EXCLUDED.doc_soort, status = EXCLUDED.status, "analyse" = EXCLUDED."analyse",
       fout = EXCLUDED.fout, bijgewerkt_op = NOW()
   `
 }

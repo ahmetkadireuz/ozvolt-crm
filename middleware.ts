@@ -108,7 +108,10 @@ export async function middleware(req: NextRequest) {
 
   // CRM routes — JWT sessie vereist
   const token = req.cookies.get(SESSION_COOKIE)?.value
+  const isApi = pathname.startsWith('/api/')
   if (!token) {
+    // API-aanroep → 401 JSON (geen loginpagina-HTML met 200), paginabezoek → naar login
+    if (isApi) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
     return NextResponse.redirect(new URL('/login', req.url))
   }
 
@@ -120,6 +123,11 @@ export async function middleware(req: NextRequest) {
     await jwtVerify(token, secret)
     return res
   } catch {
+    if (isApi) {
+      const fout = NextResponse.json({ error: 'Sessie verlopen' }, { status: 401 })
+      fout.cookies.delete(SESSION_COOKIE)
+      return fout
+    }
     const redirect = NextResponse.redirect(new URL('/login', req.url))
     redirect.cookies.delete(SESSION_COOKIE)
     return redirect

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '@/components/Icon'
 import { PRODUCT_CATEGORIEEN, type Product } from '@/lib/producten-shared'
 import { SPEC_VELDEN } from '@/lib/thuisbatterij'
@@ -61,6 +61,14 @@ export default function ProductenClient({ producten, eigenaar }: { producten: Pr
   const [form, setForm] = useState<FormState>(LEEG)
   const [fout, setFout] = useState('')
   const [bezig, setBezig] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+
+  // Het formulier staat bovenaan de lijst: na aantikken van een product onderaan het formulier in beeld brengen
+  useEffect(() => {
+    if (bewerkId === null) return
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    formRef.current?.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true })
+  }, [bewerkId])
 
   const gefilterd = useMemo(() => {
     const z = zoek.trim().toLowerCase()
@@ -121,7 +129,7 @@ export default function ProductenClient({ producten, eigenaar }: { producten: Pr
   }
 
   const formulier = bewerkId !== null && (
-    <form onSubmit={opslaan} className="card" style={{ marginBottom: 20 }}>
+    <form ref={formRef} onSubmit={opslaan} className="card" style={{ marginBottom: 20, scrollMarginTop: 80 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, gap: 10 }}>
         <h2 style={{ margin: 0, fontSize: '1rem', color: 'var(--text)' }}>{bewerkId === 'nieuw' ? 'Nieuw product' : 'Product bewerken'}</h2>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBewerkId(null)} aria-label="Sluiten"><Icon name="x" size={16} /></button>

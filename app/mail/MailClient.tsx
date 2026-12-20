@@ -127,8 +127,13 @@ export default function MailClient({ klanten, klussen, aiActief }: {
 
           <button className="btn btn-primary" onClick={genereerMail} disabled={genereren || !aiActief} style={{ width: '100%' }}>
             <Icon name="sparkles" size={18} />
-            {genereren ? 'Genereren...' : aiActief ? 'Mail genereren met AI' : 'AI niet ingesteld (OPENAI_API_KEY)'}
+            {genereren ? 'Genereren...' : aiActief ? 'Mail genereren met AI' : 'AI niet ingesteld'}
           </button>
+          {!aiActief && (
+            <p style={{ fontSize: '.8rem', color: 'var(--text-mute)', margin: 0, lineHeight: 1.5 }}>
+              Voeg in Vercel de omgevingsvariabele <code>ANTHROPIC_API_KEY</code> toe (dezelfde sleutel als bij Bonnen) en deploy opnieuw.
+            </p>
+          )}
         </div>
 
         {/* Output */}
