@@ -142,6 +142,113 @@ html.crm[data-theme="dark"] {
   color-scheme: dark;
 }
 
+/* ── Ontwerp-tokens (bouwstenen in components/ui) ─────────
+   Eén set kleuren, letters en maten voor de bouwstenen (Knop, Veld, StatusLabel, …).
+   Licht = de Ozvolt-huiskleuren (dezelfde waarden als --oz-* hierboven).
+   Donker = eigen waarden onder dezelfde regels als de rest van de donkere modus.
+   Alle tekst/achtergrond-paren halen minimaal WCAG AA (4,5:1); randen van invoer 3:1. */
+:root {
+  --kleur-navy: #1C2A44;
+  --kleur-accent: #2A6FB5;
+  --kleur-accent-zacht: #EAF2FC;
+  --kleur-achtergrond: #F4F6F9;
+  --kleur-gedempt: #52708E;
+  --kleur-groen: #1F7A4A;
+  --kleur-oranje: #9A5B0B;
+  --kleur-rood: #B42318;
+
+  --kleur-tekst: var(--kleur-navy);
+  --kleur-oppervlak: #FFFFFF;
+  --kleur-oppervlak-zacht: #F4F6F9;
+  --kleur-lijn: #E3E8EE;
+  --kleur-lijn-zacht: #EDF1F5;
+  --kleur-veldrand: #7A90A8;
+  --kleur-groen-zacht: #EAF6EF;
+  --kleur-oranje-zacht: #FDF4E3;
+  --kleur-rood-zacht: #FDEEEC;
+  --kleur-rood-rand: #F3C6C1;
+  --kleur-primair: #1C2A44;
+  --kleur-primair-hover: #0F1828;
+  --kleur-op-primair: #FFFFFF;
+  --kleur-uit: #E3E8EE;
+  --kleur-uit-tekst: #4F6680;
+  --kleur-focus: #2A6FB5;
+  --schaduw-kaart: 0 1px 2px rgba(28, 42, 68, .04);
+  --schaduw-zwevend: 0 -10px 30px -16px rgba(28, 42, 68, .35);
+  --schaduw-venster: 0 24px 60px -20px rgba(28, 42, 68, .45);
+  --achter-venster: rgba(15, 24, 40, .45);
+
+  --font-kop: var(--font-outfit), 'Outfit', var(--font-inter), system-ui, sans-serif;
+  --font-tekst: var(--font-inter), 'Inter', system-ui, -apple-system, sans-serif;
+
+  --radius-veld: 12px;
+  --radius-kaart: 18px;
+  --radius-pil: 999px;
+  --hoogte-knop: 44px;
+}
+@media (prefers-color-scheme: dark) {
+  html.crm:not([data-theme="light"]) {
+    --kleur-navy: #E6ECF5;
+    --kleur-accent: #8EC1F0;
+    --kleur-accent-zacht: rgba(142, 193, 240, .14);
+    --kleur-achtergrond: #0B1220;
+    --kleur-gedempt: #A3B3C9;
+    --kleur-groen: #6FD49A;
+    --kleur-oranje: #F2B866;
+    --kleur-rood: #FF9B91;
+    --kleur-oppervlak: #111A2B;
+    --kleur-oppervlak-zacht: #162137;
+    --kleur-lijn: #2A3752;
+    --kleur-lijn-zacht: #1B2740;
+    --kleur-veldrand: #6A7C99;
+    --kleur-groen-zacht: rgba(31, 122, 74, .26);
+    --kleur-oranje-zacht: rgba(154, 91, 11, .3);
+    --kleur-rood-zacht: rgba(180, 35, 24, .28);
+    --kleur-rood-rand: rgba(255, 155, 145, .45);
+    --kleur-primair: #2A6FB5;
+    --kleur-primair-hover: #245F9C;
+    --kleur-op-primair: #FFFFFF;
+    --kleur-uit: #243049;
+    --kleur-uit-tekst: #A3B3C9;
+    --kleur-focus: #8EC1F0;
+    --schaduw-kaart: 0 1px 2px rgba(0, 0, 0, .3);
+    --schaduw-zwevend: 0 -10px 30px -12px rgba(0, 0, 0, .7);
+    --schaduw-venster: 0 24px 60px -16px rgba(0, 0, 0, .8);
+    --achter-venster: rgba(0, 0, 0, .6);
+  }
+}
+html.crm[data-theme="dark"] {
+  --kleur-navy: #E6ECF5;
+  --kleur-accent: #8EC1F0;
+  --kleur-accent-zacht: rgba(142, 193, 240, .14);
+  --kleur-achtergrond: #0B1220;
+  --kleur-gedempt: #A3B3C9;
+  --kleur-groen: #6FD49A;
+  --kleur-oranje: #F2B866;
+  --kleur-rood: #FF9B91;
+  --kleur-oppervlak: #111A2B;
+  --kleur-oppervlak-zacht: #162137;
+  --kleur-lijn: #2A3752;
+  --kleur-lijn-zacht: #1B2740;
+  --kleur-veldrand: #6A7C99;
+  --kleur-groen-zacht: rgba(31, 122, 74, .26);
+  --kleur-oranje-zacht: rgba(154, 91, 11, .3);
+  --kleur-rood-zacht: rgba(180, 35, 24, .28);
+  --kleur-rood-rand: rgba(255, 155, 145, .45);
+  --kleur-primair: #2A6FB5;
+  --kleur-primair-hover: #245F9C;
+  --kleur-op-primair: #FFFFFF;
+  --kleur-uit: #243049;
+  --kleur-uit-tekst: #A3B3C9;
+  --kleur-focus: #8EC1F0;
+  --schaduw-kaart: 0 1px 2px rgba(0, 0, 0, .3);
+  --schaduw-zwevend: 0 -10px 30px -12px rgba(0, 0, 0, .7);
+  --schaduw-venster: 0 24px 60px -16px rgba(0, 0, 0, .8);
+  --achter-venster: rgba(0, 0, 0, .6);
+}
+/* Bedragen: cijfers even breed, zodat kolommen netjes onder elkaar staan */
+.bedrag, .tabular { font-variant-numeric: tabular-nums; }
+
 * { box-sizing: border-box; }
 
 html, body {

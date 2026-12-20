@@ -6,8 +6,9 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { sql } from '@/lib/db'
 import { berekenTotalen, formatEuro } from '@/lib/utils'
-import StatusBadge from '@/components/StatusBadge'
 import Icon from '@/components/Icon'
+import { KnopLink, Melding, StatusLabel } from '@/components/ui'
+import s from './editor.module.css'
 import OfferteDetail from './OfferteDetail'
 import { idealAan } from '@/lib/betalen'
 import { margeOverRegels } from '@/lib/producten-shared'
@@ -93,47 +94,121 @@ export default async function OfferteDetailPage({
     software: 'Software', overig: 'Overig',
   }
 
+  // Kosten & marge (intern): samenvatting zichtbaar, details inklapbaar
+  const kostenBlok = (
+    <details className={`${s.kaart} ${s.inklap}`}>
+      <summary>
+        <span>
+          Kosten &amp; marge
+          <span style={{ fontSize: '.84rem', fontWeight: 500, color: 'var(--kleur-gedempt)', marginLeft: 10 }}>
+            kosten {formatEuro(totaalKosten)} · marge <span style={{ color: marge >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 700 }}>{formatEuro(marge)} ({margePct.toFixed(1).replace('.', ',')}%)</span>
+          </span>
+        </span>
+      </summary>
+
+      <div className="vd-tegels lijst-tegels">
+        {[
+          { label: 'Offerte ex btw', value: formatEuro(totalen.naTotaal), color: undefined },
+          ...(productInkoop.aantalRegels > 0 ? [{ label: 'Inkoop productregels', value: formatEuro(productInkoop.inkoop), color: 'var(--red)' }] : []),
+          { label: 'Kosten klant', value: formatEuro(kostenGeboekt), color: 'var(--red)' },
+          { label: 'Bruto marge', value: formatEuro(marge), color: marge >= 0 ? 'var(--green)' : 'var(--red)' },
+          { label: 'Marge %', value: `${margePct.toFixed(1).replace('.', ',')}%`, color: margePct >= 30 ? 'var(--green)' : margePct >= 15 ? '#f59e0b' : 'var(--red)' },
+        ].map(stat => (
+          <div key={stat.label} className="vd-tegel" style={{ cursor: 'default' }}>
+            <span className="vd-tegel-label">{stat.label}</span>
+            <span className="vd-tegel-waarde" style={stat.color ? { color: stat.color } : undefined}>{stat.value}</span>
+          </div>
+        ))}
+      </div>
+
+      {eigenaar && productInkoop.zonderInkoop > 0 && (
+        <div style={{ fontSize: '.8rem', color: 'var(--text-soft)', marginBottom: 8 }}>
+          {productInkoop.zonderInkoop} productregel{productInkoop.zonderInkoop === 1 ? '' : 's'} zonder inkoopprijs telt niet mee in de kosten.
+        </div>
+      )}
+      {kosten.length === 0 ? (
+        <div style={{ fontSize: '.86rem', color: 'var(--text-soft)' }}>
+          Geen kosten geregistreerd voor {offerte.klant_naam}.{' '}
+          <Link href="/kosten" style={{ color: 'var(--accent)', fontWeight: 600 }}>Kosten toevoegen →</Link>
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Datum</th><th>Categorie</th><th>Omschrijving</th><th>Leverancier</th><th>Project</th>
+                <th style={{ textAlign: 'right' }}>Bedrag</th>
+              </tr>
+            </thead>
+            <tbody>
+              {kosten.map((k: any) => (
+                <tr key={k.id} style={{ cursor: 'default' }}>
+                  <td style={{ fontSize: '.82rem', color: 'var(--text-soft)' }}>{formatDatum(k.datum)}</td>
+                  <td><span className="vd-chip chip-blauw">{CAT_LABELS[k.categorie] ?? k.categorie}</span></td>
+                  <td style={{ fontWeight: 500 }}>{k.omschrijving}</td>
+                  <td style={{ fontSize: '.82rem', color: 'var(--text-soft)' }}>{k.leverancier ?? '—'}</td>
+                  <td style={{ fontSize: '.82rem', color: 'var(--text-mute)' }}>{k.klus_naam ?? '—'}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatEuro(Number(k.bedrag))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div style={{ textAlign: 'right', marginTop: 10 }}>
+        <Link href="/kosten" className="vd-meer">Alle kosten →</Link>
+      </div>
+    </details>
+  )
+
   return (
     <div>
-      <header className="doc-kop">
+      <header className={s.kop}>
         <div style={{ minWidth: 0 }}>
-          <Link href="/offertes" className="doc-terug"><Icon name="arrow-left" size={14} /> Offertes</Link>
-          <h1 className="doc-titel">
-            Offerte {offerteNr}
-            <StatusBadge status={offerte.status} />
-            {offerte.aangemaakt_door === 'bot' && <span className="badge badge-bot" title="Concept aangemaakt door de offertebot — controleer voor versturen">door bot</span>}
-          </h1>
-          <div className="doc-sub">
+          {offerte.klus_id ? (
+            <Link href={`/klussen/${offerte.klus_id}`} className={s.terug}>
+              <Icon name="arrow-left" size={14} /> Project: {offerte.klus_type_werk || `#${offerte.klus_id}`} — {offerte.klant_naam}
+            </Link>
+          ) : (
+            <Link href="/offertes" className={s.terug}><Icon name="arrow-left" size={14} /> Offertes</Link>
+          )}
+          <div className={s.titelRij}>
+            <h1 className={s.titel}>{offerteNr}</h1>
+            <StatusLabel status={offerte.status} />
+            {offerte.aangemaakt_door === 'bot' && (
+              <StatusLabel toon="oranje" title="Concept aangemaakt door de offertebot — controleer voor versturen">door bot</StatusLabel>
+            )}
+          </div>
+          <div className={s.sub}>
             <Link href={`/klanten/${offerte.klant_id}`}>{offerte.klant_naam}</Link>
-            {offerte.klus_id && <> · <Link href={`/klussen/${offerte.klus_id}`}>{offerte.klus_type_werk || `Project #${offerte.klus_id}`}</Link></>}
+            {offerte.klant_email && <> · {offerte.klant_email}</>}
             {' · '}{formatDatum(offerte.datum)}
             {offerte.geldig_tot && <> · geldig tot {formatDatum(offerte.geldig_tot)}</>}
           </div>
         </div>
-        <div className="doc-kop-acties">
-          <Link href={`/api/offertes/${offerteId}/pdf`} target="_blank" className="btn btn-ghost btn-sm">
-            <Icon name="download" size={16} />
+        <div className={s.kopKnoppen}>
+          <KnopLink href={`/api/offertes/${offerteId}/pdf`} target="_blank" soort="rustig" icoon={<Icon name="download" size={16} />}>
             PDF
-          </Link>
+          </KnopLink>
         </div>
       </header>
 
-      {msg && <div className="alert alert-ok">{decodeURIComponent(msg)}</div>}
+      {msg && <Melding soort="succes" style={{ marginBottom: 16 }}>{decodeURIComponent(msg)}</Melding>}
 
       {offerte.status === 'vervangen' && (
-        <div className="alert alert-warn">
+        <Melding soort="waarschuwing" style={{ marginBottom: 16 }}>
           Deze offerte is vervangen{vervangenDoor ? <> door{' '}
             <Link href={`/offertes/${vervangenDoor.id}`} style={{ color: 'inherit', fontWeight: 700 }}>
               OZVT-{String(vervangenDoor.offertenummer).padStart(4, '0')}
             </Link></> : ' door een nieuwere versie'} en kan door de klant niet meer getekend worden.
-        </div>
+        </Melding>
       )}
 
       {!offerte.klus_id && (
         <OfferteKoppelen offerteId={offerteId} klantId={offerte.klant_id} klantNaam={offerte.klant_naam} projecten={projectKeuzes} />
       )}
 
-      {/* Formulier + acties; het totaal rekent live mee */}
+      {/* Formulier + zijbalk; het totaal rekent live mee. Kosten & marge (intern) komt onder de inhoud. */}
       <OfferteDetail
         offerte={offerte}
         offerteId={offerteId}
@@ -144,72 +219,8 @@ export default async function OfferteDetailPage({
         afspraken={afspraken2}
         idealAan={idealAan()}
         verzendFouten={verzendFouten}
+        kostenBlok={kostenBlok}
       />
-
-      {/* Kosten & marge: samenvatting zichtbaar, details inklapbaar */}
-      <details className="zk zk-meer" style={{ marginTop: 22 }}>
-        <summary>
-          <span>
-            Kosten &amp; marge
-            <span style={{ fontSize: '.84rem', fontWeight: 500, color: 'var(--text-mute)', marginLeft: 10 }}>
-              kosten {formatEuro(totaalKosten)} · marge <span style={{ color: marge >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 700 }}>{formatEuro(marge)} ({margePct.toFixed(1).replace('.', ',')}%)</span>
-            </span>
-          </span>
-        </summary>
-
-        <div className="vd-tegels lijst-tegels">
-          {[
-            { label: 'Offerte ex btw', value: formatEuro(totalen.naTotaal), color: undefined },
-            ...(productInkoop.aantalRegels > 0 ? [{ label: 'Inkoop productregels', value: formatEuro(productInkoop.inkoop), color: 'var(--red)' }] : []),
-            { label: 'Kosten klant', value: formatEuro(kostenGeboekt), color: 'var(--red)' },
-            { label: 'Bruto marge', value: formatEuro(marge), color: marge >= 0 ? 'var(--green)' : 'var(--red)' },
-            { label: 'Marge %', value: `${margePct.toFixed(1).replace('.', ',')}%`, color: margePct >= 30 ? 'var(--green)' : margePct >= 15 ? '#f59e0b' : 'var(--red)' },
-          ].map(stat => (
-            <div key={stat.label} className="vd-tegel" style={{ cursor: 'default' }}>
-              <span className="vd-tegel-label">{stat.label}</span>
-              <span className="vd-tegel-waarde" style={stat.color ? { color: stat.color } : undefined}>{stat.value}</span>
-            </div>
-          ))}
-        </div>
-
-        {eigenaar && productInkoop.zonderInkoop > 0 && (
-          <div style={{ fontSize: '.8rem', color: 'var(--text-soft)', marginBottom: 8 }}>
-            {productInkoop.zonderInkoop} productregel{productInkoop.zonderInkoop === 1 ? '' : 's'} zonder inkoopprijs telt niet mee in de kosten.
-          </div>
-        )}
-        {kosten.length === 0 ? (
-          <div style={{ fontSize: '.86rem', color: 'var(--text-soft)' }}>
-            Geen kosten geregistreerd voor {offerte.klant_naam}.{' '}
-            <Link href="/kosten" style={{ color: 'var(--accent)', fontWeight: 600 }}>Kosten toevoegen →</Link>
-          </div>
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Datum</th><th>Categorie</th><th>Omschrijving</th><th>Leverancier</th><th>Project</th>
-                  <th style={{ textAlign: 'right' }}>Bedrag</th>
-                </tr>
-              </thead>
-              <tbody>
-                {kosten.map((k: any) => (
-                  <tr key={k.id} style={{ cursor: 'default' }}>
-                    <td style={{ fontSize: '.82rem', color: 'var(--text-soft)' }}>{formatDatum(k.datum)}</td>
-                    <td><span className="vd-chip chip-blauw">{CAT_LABELS[k.categorie] ?? k.categorie}</span></td>
-                    <td style={{ fontWeight: 500 }}>{k.omschrijving}</td>
-                    <td style={{ fontSize: '.82rem', color: 'var(--text-soft)' }}>{k.leverancier ?? '—'}</td>
-                    <td style={{ fontSize: '.82rem', color: 'var(--text-mute)' }}>{k.klus_naam ?? '—'}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatEuro(Number(k.bedrag))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <div style={{ textAlign: 'right', marginTop: 10 }}>
-          <Link href="/kosten" className="vd-meer">Alle kosten →</Link>
-        </div>
-      </details>
     </div>
   )
 }
