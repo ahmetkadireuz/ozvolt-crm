@@ -23,10 +23,12 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
     const res = await fetch(`/api/facturen/${factuurId}/versturen`, { method: 'POST' })
     const data = await res.json()
     if (data.ok) {
-      if (data.tikkie?.fout) alert('Factuur verstuurd, maar zonder online betaallink: ' + data.tikkie.fout)
-      updateStatus('verstuurd'); router.refresh()
+      alert(data.tikkie?.fout
+        ? `Factuur gemaild naar ${data.naar}, maar zonder online betaallink: ${data.tikkie.fout}`
+        : `Factuur gemaild naar ${data.naar}.`)
+      router.refresh()
     }
-    else alert('Versturen mislukt: ' + (data.error ?? 'Onbekende fout'))
+    else alert('Versturen mislukt — de factuur is níet verstuurd en de status is niet gewijzigd.\n\n' + (data.error ?? 'Onbekende fout'))
   }
 
   async function syncMoneybird() {

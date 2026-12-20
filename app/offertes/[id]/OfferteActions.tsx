@@ -9,10 +9,24 @@ import WhatsAppKnop from './WhatsAppKnop'
 import PortaalOpenKnop from '@/components/PortaalOpenKnop'
 import { waNummer } from '@/lib/whatsapp'
 
-export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl, facturen, afspraken, idealAan = false }: {
-  offerte: any; offerteId: number; totalen: any; acceptUrl: string | null; facturen: any[]; afspraken: any[]; idealAan?: boolean
+export default function OfferteActions({ offerte, offerteId, totalen, opgeslagenTotalen, nietOpgeslagen = false, liveBtw, liveKorting, acceptUrl, facturen, afspraken, idealAan = false, verzendFouten = [] }: {
+  offerte: any; offerteId: number
+  /** Live (zoals nu in de editor) */
+  totalen: any
+  /** Zoals opgeslagen (wat de klant ziet) */
+  opgeslagenTotalen?: any
+  nietOpgeslagen?: boolean
+  liveBtw?: number
+  liveKorting?: number
+  acceptUrl: string | null; facturen: any[]; afspraken: any[]; idealAan?: boolean
+  /** Mislukte verzendpogingen (nieuwste eerst), uit de verzendlog */
+  verzendFouten?: { fout: string | null; op: string; ontvanger: string | null }[]
 }) {
   const router = useRouter()
+  const opgeslagen = opgeslagenTotalen ?? totalen
+  const [bericht, setBericht] = useState<{ ok: boolean; tekst: string } | null>(null)
+  const [bezigVersturen, setBezigVersturen] = useState(false)
+  const [waGeopend, setWaGeopend] = useState(false)
   const [inclAfspraak, setInclAfspraak] = useState(false)
   const [maakAfspraakLoading, setMaakAfspraakLoading] = useState(false)
 
@@ -34,15 +48,34 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
     const msg = inclAfspraak && afspraakId
       ? 'Offerte + werkafspraken per e-mail versturen naar de klant?'
       : 'Offerte per e-mail versturen naar de klant?'
-    if (!confirm(msg)) return
-    const res = await fetch(`/api/offertes/${offerteId}/versturen`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ inclAfspraak: inclAfspraak && !!afspraakId, afspraakId }),
-    })
-    const data = await res.json()
-    if (data.ok) router.refresh()
-    else alert('Versturen mislukt: ' + (data.error ?? 'Onbekende fout'))
+    if (!confirm(nietOpgeslagen ? `${msg}\n\nLet op: je wijzigingen zijn nog niet opgeslagen; de klant krijgt de opgeslagen versie (${formatEuro(opgeslagen.inclBtw)}).` : msg)) return
+    setBezigVersturen(true)
+    setBericht(null)
+    try {
+      const res = await fetch(`/api/offertes/${offerteId}/versturen`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inclAfspraak: inclAfspraak && !!afspraakId, afspraakId }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.ok) setBericht({ ok: true, tekst: `Offerte gemaild naar ${data.naar}.` })
+      else setBericht({ ok: false, tekst: `Versturen mislukt — de offerte is níet verstuurd en de status is niet gewijzigd. ${data.error ?? `Serverfout ${res.status}`}` })
+    } catch (err: any) {
+      setBericht({ ok: false, tekst: `Versturen mislukt (geen verbinding): ${err?.message ?? 'onbekende fout'}` })
+    } finally {
+      setBezigVersturen(false)
+      router.refresh()
+    }
+  }
+
+  /** Handmatig verstuurd (bv. via WhatsApp of zelf gemaild): status 'gestuurd' + Verstuurd-tijd */
+  async function markeerVerstuurd(hoe: string) {
+    const res = await fetch(`/api/offertes/${offerteId}/markeer-verstuurd`, { method: 'POST' })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) { setBericht({ ok: false, tekst: 'Markeren mislukt: ' + (data?.error ?? `Serverfout ${res.status}`) }); return }
+    setWaGeopend(false)
+    setBericht({ ok: true, tekst: `Gemarkeerd als verstuurd${hoe ? ` (${hoe})` : ''}.` })
+    router.refresh()
   }
 
   const [linkGekopieerd, setLinkGekopieerd] = useState(false)
@@ -91,7 +124,7 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
   // Betaalplan (los van Moneybird): te wijzigen tot er een factuur bij de offerte verstuurd is
   const is5050 = !!offerte.betaling_50_50
   const planVast = betaalplanVergrendeld(offerte, facturen)
-  const [termijn1, termijn2] = betaalplanTermijnen(totalen.inclBtw)
+  const [termijn1, termijn2] = betaalplanTermijnen(opgeslagen.inclBtw)
   const [planBezig, setPlanBezig] = useState(false)
 
   async function kiesBetaalplan(split: boolean) {
@@ -152,6 +185,8 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
     router.refresh()
   }
 
+  // Alleen tonen als de laatste mislukte poging nieuwer is dan de laatste gelukte verzending
+  const laatsteFout = verzendFouten.find(f => !offerte.sent_at || new Date(f.op) > new Date(offerte.sent_at)) ?? null
   const dt = (v: string) => new Date(v).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
   const werkafspraakNr = (a: any) => `OZWA-${String(a.afspraaknummer).padStart(4, '0')}`
   const soortNaam = (f: any) => f.soort === 'voorschot' ? 'Voorschotfactuur' : f.soort === 'eind' ? 'Eindfactuur' : 'Factuur'
@@ -160,10 +195,15 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
     <div className="doc-zij">
       {/* Overzicht: bedrag, status, tijdlijn */}
       <section className="zk zk-overzicht" aria-label="Overzicht">
-        <div className="zk-label">Totaal incl. {Number(offerte.btw_pct)}% btw</div>
+        <div className="zk-label">Totaal incl. {Number(liveBtw ?? offerte.btw_pct)}% btw</div>
         <div className="zk-bedrag">{formatEuro(totalen.inclBtw)}</div>
-        {Number(offerte.korting_pct) > 0 && (
-          <div style={{ fontSize: '.8rem', color: 'var(--text-soft)', marginTop: 4 }}>incl. {formatEuro(Number(offerte.korting_pct))} korting</div>
+        {totalen.korting > 0 && (
+          <div style={{ fontSize: '.8rem', color: 'var(--text-soft)', marginTop: 4 }}>incl. {formatEuro(Number(liveKorting ?? totalen.korting))} korting</div>
+        )}
+        {nietOpgeslagen && (
+          <div style={{ fontSize: '.76rem', color: 'var(--tint-amber, #b45309)', marginTop: 4 }}>
+            Nog niet opgeslagen — opgeslagen: {formatEuro(opgeslagen.inclBtw)}
+          </div>
         )}
 
         <hr className="zk-scheiding" />
@@ -183,8 +223,19 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
           </div>
         )}
 
-        {(offerte.sent_at || offerte.geopend_op || offerte.accepted_at) && (
+        {(offerte.sent_at || offerte.geopend_op || offerte.accepted_at || laatsteFout) && (
           <div style={{ marginTop: 10 }}>
+            {laatsteFout && (
+              <div className="zk-regel" title={laatsteFout.fout ?? undefined}>
+                <span style={{ color: 'var(--red)' }}>Versturen mislukt</span>
+                <span style={{ color: 'var(--red)' }}>{dt(laatsteFout.op)}</span>
+              </div>
+            )}
+            {laatsteFout?.fout && (
+              <div style={{ fontSize: '.72rem', color: 'var(--text-soft)', margin: '-2px 0 6px', lineHeight: 1.35, wordBreak: 'break-word' }}>
+                {laatsteFout.ontvanger ? `Naar ${laatsteFout.ontvanger}: ` : ''}{laatsteFout.fout}
+              </div>
+            )}
             {offerte.sent_at && <div className="zk-regel"><span>Verstuurd</span><span>{dt(offerte.sent_at)}</span></div>}
             {offerte.geopend_op && <div className="zk-regel"><span>Geopend door klant</span><span>{dt(offerte.geopend_op)}</span></div>}
             {offerte.accepted_at && (
@@ -202,23 +253,42 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
           </label>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: acceptUrl ? '1fr 1fr' : '1fr', gap: 6 }}>
-          <button type="button" className="btn btn-primary btn-sm" style={{ justifyContent: 'center' }} onClick={versturen} disabled={!offerte.klant_email}>
+          <button type="button" className="btn btn-primary btn-sm" style={{ justifyContent: 'center' }} onClick={versturen} disabled={!offerte.klant_email || bezigVersturen}>
             <Icon name="send" size={15} />
-            {offerte.sent_at ? 'Opnieuw mailen' : 'Mailen'}
+            {bezigVersturen ? 'Versturen…' : offerte.sent_at ? 'Opnieuw mailen' : 'Mailen'}
           </button>
           {acceptUrl && (
             <WhatsAppKnop
               telefoon={offerte.klant_tel}
               klantNaam={offerte.klant_naam}
               offerteNr={`OZVT-${String(offerte.offertenummer).padStart(4,'0')}`}
-              totaal={formatEuro(totalen.inclBtw)}
+              totaal={formatEuro(opgeslagen.inclBtw)}
               url={acceptUrl}
               label="WhatsApp"
               className="btn btn-success btn-sm"
               style={{ justifyContent: 'center' }}
+              onGeopend={() => setWaGeopend(true)}
             />
           )}
         </div>
+        {bericht && (
+          <div role="status" style={{ marginTop: 8, fontSize: '.8rem', lineHeight: 1.4, padding: '7px 10px', borderRadius: 8, wordBreak: 'break-word',
+            background: bericht.ok ? 'var(--tint-green-bg, #dcfce7)' : 'var(--tint-red-bg, #fee2e2)', color: bericht.ok ? 'var(--tint-green, #166534)' : 'var(--tint-red, #991b1b)' }}>
+            {bericht.tekst}
+          </div>
+        )}
+        {waGeopend && !['geaccepteerd', 'vervangen'].includes(offerte.status) && (
+          <div style={{ marginTop: 8, fontSize: '.8rem', color: 'var(--text-2)' }}>
+            WhatsApp-bericht verstuurd?{' '}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => markeerVerstuurd('WhatsApp')}>Markeer als verstuurd</button>
+          </div>
+        )}
+        {offerte.status === 'concept' && !waGeopend && (
+          <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 6, width: '100%', justifyContent: 'center' }}
+            onClick={() => { if (confirm('Offerte markeren als verstuurd? De klant ziet hem dan ook in het klantportaal.')) markeerVerstuurd('') }}>
+            Markeer als verstuurd
+          </button>
+        )}
         <details className="mini-meer" open={!!offerte.status_notitie} style={{ marginTop: 10 }}>
           <summary>{offerte.status_notitie ? 'Situatie / notitie' : '+ situatie / notitie'}</summary>
           <textarea
@@ -258,7 +328,7 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
           style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}
         />
         {offerte.status === 'concept' && (
-          <div className="zk-uitleg">Sla de offerte eerst op (met regels), dan staat hij in het klantportaal.</div>
+          <div className="zk-uitleg">Concept: de offerte staat pas in het klantportaal als hij verstuurd is (mailen, WhatsApp of “Markeer als verstuurd”).</div>
         )}
       </details>
 

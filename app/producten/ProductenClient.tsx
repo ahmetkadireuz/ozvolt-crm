@@ -1,6 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import BedragInput from '@/components/BedragInput'
+import { bedragInvoerTekst } from '@/lib/bedrag'
 import Icon from '@/components/Icon'
 import { PRODUCT_CATEGORIEEN, type Product } from '@/lib/producten-shared'
 import { SPEC_VELDEN } from '@/lib/thuisbatterij'
@@ -34,7 +36,7 @@ function naarForm(p: Product): FormState {
     categorie: p.categorie, merk: p.merk, model: p.model, variant: p.variant ?? '', omschrijving: p.omschrijving ?? '',
     capaciteit_kwh: str(p.capaciteit_kwh),
     omvormer_geintegreerd: p.omvormer_geintegreerd === true ? 'ja' : p.omvormer_geintegreerd === false ? 'nee' : '',
-    leverancier: p.leverancier ?? '', inkoopprijs_ex: str(p.inkoopprijs_ex), verkoopprijs_ex: str(p.verkoopprijs_ex),
+    leverancier: p.leverancier ?? '', inkoopprijs_ex: bedragInvoerTekst(p.inkoopprijs_ex), verkoopprijs_ex: bedragInvoerTekst(p.verkoopprijs_ex),
     btw_pct: String(p.btw_pct ?? 21), garantie_jaren: str(p.garantie_jaren), actief: p.actief, notities_intern: p.notities_intern ?? '',
     specs: { ...(p.specs ?? {}) }, datasheet_bron: p.datasheet_bron ?? '',
     foto: p.foto_url ? { url: p.foto_url, alt: p.foto_alt ?? '' } : null,
@@ -159,12 +161,12 @@ export default function ProductenClient({ producten, eigenaar }: { producten: Pr
         {eigenaar && (
           <div className="form-group">
             <label className="form-label">Inkoopprijs ex btw (€)</label>
-            <input className="form-ctrl" inputMode="decimal" value={form.inkoopprijs_ex} onChange={e => zet('inkoopprijs_ex', e.target.value)} placeholder="0,00" />
+            <BedragInput naam="Inkoopprijs" value={form.inkoopprijs_ex} onChange={t => zet('inkoopprijs_ex', t)} />
           </div>
         )}
         <div className="form-group">
           <label className="form-label">Verkoopprijs ex btw (€)</label>
-          <input className="form-ctrl" inputMode="decimal" value={form.verkoopprijs_ex} onChange={e => zet('verkoopprijs_ex', e.target.value)} placeholder="0,00" />
+          <BedragInput naam="Verkoopprijs" value={form.verkoopprijs_ex} onChange={t => zet('verkoopprijs_ex', t)} />
         </div>
         <div className="form-group">
           <label className="form-label">Btw</label>

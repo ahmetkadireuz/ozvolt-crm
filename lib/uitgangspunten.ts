@@ -1,3 +1,4 @@
+import { parseBedrag } from '@/lib/bedrag'
 // Uitgangspunten & opties op een offerte. Puur (geen database), dus bruikbaar in client en server.
 // Opties zijn informatief: ze tellen nooit mee in totalen, aanbetaling, betaallinks, factuur of Moneybird.
 
@@ -16,9 +17,9 @@ export interface OfferteSjabloon extends UoItem {
 }
 
 function getal(v: unknown): number | null {
-  if (v === null || v === undefined || v === '') return null
-  const n = Number(String(v).replace(',', '.'))
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null
+  // Nederlandse notatie (1.234,56) via de gedeelde parser; ongeldig = null
+  const n = parseBedrag(v, { negatiefToegestaan: true })
+  return n === null ? null : Math.round(n * 100) / 100
 }
 
 /** Maakt één item veilig: onbekende velden weg, soort/meerprijs genormaliseerd. */

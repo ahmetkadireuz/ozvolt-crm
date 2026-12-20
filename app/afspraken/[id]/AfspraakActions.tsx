@@ -19,8 +19,8 @@ export default function AfspraakActions({ afspraak, afspraakId, acceptUrl }: { a
     if (!confirm('Werkafspraken per e-mail verzenden naar de klant?')) return
     const res = await fetch(`/api/afspraken/${afspraakId}/versturen`, { method: 'POST' })
     const data = await res.json()
-    if (data.ok) { alert('Verstuurd!'); router.refresh() }
-    else alert('Versturen mislukt: ' + (data.error ?? 'Onbekende fout'))
+    if (data.ok) { alert(`Werkafspraken gemaild naar ${data.naar}.`); router.refresh() }
+    else alert('Versturen mislukt — de werkafspraken zijn níet verstuurd.\n\n' + (data.error ?? 'Onbekende fout'))
   }
 
   async function deleteAfspraak() {
