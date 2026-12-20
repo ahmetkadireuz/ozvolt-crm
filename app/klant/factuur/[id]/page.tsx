@@ -22,7 +22,7 @@ export default async function KlantFactuurPagina({ params }: { params: Promise<{
     SELECT f.*, k.naam AS klant_naam, k.email AS klant_email, k.locatie AS klant_locatie
     FROM facturen f
     JOIN klanten k ON k.id = f.klant_id
-    WHERE f.id = ${id} AND f.klant_id = ${klantId} AND f.status <> 'concept'
+    WHERE f.id = ${id} AND f.klant_id = ${klantId} AND f.status NOT IN ('concept', 'vervallen') AND f.factuurnummer IS NOT NULL
   `
   if (!rows[0]) notFound()
 
@@ -48,7 +48,7 @@ export default async function KlantFactuurPagina({ params }: { params: Promise<{
   const andere = isTermijn && f.gekoppelde_factuur_id
     ? (await sql`
         SELECT id, factuurnummer, status, regels, btw_pct FROM facturen
-        WHERE id = ${f.gekoppelde_factuur_id} AND klant_id = ${klantId} AND status <> 'concept'`)[0] ?? null
+        WHERE id = ${f.gekoppelde_factuur_id} AND klant_id = ${klantId} AND status NOT IN ('concept', 'vervallen') AND factuurnummer IS NOT NULL`)[0] ?? null
     : null
   const andereBedrag = andere
     ? (Array.isArray(andere.regels) ? andere.regels : []).reduce((t: number, r: any) => t + Number(r.aantal) * Number(r.prijs), 0) * (1 + Number(andere.btw_pct) / 100)

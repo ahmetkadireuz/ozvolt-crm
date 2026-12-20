@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
-import { zorgVoorMoneybirdFactuur } from '@/lib/moneybird-sync'
+import { zorgVoorMoneybirdFactuur, nietNaarMoneybird } from '@/lib/moneybird-sync'
+import { ensureFactuurKolommen, logFactuur } from '@/lib/facturen'
 
 export async function POST(req: NextRequest) {
   const session = await requireSession()
@@ -15,9 +16,10 @@ export async function POST(req: NextRequest) {
   if (!factuurId) return NextResponse.json({ error: 'factuurId verplicht' }, { status: 400 })
 
   // Haal factuur op
+  await ensureFactuurKolommen()
   const rows = await sql`
     SELECT f.*, k.naam AS klant_naam, k.email AS klant_email,
-           k.telefoon AS klant_tel, k.type AS klant_type
+           k.telefoon AS klant_tel, k.type AS klant_type, k.is_demo AS klant_demo
     FROM facturen f
     JOIN klanten k ON k.id = f.klant_id
     WHERE f.id = ${Number(factuurId)}
@@ -28,6 +30,8 @@ export async function POST(req: NextRequest) {
   if (factuur.moneybird_id) {
     return NextResponse.json({ error: 'Factuur staat al in Moneybird', moneybird_id: factuur.moneybird_id }, { status: 409 })
   }
+  const reden = nietNaarMoneybird(factuur)
+  if (reden) return NextResponse.json({ error: reden }, { status: 409 })
 
   try {
     const mb = await zorgVoorMoneybirdFactuur(Number(factuurId))
@@ -40,6 +44,8 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     console.error('[moneybird sync-factuur]', msg)
+    await sql`UPDATE facturen SET moneybird_sync_fout = ${msg.slice(0, 1000)}, moneybird_sync_op = NOW() WHERE id = ${Number(factuurId)}`.catch(() => {})
+    await logFactuur(Number(factuurId), 'moneybird_fout', { reden: msg })
     return NextResponse.json({ error: msg }, { status: 500 })
   }
 }

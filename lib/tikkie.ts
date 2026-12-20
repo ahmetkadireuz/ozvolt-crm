@@ -1,6 +1,7 @@
 import { sql, berekenTotalen } from '@/lib/db'
 import { offerteNummer } from '@/lib/facturen'
 import { meldFactuurBetaald } from '@/lib/betaal-melding'
+import { naBetaling } from '@/lib/factuur-definitief'
 
 /**
  * Tikkie wordt uitgefaseerd: er worden GEEN nieuwe Tikkies meer gemaakt (niet bij versturen,
@@ -15,8 +16,9 @@ export const NIEUWE_TIKKIES = false
 
    Per (deel)factuur maakt het CRM een betaalverzoek aan. De klant
    betaalt met één tik; het geld staat direct op de ABN-rekening.
-   De betaling komt via de bankkoppeling ABN → Moneybird in de
-   boekhouding: hier registreren we dus GEEN betaling in Moneybird.
+   Na "betaald" registreert naBetaling de betaling ook in Moneybird
+   (betaling met datum en bedrag); de bankregel van ABN wordt in
+   Moneybird daarna tegen die betaling afgeletterd.
 
    Env: TIKKIE_API_KEY, TIKKIE_APP_TOKEN, TIKKIE_OMGEVING=sandbox|productie
    ============================================================ */
@@ -231,7 +233,7 @@ export function tikkieGeldig(f: any) {
 
 /** Link die de klant mag zien: alleen als de factuur open staat en de Tikkie geldig is */
 export function tikkieLinkVoorKlant(f: any): string | null {
-  if (f?.status === 'betaald' || f?.status === 'concept') return null
+  if (f?.status === 'betaald' || f?.status === 'concept' || f?.status === 'vervallen' || !f?.factuurnummer) return null
   return tikkieGeldig(f) ? f.tikkie_url : null
 }
 
@@ -247,6 +249,10 @@ export async function zorgVoorTikkie(factuurId: number, opts: { forceer?: boolea
   if (!f) throw new TikkieFout('Factuur niet gevonden', 404)
   if (f.is_demo) throw new TikkieFout('Demo-factuur: hiervoor wordt geen Tikkie gemaakt', 400)
   if (f.status === 'betaald') throw new TikkieFout('Deze factuur is al betaald', 400)
+  // referenceId = factuurnummer: een concept zonder nummer krijgt nooit een Tikkie
+  if (!f.factuurnummer || f.status === 'concept' || f.status === 'vervallen' || f.soort === 'credit') {
+    throw new TikkieFout('Alleen een definitieve, openstaande factuur kan een Tikkie krijgen', 400)
+  }
   if (f.betaling_50_50 && (f.soort ?? 'normaal') === 'normaal') {
     throw new TikkieFout('Oude 50/50-factuur (twee termijnen op één factuur): hiervoor wordt geen Tikkie gemaakt', 400)
   }
@@ -330,6 +336,7 @@ export async function verwerkTikkieBetaling(token: string): Promise<{ factuurId:
         RETURNING id
       `
       if (bijgewerkt[0] && f.status !== 'betaald') {
+        await naBetaling(Number(f.id), 'tikkie')
         await meldFactuurBetaald(Number(f.id), 'Tikkie')
         if (betaaldCenten > nodig) {
           // Meer betaald dan de factuur (bv. via een oude Tikkie van vóór een bedragwijziging):

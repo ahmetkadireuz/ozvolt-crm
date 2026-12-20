@@ -296,8 +296,11 @@ export function factuurMailHtml(params: {
   klantBlok?: KlantBlok | null
   /** Zakelijke klant: bedrag excl. btw naast het totaal incl. */
   bedragExBtw?: string
+  /** Creditnota: het nummer van de gecrediteerde factuur (geen betaalverzoek) */
+  creditBij?: string | null
 }) {
   const { klantNaam, factuurNr, bedrag, vervaldatum, betaalUrl, tikkieUrl, klantBlok, bedragExBtw } = params
+  if (params.creditBij !== undefined && params.creditBij !== null) return creditnotaMailHtml({ klantNaam, factuurNr, bedrag, klantBlok, creditBij: params.creditBij })
   const rabo = params.betaalSoort === 'rabo'
   const metIban = ibanAanwezig()
 
@@ -351,6 +354,36 @@ export function factuurMailHtml(params: {
     </p>`
 
   return mailWrapper({ accentColor: BRAND, headerBg: BRAND, tagline: 'Betaalnota', body })
+}
+
+// ── Creditnota (naar klant) ─────────────────────────────────────────────────
+
+function creditnotaMailHtml(p: { klantNaam: string; factuurNr: string; bedrag: string; klantBlok?: KlantBlok | null; creditBij: string }) {
+  const body = `
+    <p style="margin:0 0 6px;font-size:11px;font-weight:700;color:#7b92b2;text-transform:uppercase;
+       letter-spacing:0.16em;font-family:${F};">Creditnota</p>
+    <p style="margin:0 0 28px;font-size:30px;font-weight:900;color:#1b2d4a;letter-spacing:-0.8px;
+       font-family:${F};line-height:1.1;">${p.factuurNr}</p>
+    ${klantBlokHtml(p.klantBlok)}
+    <p style="margin:0 0 10px;font-size:16px;color:#1b2d4a;line-height:1.5;font-family:${F};">
+      ${aanhefRegel(p.klantNaam, p.klantBlok)}
+    </p>
+    <p style="margin:0 0 32px;font-size:14.5px;color:#4a5568;line-height:1.9;font-family:${F};">
+      Hierbij ontvangt u de <strong style="color:#1b2d4a;">creditnota bij factuur ${p.creditBij}</strong>
+      (${p.bedrag}). Deze vervangt de genoemde factuur; u hoeft hiervoor niets te betalen.
+      Heeft u de factuur al betaald, dan storten wij het bedrag terug.
+    </p>
+    ${infoBox([
+      { label: 'Creditnota', value: p.factuurNr, borderRight: true },
+      { label: 'Bij factuur', value: p.creditBij, borderRight: true },
+      { label: 'Bedrag', value: p.bedrag, valueColor: GREEN },
+    ])}
+    <p style="margin:0;font-size:13.5px;color:#4a5568;line-height:1.8;font-family:${F};">
+      Met vriendelijke groet,<br>
+      <strong style="color:#1b2d4a;font-size:15px;">Ahmet Öz</strong><br>
+      <span style="color:#9daab8;font-size:12px;">Ozvolt Elektrotechniek &nbsp;·&nbsp; 06 449 98 789</span>
+    </p>`
+  return mailWrapper({ accentColor: BRAND, headerBg: BRAND, tagline: 'Creditnota', body })
 }
 
 // ── Betaald bevestiging (naar klant) — betaalnota PDF + werkafspraken ─────────

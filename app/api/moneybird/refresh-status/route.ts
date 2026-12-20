@@ -4,6 +4,8 @@ import { requireSession } from '@/lib/session'
 import { mbHaalFactuur } from '@/lib/moneybird'
 import { ensureTikkieKolommen, tikkieAan, verwerkTikkieBetaling } from '@/lib/tikkie'
 import { meldFactuurBetaald } from '@/lib/betaal-melding'
+import { naBetaling } from '@/lib/factuur-definitief'
+import { logFactuur } from '@/lib/facturen'
 
 export async function POST(req: NextRequest) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -45,12 +47,18 @@ export async function POST(req: NextRequest) {
     else if (mbStatus === 'late') nieuweStatus = 'te_laat'
     else if (mbStatus === 'open') nieuweStatus = 'verstuurd'
 
+    // Vervallen/verrekende facturen niet terugzetten; alleen een betaling uit Moneybird overnemen
+    if (factuur.status === 'vervallen' || (factuur.status === 'betaald' && nieuweStatus !== 'betaald')) nieuweStatus = null
     const statusVeranderd = nieuweStatus !== null && nieuweStatus !== factuur.status
 
     if (statusVeranderd) {
       await sql`UPDATE facturen SET status = ${nieuweStatus}, bijgewerkt_op = NOW() WHERE id = ${factuur.id}`
+      await logFactuur(Number(factuur.id), 'status', { oud: factuur.status, nieuw: nieuweStatus, reden: 'uit Moneybird' })
       // Moneybird zegt betaald (bankkoppeling): push, max. één per factuur
-      if (nieuweStatus === 'betaald') await meldFactuurBetaald(Number(factuur.id), 'overschrijving')
+      if (nieuweStatus === 'betaald') {
+        await naBetaling(Number(factuur.id), 'moneybird', mb?.paid_at ?? null)
+        await meldFactuurBetaald(Number(factuur.id), 'overschrijving')
+      }
     }
 
     return NextResponse.json({

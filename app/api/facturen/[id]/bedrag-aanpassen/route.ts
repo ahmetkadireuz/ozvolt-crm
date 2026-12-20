@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { pasTermijnBedragAan } from '@/lib/facturen'
 import { vervangTikkieNaBedragwijziging } from '@/lib/tikkie'
+import { maakDefinitief } from '@/lib/factuur-definitief'
+import { syncNaarMoneybird } from '@/lib/moneybird-sync'
 
 // Meer-/minderwerk op een nog open voorschot- of eindfactuur: nieuw bedrag via één correctieregel.
 // Alleen deze factuur verandert; de andere helft van de splitsing blijft zoals hij is.
@@ -20,6 +22,12 @@ async function verwerk(req: NextRequest, params: Promise<{ id: string }>, verwij
       invoer = { bedrag, inclBtw: body?.inclBtw !== false, omschrijving: String(body?.omschrijving ?? '') }
     }
     const r = await pasTermijnBedragAan(factuurId, invoer)
+    if (r.creditnota) {
+      // Definitieve termijn: gecrediteerd + nieuwe factuur met het nieuwe bedrag (meteen definitief)
+      await syncNaarMoneybird(r.creditnota.creditId)
+      await maakDefinitief(r.creditnota.nieuwId, { reden: 'vervangt gecrediteerde factuur' })
+      return NextResponse.json({ ok: true, ...r, naar: r.creditnota.nieuwId })
+    }
     // Ander bedrag: de oude Tikkie klopt niet meer; meteen een nieuwe voor het nieuwe bedrag
     if (r.gewijzigd) await vervangTikkieNaBedragwijziging(factuurId)
     return NextResponse.json({ ok: true, ...r })

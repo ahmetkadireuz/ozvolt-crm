@@ -24,10 +24,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     SELECT f.*, k.naam AS klant_naam, k.email AS klant_email,
            k.telefoon AS klant_tel, k.type AS klant_type
     FROM facturen f JOIN klanten k ON k.id = f.klant_id
-    WHERE f.id = ${factuurId} AND f.klant_id = ${klantId} AND f.status <> 'concept'
+    WHERE f.id = ${factuurId} AND f.klant_id = ${klantId} AND f.status NOT IN ('concept', 'vervallen') AND f.factuurnummer IS NOT NULL
   `
   const factuur = rows[0]
   if (!factuur) return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
+  if (factuur.soort === 'credit') return NextResponse.json({ error: 'Dit is een creditnota; er hoeft niets betaald te worden' }, { status: 400 })
 
   if (factuur.status === 'betaald') {
     return NextResponse.json({ error: 'Factuur is al betaald' }, { status: 400 })

@@ -293,7 +293,7 @@ export default function OfferteActions({ offerte, offerteId, totalen, acceptUrl,
           <div>
             {facturen.map((f: any) => (
               <Link key={f.id} href={`/facturen/${f.id}`} className="zk-link">
-                <strong>{soortNaam(f)} {f.factuurnummer}</strong>
+                <strong>{soortNaam(f)} {f.factuurnummer ?? '(concept)'}</strong>
                 <span className={`vd-chip ${f.status === 'betaald' ? 'chip-groen' : f.status === 'concept' ? 'chip-amber' : 'chip-blauw'}`}>{f.status}</span>
               </Link>
             ))}

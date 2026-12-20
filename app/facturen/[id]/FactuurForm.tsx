@@ -6,7 +6,7 @@ import RegelEditor from '@/components/RegelEditor'
 import Icon from '@/components/Icon'
 import { formatEuro, type RegelItem } from '@/lib/utils'
 
-export default function FactuurForm({ factuur, factuurId }: { factuur: any; factuurId: number }) {
+export default function FactuurForm({ factuur, factuurId, vast = false }: { factuur: any; factuurId: number; vast?: boolean }) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [regels, setRegels] = useState<RegelItem[]>(factuur.regels ?? [])
@@ -14,6 +14,9 @@ export default function FactuurForm({ factuur, factuurId }: { factuur: any; fact
   const [melding, setMelding] = useState<string | null>(null)
   // Voorschot-/eindfactuur: regels en btw liggen vast (ook server-side); die sturen we dan niet mee
   const gesplitst = factuur.soort === 'voorschot' || factuur.soort === 'eind'
+  // Definitief en vast (in Moneybird, betaald, creditnota of vervallen): regels, btw en datum liggen vast
+  const alleenLezen = gesplitst || vast
+  const opslaanKan = !(factuur.soort === 'credit' || factuur.status === 'vervallen')
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -23,14 +26,16 @@ export default function FactuurForm({ factuur, factuurId }: { factuur: any; fact
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        factuurdatum: fd.get('factuurdatum'),
+        factuurdatum: vast ? undefined : fd.get('factuurdatum'),
         betalingstermijn: fd.get('betalingstermijn'),
         notities: fd.get('notities'),
-        ...(gesplitst ? {} : { regels, btw_pct: btwPct }),
+        ...(alleenLezen ? {} : { regels, btw_pct: btwPct }),
       }),
     })
     const data = await res.json().catch(() => ({}))
-    setMelding(res.ok ? null : (data?.error ?? 'Opslaan mislukt'))
+    setMelding(res.ok
+      ? (data?.moneybird?.error ? `Opgeslagen als ${data.factuurnummer ?? 'factuur'}, maar Moneybird-sync mislukt: ${data.moneybird.error}. De nachtelijke controle probeert het opnieuw.` : null)
+      : (data?.error ?? 'Opslaan mislukt'))
     setSaving(false)
     router.refresh()
   }
@@ -42,7 +47,7 @@ export default function FactuurForm({ factuur, factuurId }: { factuur: any; fact
         <div className="doc-datums">
           <div className="form-group">
             <label className="form-label">Factuurdatum</label>
-            <input className="form-ctrl" type="date" name="factuurdatum" defaultValue={factuur.factuurdatum?.slice(0, 10)} />
+            <input className="form-ctrl" type="date" name="factuurdatum" defaultValue={factuur.factuurdatum?.slice(0, 10)} disabled={vast} />
           </div>
           <div className="form-group">
             <label className="form-label">Betalingstermijn (dagen)</label>
@@ -57,10 +62,16 @@ export default function FactuurForm({ factuur, factuurId }: { factuur: any; fact
 
       <section className="zk" style={{ marginBottom: 12 }}>
         <h2 className="zk-kop">Regels</h2>
-        {gesplitst ? (
+        {alleenLezen ? (
           <>
             <div className="alert alert-warn" style={{ fontSize: '.8rem', padding: '8px 12px', marginBottom: 12 }}>
-              Gesplitste factuur: maak de splitsing ongedaan om regels te wijzigen. Alleen het bedrag wijzigen (meer-/minderwerk) kan met “Bedrag aanpassen” hierboven.
+              {factuur.soort === 'credit'
+                ? 'Creditnota: de regels liggen vast.'
+                : factuur.status === 'vervallen'
+                  ? 'Vervallen factuur: niets meer te wijzigen.'
+                  : vast
+                    ? 'Definitieve factuur (verstuurd, betaald of in Moneybird): regels, btw en datum liggen vast. Klopt er iets niet, crediteer de factuur en maak een nieuwe.'
+                    : 'Gesplitste factuur: maak de splitsing ongedaan om regels te wijzigen. Alleen het bedrag wijzigen (meer-/minderwerk) kan met “Bedrag aanpassen” hierboven.'}
             </div>
             <div className="table-wrap">
               <table className="data-table">
@@ -88,7 +99,7 @@ export default function FactuurForm({ factuur, factuurId }: { factuur: any; fact
               </table>
             </div>
             <div style={{ fontSize: '.78rem', color: 'var(--text-soft)', marginTop: 8 }}>
-              Bedragen ex. btw ({Number(factuur.btw_pct)}%). Datum, betalingstermijn en notities kun je wel aanpassen.
+              Bedragen ex. btw ({Number(factuur.btw_pct)}%). {vast ? 'Betalingstermijn en notities' : 'Datum, betalingstermijn en notities'} kun je wel aanpassen.
             </div>
           </>
         ) : (
@@ -101,10 +112,19 @@ export default function FactuurForm({ factuur, factuurId }: { factuur: any; fact
         )}
       </section>
 
-      <button type="submit" className="btn btn-primary" disabled={saving}>
-        <Icon name="check" size={18} />
-        {saving ? 'Opslaan…' : 'Factuur opslaan'}
-      </button>
+      {opslaanKan && (
+        <>
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            <Icon name="check" size={18} />
+            {saving ? 'Opslaan…' : 'Factuur opslaan'}
+          </button>
+          {factuur.status === 'concept' && !alleenLezen && (
+            <div style={{ fontSize: '.74rem', color: 'var(--text-soft)', marginTop: 6 }}>
+              Opslaan met een bedrag maakt de factuur definitief: hij krijgt een factuurnummer, staat in het klantportaal en gaat naar Moneybird.
+            </div>
+          )}
+        </>
+      )}
     </form>
   )
 }

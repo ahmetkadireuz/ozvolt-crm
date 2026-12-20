@@ -15,7 +15,7 @@ export default function FactuurKoppelen(props: Props) {
     <DocumentAanProject
       soort="factuur"
       klusId={props.klusId}
-      opties={props.facturen.map(f => ({ id: f.id, label: f.factuurnummer }))}
+      opties={props.facturen.map(f => ({ id: f.id, label: f.factuurnummer ?? `Concept #${f.id}` }))}
     />
   )
 }

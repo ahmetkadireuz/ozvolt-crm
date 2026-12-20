@@ -6,9 +6,11 @@ import { formatEuro, isCorrectieRegel, termijnCorrectie, type RegelItem } from '
 
 type Props = {
   factuurId: number
-  factuur: { factuurnummer: string; soort: string; regels?: RegelItem[] | null; btw_pct: number | string }
+  factuur: { factuurnummer: string | null; soort: string; regels?: RegelItem[] | null; btw_pct: number | string }
   /** Waarom aanpassen niet (meer) kan, bv. betaald of in Moneybird; null = het kan */
   blokkade: string | null
+  /** Definitieve termijn: aanpassen = crediteren + nieuwe factuur met het nieuwe bedrag */
+  viaCreditnota?: boolean
   /** De andere helft van de splitsing; `open` = die is ook nog niet betaald en niet in Moneybird */
   andere: { factuurnummer: string; open: boolean } | null
 }
@@ -17,8 +19,9 @@ type Props = {
  * Meer-/minderwerk op een nog open voorschot- of eindfactuur: nieuw bedrag via één correctieregel.
  * Toont ook de rustige melding als het bedrag al is aangepast.
  */
-export default function BedragAanpassen({ factuurId, factuur, blokkade, andere }: Props) {
+export default function BedragAanpassen({ factuurId, factuur: f, blokkade, andere, viaCreditnota = false }: Props) {
   const router = useRouter()
+  const factuur = { ...f, factuurnummer: f.factuurnummer ?? 'Concept' }
   const btw = Number(factuur.btw_pct ?? 21)
   const regels: RegelItem[] = Array.isArray(factuur.regels) ? factuur.regels : []
   const som = (rs: RegelItem[]) => rs.reduce((s, r) => s + Number(r.aantal) * Number(r.prijs), 0)
@@ -52,7 +55,9 @@ export default function BedragAanpassen({ factuurId, factuur, blokkade, andere }
     if (!res.ok) { setFout(data?.error ?? 'Bedrag aanpassen mislukt'); return }
     setOpen(false)
     setBedrag('')
-    router.refresh()
+    // Via creditnota: door naar de nieuwe factuur
+    if (data?.naar) router.push(`/facturen/${data.naar}`)
+    else router.refresh()
   }
 
   function opslaan(e: React.FormEvent) {
@@ -65,13 +70,17 @@ export default function BedragAanpassen({ factuurId, factuur, blokkade, andere }
       `${formatEuro(incl(huidigEx))} → ${formatEuro(nieuw.incl)} incl. btw (${formatEuro(nieuw.ex)} ex.)\n` +
       `Correctieregel: "${omschrijving.trim()}" ${teken(nieuw.correctie)} ex. btw\n\n` +
       (andere ? `Factuur ${andere.factuurnummer} verandert niet. ` : '') +
-      'Een eerder aangemaakte Tikkie voor het oude bedrag wordt niet meer getoond (er komt geen nieuwe Tikkie). De betaallink rekent met het nieuwe bedrag.'
+      (viaCreditnota
+        ? `Factuur ${factuur.factuurnummer} is al verstuurd en wordt niet overschreven: hij wordt gecrediteerd (creditnota) en er komt een nieuwe factuur met het nieuwe bedrag, die ook naar Moneybird gaat.`
+        : 'Een eerder aangemaakte Tikkie voor het oude bedrag wordt niet meer getoond (er komt geen nieuwe Tikkie). De betaallink rekent met het nieuwe bedrag.')
     )) return
     stuur('POST', { bedrag: getal, inclBtw, omschrijving: omschrijving.trim() })
   }
 
   function verwijder() {
-    if (!confirm(`Correctie verwijderen? Factuur ${factuur.factuurnummer} wordt weer ${formatEuro(incl(basisEx))} incl. btw. Een Tikkie voor het huidige bedrag wordt niet meer getoond.`)) return
+    if (!confirm(viaCreditnota
+      ? `Correctie verwijderen? Factuur ${factuur.factuurnummer} wordt gecrediteerd en er komt een nieuwe factuur van ${formatEuro(incl(basisEx))} incl. btw.`
+      : `Correctie verwijderen? Factuur ${factuur.factuurnummer} wordt weer ${formatEuro(incl(basisEx))} incl. btw. Een Tikkie voor het huidige bedrag wordt niet meer getoond.`)) return
     stuur('DELETE')
   }
 
@@ -144,7 +153,9 @@ export default function BedragAanpassen({ factuurId, factuur, blokkade, andere }
             </div>
           )}
           <div style={{ fontSize: '.76rem', color: 'var(--text-soft)', marginTop: 8, lineHeight: 1.5 }}>
-            Alleen factuur {factuur.factuurnummer} verandert{andere ? `; factuur ${andere.factuurnummer} blijft zoals hij is` : ''}.
+            {viaCreditnota
+              ? <>Factuur {factuur.factuurnummer} is al verstuurd: die wordt gecrediteerd en er komt een nieuwe factuur met het nieuwe bedrag{andere ? `; factuur ${andere.factuurnummer} blijft zoals hij is` : ''}.</>
+              : <>Alleen factuur {factuur.factuurnummer} verandert{andere ? `; factuur ${andere.factuurnummer} blijft zoals hij is` : ''}.</>}
             {andere?.open && <> Wil je het nieuwe totaal opnieuw 50/50 verdelen? Gebruik dan “Splitsing terugdraaien”, pas de regels aan en splits opnieuw.</>}
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>

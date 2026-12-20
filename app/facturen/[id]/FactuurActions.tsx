@@ -9,24 +9,70 @@ import PortaalOpenKnop from '@/components/PortaalOpenKnop'
 export default function FactuurActions({ factuur, factuurId, totalen, mbConfigured = false, tikkie = { aan: false, geldig: false }, rabo = null }: { factuur: any; factuurId: number; totalen: any; mbConfigured?: boolean; tikkie?: { aan: boolean; geldig: boolean }; rabo?: RaboInfo | null }) {
   const router = useRouter()
 
+  const isCredit = factuur.soort === 'credit'
+  const vervallen = factuur.status === 'vervallen'
+  const heeftNummer = !!factuur.factuurnummer
+
   async function updateStatus(status: string) {
-    await fetch(`/api/facturen/${factuurId}`, {
+    if (factuur.status === 'concept' && status !== 'concept'
+      && !confirm('De factuur wordt definitief: hij krijgt een factuurnummer en gaat naar Moneybird. Daarna kan hij niet meer verwijderd worden (wel gecrediteerd). Doorgaan?')) return
+    const res = await fetch(`/api/facturen/${factuurId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
     })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) alert(data?.error ?? 'Status wijzigen mislukt')
+    else if (data?.moneybird?.error) alert('Status bijgewerkt, maar Moneybird-sync mislukt: ' + data.moneybird.error + '\nDe nachtelijke controle probeert het opnieuw.')
     router.refresh()
   }
 
   async function versturen() {
-    if (!confirm('Betaalnota per e-mail versturen naar de klant? De PDF wordt bijgevoegd.')) return
+    const vraag = isCredit
+      ? 'Creditnota per e-mail versturen naar de klant? De PDF wordt bijgevoegd.'
+      : factuur.status === 'concept'
+        ? 'Betaalnota per e-mail versturen naar de klant? De factuur krijgt nu een factuurnummer en gaat naar Moneybird. De PDF wordt bijgevoegd.'
+        : 'Betaalnota per e-mail versturen naar de klant? De PDF wordt bijgevoegd.'
+    if (!confirm(vraag)) return
     const res = await fetch(`/api/facturen/${factuurId}/versturen`, { method: 'POST' })
-    const data = await res.json()
+    const data = await res.json().catch(() => ({}))
     if (data.ok) {
-      if (data.tikkie?.fout) alert('Factuur verstuurd, maar zonder online betaallink: ' + data.tikkie.fout)
-      updateStatus('verstuurd'); router.refresh()
+      const meldingen = [
+        data.tikkie?.fout ? 'zonder online betaallink: ' + data.tikkie.fout : null,
+        data.moneybird?.error ? 'Moneybird-sync mislukt: ' + data.moneybird.error + ' (wordt vannacht opnieuw geprobeerd)' : null,
+      ].filter(Boolean)
+      if (meldingen.length) alert('Verstuurd, maar ' + meldingen.join('; '))
     }
     else alert('Versturen mislukt: ' + (data.error ?? 'Onbekende fout'))
+    router.refresh()
+  }
+
+  async function crediteren() {
+    const reden = prompt(`Factuur ${factuur.factuurnummer} crediteren?\n\nEr komt een creditnota met een eigen nummer (alle regels negatief). Die gaat naar Moneybird en kun je daarna mailen.${factuur.status === 'betaald' ? '\n\nDeze factuur is al betaald: betaal het bedrag daarna terug aan de klant.' : ''}\n\nReden (optioneel):`, '')
+    if (reden === null) return
+    const res = await fetch(`/api/facturen/${factuurId}/crediteren`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reden }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) { alert(data?.error ?? 'Crediteren mislukt'); return }
+    if (data?.moneybird?.error) alert('Creditnota gemaakt, maar Moneybird-sync mislukt: ' + data.moneybird.error)
+    router.push(`/facturen/${data.creditId}`)
+  }
+
+  async function zetVervallen() {
+    const reden = prompt(`Factuur ${factuur.factuurnummer ?? ''} op vervallen zetten?\n\nHet nummer blijft bestaan, de factuur telt niet mee in de omzet en gaat niet naar Moneybird. Dit kan niet ongedaan gemaakt worden.\n\nReden (verplicht):`, '')
+    if (reden === null) return
+    if (reden.trim().length < 3) { alert('Vul een reden in'); return }
+    const res = await fetch(`/api/facturen/${factuurId}/vervallen`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reden }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) alert(data?.error ?? 'Vervallen mislukt')
+    router.refresh()
   }
 
   async function syncMoneybird() {
@@ -67,15 +113,23 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
   }
 
   async function deleteFactuur() {
-    if (!confirm('Factuur verwijderen?')) return
-    await fetch(`/api/facturen/${factuurId}`, { method: 'DELETE' })
+    if (!confirm('Concept verwijderen?')) return
+    const res = await fetch(`/api/facturen/${factuurId}`, { method: 'DELETE' })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) { alert(data?.error ?? 'Verwijderen mislukt'); return }
     router.push('/facturen')
   }
 
-  const STATUSES = ['concept','verstuurd','betaald','te_laat']
+  // Een definitieve factuur gaat nooit terug naar concept; vervallen gaat via de knop (met reden)
+  const STATUSES = heeftNummer && !String(factuur.factuurnummer).startsWith('TEST-')
+    ? ['verstuurd', 'betaald', 'te_laat'] : ['concept', 'verstuurd', 'betaald', 'te_laat']
   const STATUS_LABELS: Record<string, string> = {
     concept: 'Concept', verstuurd: 'Verstuurd', betaald: 'Betaald', te_laat: 'Te laat',
   }
+  const statusVast = vervallen || isCredit
+  const magVerwijderen = factuur.status === 'concept' && !heeftNummer && !factuur.moneybird_id && !factuur.tikkie_token && !factuur.heeft_betaalpoging
+  const magCrediteren = heeftNummer && factuur.status !== 'concept' && !vervallen && !isCredit && !factuur.creditnota
+  const magVervallen = !vervallen && !isCredit && factuur.status !== 'betaald' && !factuur.tikkie_betaald_op && !factuur.moneybird_id && (heeftNummer || factuur.status !== 'concept')
 
   const vervalDatum = new Date(factuur.factuurdatum)
   vervalDatum.setDate(vervalDatum.getDate() + (factuur.betalingstermijn ?? 14))
@@ -89,36 +143,53 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
     <div className="doc-zij">
       {/* Overzicht: bedrag, status en de hoofdactie */}
       <section className="zk zk-overzicht" aria-label="Overzicht">
-        <div className="zk-label">Totaal incl. {Number(factuur.btw_pct)}% btw</div>
+        <div className="zk-label">{isCredit ? 'Creditnota' : 'Totaal'} incl. {Number(factuur.btw_pct)}% btw</div>
         <div className="zk-bedrag">{formatEuro(totalen.inclBtw)}</div>
-        <div style={{ fontSize: '.8rem', marginTop: 4, color: teLaat ? 'var(--red)' : 'var(--text-soft)', fontWeight: teLaat ? 700 : 400 }}>
-          {teLaat ? 'Te laat · ' : ''}Vervalt {vervalDatum.toLocaleDateString('nl-NL')}
-        </div>
+        {!isCredit && !vervallen && (
+          <div style={{ fontSize: '.8rem', marginTop: 4, color: teLaat ? 'var(--red)' : 'var(--text-soft)', fontWeight: teLaat ? 700 : 400 }}>
+            {teLaat ? 'Te laat · ' : ''}Vervalt {vervalDatum.toLocaleDateString('nl-NL')}
+          </div>
+        )}
+        {!heeftNummer && (
+          <div className="zk-uitleg">Concept: nog geen factuurnummer. Het nummer komt bij versturen of opslaan met een bedrag.</div>
+        )}
 
         <hr className="zk-scheiding" />
         <div className="zk-label" style={{ marginBottom: 6 }}>Status</div>
-        <div className="seg" role="group" aria-label="Status">
-          {STATUSES.map(s => (
-            <button key={s} type="button" className="seg-knop" onClick={() => updateStatus(s)}
-              disabled={factuur.status === s} aria-pressed={factuur.status === s}>
-              {STATUS_LABELS[s]}
-            </button>
-          ))}
-        </div>
+        {statusVast ? (
+          <div style={{ fontSize: '.84rem', fontWeight: 700 }}>
+            {vervallen ? 'Vervallen' : factuur.status === 'betaald' ? 'Afgerond' : STATUS_LABELS[factuur.status] ?? factuur.status}
+          </div>
+        ) : (
+          <div className="seg" role="group" aria-label="Status">
+            {STATUSES.map(s => (
+              <button key={s} type="button" className="seg-knop" onClick={() => updateStatus(s)}
+                disabled={factuur.status === s} aria-pressed={factuur.status === s}>
+                {STATUS_LABELS[s]}
+              </button>
+            ))}
+          </div>
+        )}
 
-        <hr className="zk-scheiding" />
-        <div className="zk-knoppen">
-          <button type="button" className="btn btn-primary" onClick={versturen} disabled={!factuur.klant_email}>
-            <Icon name="send" size={16} />
-            {factuur.status === 'concept' ? 'Factuur versturen' : 'Opnieuw versturen'}
-          </button>
-        </div>
-        {!factuur.klant_email && <div className="zk-uitleg">De klant heeft geen e-mailadres; deel de factuur via het klantportaal.</div>}
+        {!vervallen && (
+          <>
+            <hr className="zk-scheiding" />
+            <div className="zk-knoppen">
+              <button type="button" className="btn btn-primary" onClick={versturen} disabled={!factuur.klant_email}>
+                <Icon name="send" size={16} />
+                {isCredit ? 'Creditnota mailen' : factuur.status === 'concept' ? 'Factuur versturen' : 'Opnieuw versturen'}
+              </button>
+            </div>
+            {!factuur.klant_email && <div className="zk-uitleg">De klant heeft geen e-mailadres; deel de factuur via het klantportaal.</div>}
+          </>
+        )}
 
         {/* Boekhouding: één compacte regel */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: '.8rem', color: 'var(--text-mute)' }}>
           <Icon name="book" size={14} />
-          {factuur.moneybird_id ? (
+          {vervallen || factuur.is_demo ? (
+            <span>{vervallen ? 'Vervallen: gaat niet naar Moneybird' : 'Test-/demofactuur: gaat niet naar Moneybird'}</span>
+          ) : factuur.moneybird_id ? (
             <>
               <span style={{ flex: 1 }}>In Moneybird</span>
               {factuur.moneybird_url && <a href={factuur.moneybird_url} target="_blank" rel="noopener noreferrer" className="vd-meer">Openen</a>}
@@ -127,14 +198,21 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
             </>
           ) : !mbConfigured ? (
             <span>Moneybird is niet gekoppeld</span>
+          ) : !heeftNummer || factuur.status === 'concept' ? (
+            <span>Concept: gaat naar Moneybird zodra hij definitief is</span>
           ) : (
             <>
-              <span style={{ flex: 1 }}>Nog niet in Moneybird</span>
+              <span style={{ flex: 1, color: factuur.moneybird_sync_fout ? 'var(--red)' : undefined }} title={factuur.moneybird_sync_fout ?? undefined}>
+                {factuur.moneybird_sync_fout ? 'Niet in Moneybird (sync mislukt)' : 'Nog niet in Moneybird'}
+              </span>
               <button type="button" className="vd-meer" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, font: 'inherit', fontWeight: 600 }}
-                onClick={syncMoneybird}>Verwerken</button>
+                onClick={syncMoneybird}>Opnieuw</button>
             </>
           )}
         </div>
+        {factuur.moneybird_id && factuur.status === 'betaald' && !factuur.moneybird_betaling_op && factuur.betaald_via && factuur.betaald_via !== 'creditnota' && (
+          <div className="zk-uitleg">Betaling staat nog niet in Moneybird; de nachtelijke sync probeert het opnieuw.</div>
+        )}
       </section>
 
       {/* Betalen: Rabo-betaallink en eventueel een oude Tikkie */}
@@ -151,14 +229,32 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
 
       <PortaalLink factuur={factuur} factuurId={factuurId} bedrag={totalen.inclBtw} />
 
-      {/* 50/50 betaalplan en verwijderen: minder vaak nodig, daarom inklapbaar */}
-      <details className="zk zk-meer" open={planOpen}>
-        <summary>{planOpen ? '50/50 betaalplan' : 'Meer opties'}</summary>
-        <Betaalplan5050 factuurId={factuurId} factuur={factuur} />
-        <button type="button" className="btn btn-danger-outline btn-sm" onClick={deleteFactuur} style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}>
-          <Icon name="trash" size={16} />
-          Factuur verwijderen
-        </button>
+      {/* 50/50 betaalplan, crediteren, vervallen en verwijderen: minder vaak nodig, daarom inklapbaar */}
+      <details className="zk zk-meer" open={planOpen && !isCredit}>
+        <summary>{planOpen && !isCredit ? '50/50 betaalplan' : 'Meer opties'}</summary>
+        {!isCredit && <Betaalplan5050 factuurId={factuurId} factuur={factuur} />}
+        {magCrediteren && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={crediteren} style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}>
+            <Icon name="refresh" size={16} />
+            Crediteren
+          </button>
+        )}
+        {magVervallen && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={zetVervallen} style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>
+            <Icon name="x" size={16} />
+            Op vervallen zetten
+          </button>
+        )}
+        {magVerwijderen ? (
+          <button type="button" className="btn btn-danger-outline btn-sm" onClick={deleteFactuur} style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}>
+            <Icon name="trash" size={16} />
+            Concept verwijderen
+          </button>
+        ) : !vervallen && !isCredit && (
+          <div className="zk-uitleg" style={{ marginTop: 10 }}>
+            Een definitieve factuur kan niet verwijderd worden — crediteer hem{magVervallen ? ' of zet hem op vervallen' : ''}.
+          </div>
+        )}
       </details>
     </div>
   )
@@ -173,9 +269,10 @@ function Betaalplan5050({ factuurId, factuur }: { factuurId: number; factuur: an
   const gekoppeld = factuur.gekoppelde_factuur as { id: number; factuurnummer: string; status: string } | null
   const oudeStijl = !gesplitst && !!factuur.betaling_50_50
   // Splitsen/terugdraaien kan zolang de factuur niet in Moneybird staat en niet betaald is
-  const blokkade = factuur.moneybird_id ? 'staat al in Moneybird' : (factuur.status === 'betaald' || factuur.tikkie_betaald_op) ? 'is al betaald' : null
+  const blokkade = factuur.moneybird_id ? 'staat al in Moneybird' : (factuur.status === 'betaald' || factuur.tikkie_betaald_op) ? 'is al betaald'
+    : factuur.status !== 'concept' ? 'is al verstuurd (crediteer hem en maak een nieuwe factuur)' : null
   // Terugdraaien kan ook niet als de ándere helft al betaald is (de server weigert het dan ook)
-  const andereBetaald = gesplitst && gekoppeld?.status === 'betaald'
+  const andereBetaald = gesplitst && !!gekoppeld && gekoppeld.status !== 'concept'
 
   async function wissel() {
     const vraag = gesplitst
@@ -207,12 +304,12 @@ function Betaalplan5050({ factuurId, factuur }: { factuurId: number; factuur: an
       </div>
       {gekoppeld && (
         <a href={`/facturen/${gekoppeld.id}`} style={{ display: 'inline-block', marginTop: 8, fontSize: 12, color: 'var(--tint-blue)', fontWeight: 700 }}>
-          {soort === 'voorschot' ? 'Eindfactuur' : 'Voorschotfactuur'} {gekoppeld.factuurnummer} →
+          {soort === 'voorschot' ? 'Eindfactuur' : 'Voorschotfactuur'} {gekoppeld.factuurnummer ?? '(concept)'} →
         </a>
       )}
       {andereBetaald && !blokkade && gekoppeld && (
         <div style={{ fontSize: 11, color: 'var(--text-mute)', marginTop: 8, lineHeight: 1.5 }}>
-          Terugdraaien kan niet meer: factuur {gekoppeld.factuurnummer} is al betaald.
+          Terugdraaien kan niet meer: factuur {gekoppeld.factuurnummer ?? 'Concept'} is al {gekoppeld.status === 'betaald' ? 'betaald' : 'verstuurd'}.
         </div>
       )}
       {!oudeStijl && !blokkade && !andereBetaald && (
@@ -230,7 +327,7 @@ function PortaalLink({ factuur, factuurId, bedrag }: { factuur: any; factuurId: 
   const [bezig, setBezig] = useState(false)
   const [gekopieerd, setGekopieerd] = useState(false)
   // Conceptfacturen zijn niet zichtbaar in het portaal; dan landt de klant op het overzicht
-  const isConcept = factuur.status === 'concept'
+  const isConcept = factuur.status === 'concept' || factuur.status === 'vervallen'
 
   async function maakLink() {
     setBezig(true)
@@ -253,7 +350,7 @@ function PortaalLink({ factuur, factuurId, bedrag }: { factuur: any; factuurId: 
   }
 
   const voornaam = (factuur.klant_naam ?? '').split(' ')[0]
-  const tekst = `Goedendag ${voornaam}, hier is Ozvolt Elektrotechniek. Via deze link kunt u factuur ${factuur.factuurnummer} (${formatEuro(bedrag)}) bekijken en direct betalen: ${link}`
+  const tekst = `Goedendag ${voornaam}, hier is Ozvolt Elektrotechniek. Via deze link kunt u factuur ${factuur.factuurnummer ?? ''} (${formatEuro(bedrag)}) bekijken en direct betalen: ${link}`
   const tel = (factuur.klant_tel ?? '').replace(/[^0-9+]/g, '')
   const waNum = tel.startsWith('0') ? '31' + tel.slice(1) : tel.replace(/^\+/, '')
 

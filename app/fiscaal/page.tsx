@@ -9,6 +9,7 @@ import { haalProfiel } from '@/lib/fiscaal/profiel'
 import { maakAdvies, type Signaal } from '@/lib/fiscaal/analyse'
 import ProfielForm from './ProfielForm'
 import SubTabs, { CIJFERS_TABS } from '@/components/SubTabs'
+import { kwartaalControle, type KwartaalRij } from '@/lib/boekhouding-controle'
 
 export const metadata: Metadata = { title: 'Fiscaal' }
 
@@ -51,6 +52,17 @@ export default async function FiscaalPage({ searchParams }: { searchParams: { ja
     }
   }
 
+  // Kwartaalcontrole vóór de btw-aangifte: omzet en btw in het CRM tegen Moneybird
+  let kwartalen: KwartaalRij[] | null = null
+  let kwartaalFout: string | null = null
+  if (gekoppeld) {
+    try {
+      kwartalen = await kwartaalControle(jaar)
+    } catch (err) {
+      kwartaalFout = err instanceof Error ? err.message : String(err)
+    }
+  }
+
   const a = cijfers ? maakAdvies(cijfers, profiel) : null
   const t = a?.tarieven
 
@@ -80,6 +92,50 @@ export default async function FiscaalPage({ searchParams }: { searchParams: { ja
         <div className="card" style={{ marginBottom: 16, borderLeft: '4px solid #dc2626' }}>
           <strong>Moneybird-gegevens konden niet worden opgehaald.</strong>
           <div style={{ fontSize: '.84rem', color: 'var(--text-mute)', marginTop: 4 }}>{fout}</div>
+        </div>
+      )}
+
+      {(kwartalen || kwartaalFout) && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="section-label">Kwartaalcontrole btw — CRM tegen Moneybird</div>
+          {kwartaalFout ? (
+            <div style={{ fontSize: '.84rem', color: 'var(--text-mute)' }}>Controle mislukt: {kwartaalFout}</div>
+          ) : (
+            <>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Kwartaal</th>
+                      <th style={{ textAlign: 'right' }}>Omzet CRM</th>
+                      <th style={{ textAlign: 'right' }}>Omzet Moneybird</th>
+                      <th style={{ textAlign: 'right' }}>Btw CRM</th>
+                      <th style={{ textAlign: 'right' }}>Btw Moneybird</th>
+                      <th>Sluit aan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {kwartalen!.map(q => (
+                      <tr key={q.kwartaal}>
+                        <td>Q{q.kwartaal} <span style={{ color: 'var(--text-soft)', fontSize: '.74rem' }}>({q.crm.aantal} / {q.moneybird.aantal})</span></td>
+                        <td className="mono" style={{ textAlign: 'right' }}>{formatEuro(q.crm.omzet)}</td>
+                        <td className="mono" style={{ textAlign: 'right' }}>{formatEuro(q.moneybird.omzet)}</td>
+                        <td className="mono" style={{ textAlign: 'right' }}>{formatEuro(q.crm.btw)}</td>
+                        <td className="mono" style={{ textAlign: 'right' }}>{formatEuro(q.moneybird.btw)}</td>
+                        <td style={{ fontWeight: 700, color: q.sluit ? 'var(--tint-green)' : 'var(--red)' }}>
+                          {q.sluit ? '✓ Ja' : `✗ Verschil ${formatEuro(q.crm.btw - q.moneybird.btw)} btw`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div style={{ fontSize: '.74rem', color: 'var(--text-soft)', marginTop: 8 }}>
+                Omzet ex. btw op factuurdatum; concepten, vervallen en test-/demofacturen tellen niet mee (aantal CRM / Moneybird tussen haakjes).
+                Sluit een kwartaal niet aan, zoek het verschil op het dashboard (“Boekhouding sluit niet aan”) vóór je de btw-aangifte doet.
+              </div>
+            </>
+          )}
         </div>
       )}
 

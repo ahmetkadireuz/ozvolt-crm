@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { getVandaagData, type TeDoenSoort } from '@/lib/dashboard-cache'
 import NieuwKnop from '@/components/NieuwKnop'
 import Icon from '@/components/Icon'
+import { boekhoudKaart } from '@/lib/boekhouding-controle'
+import BoekhoudControleKnop from './BoekhoudControleKnop'
 
 export const metadata: Metadata = { title: 'Vandaag' }
 
@@ -41,7 +43,7 @@ const CHIP: Record<TeDoenSoort, string> = {
 }
 
 export default async function Vandaag() {
-  const { tellers, teDoen, agenda, aanvragen } = await getVandaagData()
+  const [{ tellers, teDoen, agenda, aanvragen }, boekhouding] = await Promise.all([getVandaagData(), boekhoudKaart()])
   const nu = new Date()
   const datum = nu.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ })
   const datumKop = datum.charAt(0).toUpperCase() + datum.slice(1)
@@ -71,6 +73,38 @@ export default async function Vandaag() {
           </Link>
         ))}
       </section>
+
+      {boekhouding && (boekhouding.aantal > 0 || boekhouding.fout) && (
+        <section aria-labelledby="boekhouding-kop" className="vd-kaart" style={{ marginBottom: 16, borderLeft: '4px solid var(--red)' }}>
+          <div className="vd-kaart-kopregel">
+            <h2 id="boekhouding-kop" className="vd-kaart-kop">Boekhouding sluit niet aan</h2>
+            <BoekhoudControleKnop />
+          </div>
+          <p className="vd-actie-uitleg" style={{ margin: '0 0 8px' }}>
+            {boekhouding.aantal > 0
+              ? `${boekhouding.aantal} ${boekhouding.aantal === 1 ? 'verschil' : 'verschillen'} tussen het CRM en Moneybird. Los dit op vóór de btw-aangifte.`
+              : 'De controle met Moneybird is mislukt.'}
+            {boekhouding.gecontroleerdOp && ` Laatst gecontroleerd ${geleden(boekhouding.gecontroleerdOp)}.`}
+            {boekhouding.fout && ` Fout: ${boekhouding.fout}`}
+          </p>
+          <ul className="vd-lijst">
+            {boekhouding.items.slice(0, 12).map((i, n) => (
+              <li key={`${i.soort}-${i.id ?? i.moneybirdId}-${n}`} className="vd-actie">
+                <span className={`vd-chip ${i.soort === 'niet_in_moneybird' || i.soort === 'alleen_in_moneybird' ? 'chip-rood' : 'chip-amber'}`}>
+                  {i.soort === 'niet_in_moneybird' ? 'Ontbreekt' : i.soort === 'alleen_in_moneybird' ? 'Alleen MB' : i.soort === 'bedrag' ? 'Bedrag' : i.soort === 'status' ? 'Status' : 'Koppeling'}
+                </span>
+                <div className="vd-actie-tekst"><div className="vd-actie-titel">{i.label}</div></div>
+                {i.id
+                  ? <Link href={`/facturen/${i.id}`} className="vd-actie-knop">Open</Link>
+                  : i.moneybirdId && process.env.MONEYBIRD_ADMIN_ID
+                    ? <a href={`https://moneybird.com/${process.env.MONEYBIRD_ADMIN_ID}/sales_invoices/${i.moneybirdId}`} target="_blank" rel="noopener noreferrer" className="vd-actie-knop">Moneybird</a>
+                    : null}
+              </li>
+            ))}
+          </ul>
+          {boekhouding.items.length > 12 && <p className="vd-actie-uitleg">…en nog {boekhouding.items.length - 12}. Zie ook <Link href="/fiscaal">Fiscaal</Link>.</p>}
+        </section>
+      )}
 
       <div className="vd-kolommen">
         <section id="te-doen" aria-labelledby="te-doen-kop" className="vd-kaart vd-te-doen">

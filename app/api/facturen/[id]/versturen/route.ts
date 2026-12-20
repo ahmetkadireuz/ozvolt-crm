@@ -3,12 +3,13 @@ import { sql, berekenTotalen, formatEuro } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { sendMail, factuurMailHtml } from '@/lib/mail'
 import { genereerFactuurPDF } from '@/lib/pdf-factuur'
-import { zorgVoorMoneybirdFactuur } from '@/lib/moneybird-sync'
+import { syncNaarMoneybird } from '@/lib/moneybird-sync'
+import { maakDefinitief } from '@/lib/factuur-definitief'
+import { logFactuur } from '@/lib/facturen'
 import { idealAan } from '@/lib/betalen'
 import { ensureTikkieKolommen, tikkieLinkVoorKlant } from '@/lib/tikkie'
 import { betaalProvider } from '@/lib/betalen'
 import { raboBetaalLink } from '@/lib/betaalpogingen'
-import { zetEindfactuurMeeOpen } from '@/lib/facturen'
 import { haalKlantBlok } from '@/lib/klant-gegevens'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -16,17 +17,29 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params
   const factuurId = parseInt(id)
 
-  const rows = await sql`
+  const haal = () => sql`
     SELECT f.*, kt.naam AS klant_naam, kt.email AS klant_email,
            kt.telefoon AS klant_telefoon, kt.locatie AS klant_adres,
            kt.type AS klant_type
     FROM facturen f JOIN klanten kt ON kt.id = f.klant_id
     WHERE f.id = ${factuurId}
   `
-  const factuur = rows[0]
-  if (!factuur) return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
-  if (factuur.is_demo) return NextResponse.json({ error: 'Demo-factuur: deze wordt nooit verstuurd' }, { status: 400 })
-  if (!factuur.klant_email) return NextResponse.json({ error: 'Geen e-mailadres' }, { status: 400 })
+  const vooraf = (await haal())[0]
+  if (!vooraf) return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
+  if (vooraf.is_demo) return NextResponse.json({ error: 'Demo-factuur: deze wordt nooit verstuurd' }, { status: 400 })
+  if (!vooraf.klant_email) return NextResponse.json({ error: 'Geen e-mailadres' }, { status: 400 })
+  if (vooraf.status === 'vervallen') return NextResponse.json({ error: 'Deze factuur is vervallen en kan niet verstuurd worden' }, { status: 409 })
+
+  // Definitief maken: nummer uit de reeks, status verstuurd, eindfactuur (50/50) mee.
+  // Moneybird pas na het mailen (een sync-fout blokkeert het versturen nooit).
+  const definitief = await maakDefinitief(factuurId, {
+    status: vooraf.status === 'concept' ? 'verstuurd' : undefined, sync: false, reden: 'versturen',
+  })
+  const factuur = (await haal())[0]
+  const isCredit = factuur.soort === 'credit'
+  const origineel = isCredit && factuur.gecrediteerd_factuur_id
+    ? (await sql`SELECT factuurnummer FROM facturen WHERE id = ${factuur.gecrediteerd_factuur_id}`)[0]?.factuurnummer ?? null
+    : null
 
   const regels = Array.isArray(factuur.regels) ? factuur.regels : []
   const totalen = berekenTotalen(regels, 0, factuur.btw_pct)
@@ -34,18 +47,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   vervalDatum.setDate(vervalDatum.getDate() + (factuur.betalingstermijn ?? 14))
 
   // iDEAL-link alleen meesturen als iDEAL aanstaat; standaard betaalt de klant direct via overschrijving
-  const betaalUrl: string | null = idealAan() ? (factuur.betaal_url ?? null) : null
-
-  await sql`UPDATE facturen SET status = 'verstuurd', bijgewerkt_op = NOW() WHERE id = ${factuurId}`
-  // 50/50: met de voorschotfactuur wordt ook de eindfactuur zichtbaar en te betalen in het klantportaal
-  await zetEindfactuurMeeOpen(factuurId)
+  const betaalUrl: string | null = idealAan() && !isCredit ? (factuur.betaal_url ?? null) : null
 
   // Betaallink voor déze (deel)factuur: Rabo-link, of (overschrijving) alleen een al bestaande Tikkie
   let tikkieUrl: string | null = null
   let tikkieFout: string | null = null
   const oudeStijl5050 = !!factuur.betaling_50_50 && (factuur.soort ?? 'normaal') === 'normaal'
   const rabo = betaalProvider() === 'rabo'
-  if (rabo && !oudeStijl5050 && totalen.inclBtw > 0) {
+  if (rabo && !oudeStijl5050 && totalen.inclBtw > 0 && factuur.status !== 'betaald') {
     // Rabo: vaste eigen betaallink; de Rabo-order komt pas bij "Betalen" (voor het actuele bedrag)
     try {
       const vers = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]
@@ -55,7 +64,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       tikkieFout = err instanceof Error ? err.message : String(err)
       console.error('[betaallink bij versturen]', tikkieFout)
     }
-  } else if (!rabo && !oudeStijl5050 && totalen.inclBtw > 0) {
+  } else if (!rabo && !oudeStijl5050 && totalen.inclBtw > 0 && factuur.status !== 'betaald') {
     // Overschrijving: geen nieuwe Tikkie; alleen een al bestaande geldige Tikkie gaat nog mee
     await ensureTikkieKolommen()
     tikkieUrl = tikkieLinkVoorKlant({ ...factuur, status: 'verstuurd' })
@@ -80,7 +89,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       regels,
       btwPct: Number(factuur.btw_pct ?? 21),
       notities: factuur.notities,
-      status: 'verstuurd',
+      status: factuur.status === 'betaald' && !isCredit ? 'betaald' : 'verstuurd',
+      creditBij: origineel,
       betaalUrl,
       tikkieUrl,
       betaalSoort: rabo ? 'rabo' : 'tikkie',
@@ -92,7 +102,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     await sendMail({
       to: factuur.klant_email,
-      subject: `Betaalnota ${factuur.factuurnummer} — Ozvolt Elektrotechniek`,
+      subject: isCredit
+        ? `Creditnota ${factuur.factuurnummer} bij factuur ${origineel ?? ''} — Ozvolt Elektrotechniek`
+        : `Betaalnota ${factuur.factuurnummer} — Ozvolt Elektrotechniek`,
       html: factuurMailHtml({
         klantNaam: factuur.klant_naam,
         factuurNr: factuur.factuurnummer,
@@ -103,27 +115,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         betaalUrl: betaalUrl ?? undefined,
         tikkieUrl: tikkieUrl ?? undefined,
         betaalSoort: rabo ? 'rabo' : 'tikkie',
+        creditBij: origineel,
       }),
       attachments: pdfBuffer
         ? [{ filename: `${factuur.factuurnummer}.pdf`, content: pdfBuffer, contentType: 'application/pdf' }]
         : undefined,
     })
   } catch (err) {
+    // Mail mislukt: de factuur is wél definitief (nummer ligt vast) en gaat toch naar Moneybird
+    await syncNaarMoneybird(factuurId)
+    for (const eindId of definitief.meegeopend) await syncNaarMoneybird(eindId)
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }
 
-  // Stap 2: automatisch syncen naar Moneybird zodat bankbetalingen (ABN AMRO) straks
-  // gematcht kunnen worden. Niet-blokkerend: factuur in CRM staat al op verstuurd.
-  let moneybirdResultaat: { synced: boolean; error?: string; moneybird_id?: string } = { synced: false }
-  if (process.env.MONEYBIRD_API_TOKEN && process.env.MONEYBIRD_ADMIN_ID) {
-    try {
-      const mb = await zorgVoorMoneybirdFactuur(factuurId)
-      moneybirdResultaat = { synced: true, moneybird_id: mb.moneybirdId }
-    } catch (err) {
-      console.error('[moneybird auto-sync na versturen]', err)
-      moneybirdResultaat = { synced: false, error: err instanceof Error ? err.message : String(err) }
-    }
-  }
+  await logFactuur(factuurId, 'versturen', { nieuw: factuur.klant_email })
+
+  // Moneybird (idempotent: staat hij er al, dan geen tweede). Niet-blokkerend; een fout wordt gemeld.
+  const moneybirdResultaat = await syncNaarMoneybird(factuurId)
+  for (const eindId of definitief.meegeopend) await syncNaarMoneybird(eindId)
 
   return NextResponse.json({ ok: true, moneybird: moneybirdResultaat, tikkie: { url: tikkieUrl, fout: tikkieFout } })
 }

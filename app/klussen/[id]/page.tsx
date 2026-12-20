@@ -37,7 +37,7 @@ const STATUS_LABELS: Record<string, string> = {
 const offerteNr = (n: number) => `OZVT-${String(n).padStart(4, '0')}`
 const datumKort = (d: string | Date) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })
 const regelsVan = (v: unknown): any[] => (Array.isArray(v) ? v : [])
-const soortFactuur = (f: any) => (f.soort === 'voorschot' ? 'Voorschot 50%' : f.soort === 'eind' ? 'Eindfactuur' : 'Factuur')
+const soortFactuur = (f: any) => (f.soort === 'voorschot' ? 'Voorschot 50%' : f.soort === 'eind' ? 'Eindfactuur' : f.soort === 'credit' ? 'Creditnota' : 'Factuur')
 
 export default async function KlusDetailPage({
   params,
@@ -149,7 +149,7 @@ export default async function KlusDetailPage({
     if (o.sent_at) tijdlijn.push({ op: new Date(o.sent_at).toISOString(), tekst: `Offerte ${offerteNr(o.offertenummer)} verstuurd` })
     if (o.accepted_at) tijdlijn.push({ op: new Date(o.accepted_at).toISOString(), tekst: `Offerte ${offerteNr(o.offertenummer)} getekend` })
   }
-  for (const f of facturen) tijdlijn.push({ op: new Date(f.factuurdatum).toISOString(), tekst: `${soortFactuur(f)} ${f.factuurnummer} gemaakt` })
+  for (const f of facturen) tijdlijn.push({ op: new Date(f.factuurdatum).toISOString(), tekst: `${soortFactuur(f)} ${f.factuurnummer ?? '(concept)'} gemaakt` })
   for (const [k, op] of Object.entries(dossier.stappen)) {
     const s = STAPPEN.find(x => x.sleutel === k)
     if (s && op) tijdlijn.push({ op: String(op), tekst: `${s.label} afgevinkt` })
@@ -332,7 +332,7 @@ export default async function KlusDetailPage({
                   <Link key={f.id} href={`/facturen/${f.id}`} className="zk-link">
                     <span>
                       <strong>{soortFactuur(f)}</strong>
-                      <span style={{ display: 'block', fontSize: '.74rem', color: 'var(--text-soft)' }}>{f.factuurnummer} · {formatEuro(berekenTotalen(regelsVan(f.regels), 0, Number(f.btw_pct ?? 21)).inclBtw)}</span>
+                      <span style={{ display: 'block', fontSize: '.74rem', color: 'var(--text-soft)' }}>{f.factuurnummer ?? 'Concept'} · {formatEuro(berekenTotalen(regelsVan(f.regels), 0, Number(f.btw_pct ?? 21)).inclBtw)}</span>
                     </span>
                     <StatusBadge status={f.status} />
                   </Link>

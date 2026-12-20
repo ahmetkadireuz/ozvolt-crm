@@ -28,11 +28,16 @@ export default function FacturenTable({ facturen }: { facturen: any[] }) {
     )
   }, [facturen, zoek])
 
+  // Alleen een concept zonder nummer mag weg; een definitieve factuur crediteer je of zet je op vervallen
+  const magWeg = (f: any) => f.status === 'concept' && !f.factuurnummer && !f.moneybird_id && !f.tikkie_token
+
   async function verwijder(f: any) {
-    if (!confirm(`Factuur ${f.factuurnummer} van ${f.klant_naam} definitief verwijderen?`)) return
+    if (!confirm(`Concept van ${f.klant_naam} verwijderen?`)) return
     setBusy(true)
-    await fetch(`/api/facturen/${f.id}`, { method: 'DELETE' })
+    const res = await fetch(`/api/facturen/${f.id}`, { method: 'DELETE' })
+    const data = await res.json().catch(() => ({}))
     setBusy(false)
+    if (!res.ok) alert(data?.error ?? 'Verwijderen mislukt')
     router.refresh()
   }
 
@@ -70,7 +75,7 @@ export default function FacturenTable({ facturen }: { facturen: any[] }) {
                     const totalen = berekenTotalen(f.regels ?? [], 0, f.btw_pct)
                     const vervalDatum = new Date(f.factuurdatum)
                     vervalDatum.setDate(vervalDatum.getDate() + (f.betalingstermijn ?? 14))
-                    const teLaat = f.status === 'verstuurd' && vervalDatum < new Date()
+                    const teLaat = f.status === 'verstuurd' && f.soort !== 'credit' && vervalDatum < new Date()
                     return (
                       <tr key={f.id} style={{ cursor: 'pointer' }} onClick={() => router.push(`/facturen/${f.id}`)}>
                         <td style={{ fontWeight: 700, color: 'var(--navy)' }}>{f.klant_naam}</td>
@@ -78,8 +83,9 @@ export default function FacturenTable({ facturen }: { facturen: any[] }) {
                           {f.klus_type_werk || (Array.isArray(f.regels) && f.regels[0]?.omschrijving) || '—'}
                           {f.soort === 'voorschot' && <span className="vd-chip chip-blauw" style={{ marginLeft: 6 }}>voorschot</span>}
                           {f.soort === 'eind' && <span className="vd-chip chip-blauw" style={{ marginLeft: 6 }}>eind</span>}
+                          {f.soort === 'credit' && <span className="vd-chip chip-amber" style={{ marginLeft: 6 }}>creditnota</span>}
                         </td>
-                        <td className="mono" style={{ color: 'var(--text-soft)', fontSize: '.78rem' }}>{f.factuurnummer}</td>
+                        <td className="mono" style={{ color: 'var(--text-soft)', fontSize: '.78rem' }}>{f.factuurnummer ?? <em>Concept</em>}</td>
                         <td className="mono" style={{ color: 'var(--text-mute)', fontSize: '.78rem' }}>{datumNL(f.factuurdatum)}</td>
                         <td className="mono" style={{ fontSize: '.78rem', color: teLaat ? 'var(--red)' : 'var(--text-mute)', fontWeight: teLaat ? 700 : 400 }}>
                           {datumNL(vervalDatum)}
@@ -88,9 +94,11 @@ export default function FacturenTable({ facturen }: { facturen: any[] }) {
                         <td><StatusBadge status={teLaat ? 'te_laat' : f.status} /></td>
                         <td onClick={e => e.stopPropagation()}>
                           <div className="row-actions">
-                            <button className="btn-row-del" title="Verwijderen" disabled={busy} onClick={() => verwijder(f)}>
-                              <Icon name="trash" size={15} />
-                            </button>
+                            {magWeg(f) && (
+                              <button className="btn-row-del" title="Concept verwijderen" disabled={busy} onClick={() => verwijder(f)}>
+                                <Icon name="trash" size={15} />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -107,14 +115,14 @@ export default function FacturenTable({ facturen }: { facturen: any[] }) {
               const totalen = berekenTotalen(f.regels ?? [], 0, f.btw_pct)
               const vervalDatum = new Date(f.factuurdatum)
               vervalDatum.setDate(vervalDatum.getDate() + (f.betalingstermijn ?? 14))
-              const teLaat = f.status === 'verstuurd' && vervalDatum < new Date()
+              const teLaat = f.status === 'verstuurd' && f.soort !== 'credit' && vervalDatum < new Date()
               return (
                 <div key={f.id} className="klus-card" onClick={() => router.push(`/facturen/${f.id}`)}>
                   <div className="klus-card-top">
                     <div style={{ minWidth: 0 }}>
                       <div className="klus-card-naam">{f.klant_naam}</div>
                       <div className="klus-card-meta">
-                        {f.factuurnummer} · <span style={{ color: teLaat ? 'var(--red)' : undefined, fontWeight: teLaat ? 700 : undefined }}>vervalt {datumNL(vervalDatum)}</span>
+                        {f.factuurnummer ?? 'Concept'}{f.soort === 'credit' ? ' (creditnota)' : ''} · <span style={{ color: teLaat ? 'var(--red)' : undefined, fontWeight: teLaat ? 700 : undefined }}>vervalt {datumNL(vervalDatum)}</span>
                       </div>
                     </div>
                     <div className="klus-card-side">

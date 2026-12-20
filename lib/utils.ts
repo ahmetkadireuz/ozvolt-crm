@@ -30,7 +30,8 @@ export function termijnCorrectie(basisEx: number, btwPct: number, bedrag: number
 
 export function berekenTotalen(regels: RegelItem[], kortingBedrag: number, btwPct: number) {
   const subtotaal = regels.reduce((s, r) => s + Number(r.aantal) * Number(r.prijs), 0)
-  const korting = Math.min(Number(kortingBedrag), subtotaal)
+  // Korting nooit meer dan het subtotaal; bij een creditnota (negatief subtotaal) geen korting
+  const korting = Math.max(0, Math.min(Number(kortingBedrag) || 0, subtotaal))
   const naTotaal = subtotaal - korting
   const btw = naTotaal * (Number(btwPct) / 100)
   const inclBtw = naTotaal + btw

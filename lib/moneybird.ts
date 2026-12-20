@@ -231,16 +231,73 @@ export async function mbHaalFactuur(mbFactuurId: string) {
   return mbFetch(`/sales_invoices/${mbFactuurId}`)
 }
 
+/**
+ * Registreert een betaling op een verkoopfactuur in Moneybird (datum + bedrag).
+ * Huidige API: POST /sales_invoices/{id}/payments; valt terug op het oudere
+ * PATCH /sales_invoices/{id}/register_payment als dat eerste pad niet bestaat.
+ */
 export async function mbMarkeerBetaald(mbFactuurId: string, bedrag: number, datum?: string) {
-  return mbFetch(`/sales_invoices/${mbFactuurId}/register_payment`, {
+  const payment = {
+    payment_date: datum ?? new Date().toISOString().slice(0, 10),
+    price: bedrag.toFixed(2),
+  }
+  try {
+    return await mbFetch(`/sales_invoices/${mbFactuurId}/payments`, { method: 'POST', body: JSON.stringify({ payment }) })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    if (!/ 404| 405|niet gevonden/.test(msg)) throw err
+    return mbFetch(`/sales_invoices/${mbFactuurId}/register_payment`, { method: 'PATCH', body: JSON.stringify({ payment }) })
+  }
+}
+
+/**
+ * Zoekt een verkoopfactuur in Moneybird op reference (= het CRM-factuurnummer), ook concepten.
+ * Exacte vergelijking aan onze kant; gezocht wordt in het jaar van de factuurdatum en het lopende jaar.
+ * Zo maakt een tweede sync nooit een tweede Moneybird-factuur.
+ */
+export async function mbZoekFactuurOpReferentie(referentie: string, factuurdatum?: string | Date | null): Promise<any | null> {
+  const ref = String(referentie ?? '').trim()
+  if (!ref) return null
+  const jaren = new Set<number>([new Date().getFullYear()])
+  if (factuurdatum) {
+    const j = new Date(factuurdatum).getFullYear()
+    if (Number.isFinite(j)) { jaren.add(j); jaren.add(j + 1) }
+  }
+  for (const jaar of Array.from(jaren).sort()) {
+    const lijst = await mbLijst<any>(`/sales_invoices?filter=state:all,period:${jaar}0101..${jaar}1231`, 10)
+    const hit = lijst.filter(f => String(f?.reference ?? '').trim() === ref)
+    if (hit.length > 0) {
+      // Meerdere (oude dubbele): de niet-concept met het laagste id, anders de eerste
+      hit.sort((a, b) => Number(a.state === 'draft') - Number(b.state === 'draft') || String(a.id).localeCompare(String(b.id)))
+      return hit[0]
+    }
+  }
+  return null
+}
+
+/** Zet de reference (CRM-nummer) en eventueel de notities op een (concept)factuur in Moneybird. */
+export async function mbZetReferentie(mbFactuurId: string, referentie: string, notities?: string | null) {
+  return mbFetch(`/sales_invoices/${mbFactuurId}`, {
     method: 'PATCH',
-    body: JSON.stringify({
-      payment: {
-        payment_date: datum ?? new Date().toISOString().slice(0, 10),
-        price: bedrag.toFixed(2),
-      },
-    }),
+    body: JSON.stringify({ sales_invoice: { reference: referentie, ...(notities != null ? { notes: notities } : {}) } }),
   })
+}
+
+/**
+ * Creditfactuur van een bestaande Moneybird-factuur (gekoppeld aan het origineel).
+ * Geeft de nieuwe (concept)creditfactuur terug, of null als Moneybird dit niet ondersteunt.
+ */
+export async function mbDupliceerAlsCreditfactuur(mbFactuurId: string): Promise<any | null> {
+  for (const method of ['PATCH', 'POST']) {
+    try {
+      const r = await mbFetch(`/sales_invoices/${mbFactuurId}/duplicate_creditinvoice`, { method })
+      if (r?.id) return r
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      if (!/ 404| 405|niet gevonden/.test(msg)) throw err
+    }
+  }
+  return null
 }
 
 // Maakt concept-factuur in Moneybird en geeft de publieke betaallink terug

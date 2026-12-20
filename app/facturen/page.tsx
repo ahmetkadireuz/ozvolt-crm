@@ -16,11 +16,12 @@ const STATUS_TABS = [
   { key: 'verstuurd', label: 'Verstuurd' },
   { key: 'te_laat', label: 'Te laat' },
   { key: 'betaald', label: 'Betaald' },
+  { key: 'vervallen', label: 'Vervallen' },
 ]
 
 export default async function FacturenPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { status = 'alles' } = await searchParams
-  const validStatuses = ['concept','verstuurd','betaald','te_laat']
+  const validStatuses = ['concept','verstuurd','betaald','te_laat','vervallen']
   const filter = validStatuses.includes(status) ? status : null
 
   const facturen = filter
@@ -32,7 +33,7 @@ export default async function FacturenPage({ searchParams }: { searchParams: Pro
   counts.forEach((r: any) => { cm[r.status] = r.n; cm['alles'] = (cm['alles'] || 0) + r.n })
 
   // Tegels: altijd over alle facturen, los van het filter
-  const alle = await sql`SELECT status, factuurdatum, betalingstermijn, regels, btw_pct FROM facturen`
+  const alle = await sql`SELECT status, factuurdatum, betalingstermijn, regels, btw_pct FROM facturen WHERE NOT COALESCE(is_demo, FALSE)`
   const nu = new Date()
   let open = 0, openN = 0, teLaat = 0, teLaatN = 0, betaaldJaar = 0, conceptN = 0
   for (const f of alle as any[]) {

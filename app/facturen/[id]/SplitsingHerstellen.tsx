@@ -19,8 +19,12 @@ export default function SplitsingHerstellen({ factuurId, controle }: { factuurId
   const deelsVast = controle.ongewijzigd.length > 0
   const isHelft = Math.abs(controle.voorschotWordt - controle.voorschotHoort) < 0.005
 
+  const credit = controle.viaCreditnota
+
   async function herstel() {
-    if (!confirm(`Splitsing herstellen?\n\n${samenvatting}.\n\nEen eerder aangemaakte Tikkie voor het oude bedrag wordt niet meer getoond (er komt geen nieuwe Tikkie).`)) return
+    if (!confirm(credit
+      ? `Splitsing herstellen?\n\n${samenvatting}.\n\nFactuur ${credit.nummer} is al verstuurd en wordt niet overschreven: hij wordt gecrediteerd (creditnota) en er komt een nieuwe factuur met het juiste bedrag. Beide gaan naar Moneybird.`
+      : `Splitsing herstellen?\n\n${samenvatting}.\n\nEen eerder aangemaakte Tikkie voor het oude bedrag wordt niet meer getoond (er komt geen nieuwe Tikkie).`)) return
     setBezig(true)
     setFout(null)
     const res = await fetch(`/api/facturen/${factuurId}/50-50`, {
@@ -31,7 +35,8 @@ export default function SplitsingHerstellen({ factuurId, controle }: { factuurId
     const data = await res.json().catch(() => ({}))
     setBezig(false)
     if (!res.ok) { setFout(data?.error ?? 'Herstellen mislukt'); return }
-    router.refresh()
+    if (data?.naar) router.push(`/facturen/${data.naar}`)
+    else router.refresh()
   }
 
   return (
@@ -53,7 +58,7 @@ export default function SplitsingHerstellen({ factuurId, controle }: { factuurId
       )}
       {!controle.blokkade && deelsVast && (
         <div style={{ fontWeight: 400, marginTop: 6 }}>
-          Herstel: {samenvatting}.
+          Herstel: {samenvatting}{credit ? ` — via een creditnota op ${credit.nummer} en een nieuwe factuur` : ''}.
           {!isHelft && <> Dat is niet precies 50% ({formatEuro(controle.voorschotHoort)}), maar zo zijn beide facturen samen weer het volledige bedrag.</>}
         </div>
       )}

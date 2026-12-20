@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { ensureTikkieKolommen } from '@/lib/tikkie'
 import { meldFactuurBetaald } from '@/lib/betaal-melding'
+import { naBetaling } from '@/lib/factuur-definitief'
+import { logFactuur } from '@/lib/facturen'
 
 // Moneybird stuurt webhooks bij betalingen
 // Stel in via Moneybird → Instellingen → Webhooks
@@ -42,8 +44,12 @@ export async function POST(req: NextRequest) {
       if (mbStatus === 'paid') nieuweStatus = 'betaald'
       else if (mbStatus === 'late') nieuweStatus = 'te_laat'
 
+      // Vervallen of al betaald/verrekend in het CRM: niet terugzetten
+      if (factuur.status === 'vervallen' || factuur.status === 'betaald') nieuweStatus = null
       if (nieuweStatus && factuur.status !== nieuweStatus) {
         await sql`UPDATE facturen SET status = ${nieuweStatus} WHERE id = ${factuur.id}`
+        await logFactuur(Number(factuur.id), 'status', { oud: factuur.status, nieuw: nieuweStatus, reden: 'Moneybird-webhook' })
+        if (nieuweStatus === 'betaald') await naBetaling(Number(factuur.id), 'moneybird', mbFactuur.paid_at ?? null)
 
         // Notificatie aanmaken (+ push, max. één per factuur)
         if (nieuweStatus === 'betaald') {
