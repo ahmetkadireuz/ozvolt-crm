@@ -1,6 +1,7 @@
 'use client'
 
 import Icon from '@/components/Icon'
+import { formatDatum } from '@/lib/tijd'
 
 type Rapport = { id: number; titel: string; type: string | null; getekend_op: string | null; aangemaakt_op: string }
 
@@ -52,7 +53,7 @@ export default function ProjectbeheerPaneel({ klusId, rapporten, omzet, kosten }
             {rapporten.map(r => (
               <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--line-soft)', fontSize: '.82rem', flexWrap: 'wrap' }}>
                 <span style={{ flex: '1 1 200px', fontWeight: 600, color: 'var(--text)' }}>{r.titel}</span>
-                <span className="mono" style={{ color: 'var(--text-soft)', flexShrink: 0 }}>{new Date(r.aangemaakt_op).toLocaleDateString('nl-NL')}</span>
+                <span className="mono" style={{ color: 'var(--text-soft)', flexShrink: 0 }}>{formatDatum(r.aangemaakt_op)}</span>
                 {r.getekend_op ? (
                   <span style={{ flexShrink: 0, fontSize: '.7rem', fontWeight: 800, padding: '3px 9px', borderRadius: 99, background: 'rgba(45,138,78,.12)', color: 'var(--tint-green)' }}>✓ Getekend</span>
                 ) : (

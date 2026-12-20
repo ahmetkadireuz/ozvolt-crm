@@ -13,6 +13,7 @@ import { demoKlantStatus } from '@/lib/demo'
 import { tikkieAan, tikkieOmgeving, ensureTikkieKolommen } from '@/lib/tikkie'
 import Icon from '@/components/Icon'
 import SubTabs, { CIJFERS_TABS } from '@/components/SubTabs'
+import { formatDatum } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Boekhouding' }
 
@@ -196,7 +197,7 @@ export default async function BoekhoudingPage() {
                   <div className="mono" style={{ fontWeight: 700, color: 'var(--tint-green)' }}>{formatEuro(inclBtw(f))}</div>
                   {f.bijgewerkt_op && (
                     <div style={{ fontSize: '.72rem', color: 'var(--text-soft)' }}>
-                      {new Date(f.bijgewerkt_op).toLocaleDateString('nl-NL')}
+                      {formatDatum(f.bijgewerkt_op)}
                     </div>
                   )}
                 </div>

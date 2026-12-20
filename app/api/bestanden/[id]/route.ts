@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
  *  3. klantsessie: alleen bestanden voor díe klant (opleverrapport, groenverklaring,
  *     offertebijlage/-foto van zijn eigen offerte) en algemene productfoto's — nooit dossierfoto's.
  * Geen toegang of onbekend id: altijd 404 (we verraden niet of een bestand bestaat).
- * Deze route staat in middleware als publiek pad; de controle gebeurt hier.
+ * Deze route staat in proxy.ts als publiek pad; de controle gebeurt hier.
  */
 
 const NIET_GEVONDEN = () => new NextResponse('Niet gevonden', {

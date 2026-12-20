@@ -9,12 +9,14 @@ import OpenbarePagina from '@/components/OpenbarePagina'
 import { betaalProvider, betaalQrSvg, ibanAanwezig, ibanLeesbaar, BEDRIJF } from '@/lib/betalen'
 import { factuurBedragCenten } from '@/lib/tikkie'
 import { ensureBetaalpogingen, nietTeBetalen, pogingStatusVoorFactuur, verwerkTerugkeer } from '@/lib/betaalpogingen'
+import { formatDatumLang } from '@/lib/tijd'
 
 export const metadata: Metadata = {
   title: { absolute: 'Factuur betalen — Ozvolt Elektrotechniek' },
   robots: { index: false, follow: false },
   manifest: null,
   appleWebApp: null,
+  other: { 'apple-mobile-web-app-capable': '' }, // leeg = geen tag (root-layout zet hem voor de CRM-app)
 }
 
 const CSS = `
@@ -69,7 +71,7 @@ export default async function BetaalPagina({
   const titel = f.soort === 'voorschot' ? 'Voorschotfactuur' : f.soort === 'eind' ? 'Eindfactuur' : 'Factuur'
   const verval = new Date(f.factuurdatum)
   verval.setDate(verval.getDate() + (Number(f.betalingstermijn) || 14))
-  const datum = (d: Date) => d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Amsterdam' })
+  const datum = (d: Date) => formatDatumLang(d)
 
   return (
     <OpenbarePagina titel={`${titel} ${f.factuurnummer}`} metVersie={false}>

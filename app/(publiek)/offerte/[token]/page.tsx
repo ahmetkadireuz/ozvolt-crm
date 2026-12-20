@@ -14,6 +14,7 @@ import { offerteFonts } from '@/lib/offerte-fonts'
 import { batterijVoorWeergave } from '@/lib/thuisbatterij-server'
 import { laadpaalVoorWeergave } from '@/lib/laadpaal-server'
 import { tekenBestandUrlsVoorKlant } from '@/lib/bestanden'
+import { formatDatumTijd } from '@/lib/tijd'
 
 const SITE = 'https://portaal.ozvoltelektro.nl'
 const PAGINA_CSS = `
@@ -36,6 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
     robots: { index: false, follow: false },
     manifest: null,
     appleWebApp: null,
+    other: { 'apple-mobile-web-app-capable': '' }, // leeg = geen tag (root-layout zet hem voor de CRM-app)
     openGraph: {
       type: 'website',
       siteName: 'Ozvolt Elektrotechniek',
@@ -89,7 +91,7 @@ export default async function OffertePage({ params }: { params: Promise<{ token:
               token={token}
               isGeaccepteerd={!!o.accepted_at || o.status === 'geaccepteerd'}
               acceptedName={o.accepted_name}
-              acceptedAt={o.accepted_at ? new Date(o.accepted_at).toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam' }) : null}
+              acceptedAt={o.accepted_at ? formatDatumTijd(o.accepted_at) : null}
               klantEmail={o.klant_email ?? ''}
               totaal={formatEuro(totalen.inclBtw)}
               btwPct={Number(o.btw_pct ?? 21)}

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import BedragInput from '@/components/BedragInput'
 import { parseBedrag } from '@/lib/bedrag'
 import Icon from '@/components/Icon'
+import { formatDatum, vandaagSleutel } from '@/lib/tijd'
 
 type Kost = {
   id: number
@@ -41,7 +42,7 @@ export default function KostenClient({ kosten, klanten, klussen }: {
   const [catFilter, setCatFilter] = useState('alles')
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
-    datum: new Date().toISOString().slice(0, 10),
+    datum: vandaagSleutel(),
     categorie: 'materiaal',
     leverancier: '',
     omschrijving: '',
@@ -152,7 +153,7 @@ export default function KostenClient({ kosten, klanten, klussen }: {
             <tbody>
               {visible.map((k, i) => (
                 <tr key={k.id} style={{ borderBottom: '1px solid var(--line-soft)', background: i % 2 === 0 ? 'var(--surface)' : 'var(--surface-mute)' }}>
-                  <td style={{ padding: '10px 16px', fontSize: '.85rem', color: 'var(--text-mute)', whiteSpace: 'nowrap' }}>{new Date(k.datum).toLocaleDateString('nl-NL')}</td>
+                  <td style={{ padding: '10px 16px', fontSize: '.85rem', color: 'var(--text-mute)', whiteSpace: 'nowrap' }}>{formatDatum(k.datum)}</td>
                   <td style={{ padding: '10px 16px', fontWeight: 600, color: 'var(--text)' }}>{k.omschrijving}</td>
                   <td style={{ padding: '10px 16px' }}>
                     <span style={{ background: CAT_COLORS[k.categorie] + '20', color: CAT_COLORS[k.categorie], padding: '2px 8px', borderRadius: 20, fontSize: '.75rem', fontWeight: 700 }}>

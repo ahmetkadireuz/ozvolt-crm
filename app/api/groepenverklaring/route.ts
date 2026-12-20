@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { escapeHtml as e } from '@/lib/tekst'
+import { formatDatumLang } from '@/lib/tijd'
 
 export async function POST(req: NextRequest) {
   const session = await requireSession()
@@ -8,7 +9,7 @@ export async function POST(req: NextRequest) {
 
   const { form, groepen, klantNaam, klusNaam } = await req.json()
 
-  const datum = new Date(form.installatiedatum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })
+  const datum = formatDatumLang(form.installatiedatum)
 
   const groepenHtml = groepen.map((g: any) => `
     <tr>

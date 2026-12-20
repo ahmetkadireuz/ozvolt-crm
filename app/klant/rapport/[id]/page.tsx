@@ -5,6 +5,7 @@ import { getKlantSessie } from '@/lib/klant-sessie'
 import { sql } from '@/lib/db'
 import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
 import KlantTekenen from './KlantTekenen'
+import { formatDatumLang, formatDatumTijd } from '@/lib/tijd'
 
 type Foto = { url: string; caption?: string }
 
@@ -50,7 +51,7 @@ export default async function KlantRapportPagina({ params }: { params: Promise<{
         <p style={{ margin: '0 0 20px', fontSize: 13, color: '#64748b' }}>
           {rapport.type_werk || rapport.klus_omschrijving || 'Werkzaamheden'}
           {' · '}
-          {new Date(rapport.aangemaakt_op).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}
+          {formatDatumLang(rapport.aangemaakt_op)}
         </p>
 
         {/* Uitgevoerde werkzaamheden */}
@@ -126,7 +127,7 @@ export default async function KlantRapportPagina({ params }: { params: Promise<{
       {isGetekend ? (
         <div style={{ background: '#fff', borderRadius: 16, padding: 24, marginTop: 16, border: '1px solid #e2e8f0' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 99, background: 'rgba(45,138,78,.1)', color: '#2d8a4e', fontSize: 13, fontWeight: 800 }}>
-            ✓ Ondertekend{rapport.getekend_op ? ` op ${new Date(rapport.getekend_op).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+            ✓ Ondertekend{rapport.getekend_op ? ` op ${formatDatumTijd(rapport.getekend_op)}` : ''}
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={rapport.handtekening_klant} alt="Uw handtekening" style={{ maxWidth: 280, display: 'block', marginTop: 12, border: '1px solid #e2e8f0', borderRadius: 8 }} />

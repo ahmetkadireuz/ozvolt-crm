@@ -26,6 +26,7 @@ import {
   OPLEVER_PUNTEN, RAPPORT_GETEKEND, SCHOUWING_VELDEN, SOORT_LABEL, STAPPEN,
   haalAantekeningen, haalDossier, projectSoort,
 } from '@/lib/project-dossier'
+import { formatDagMaand } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Project' }
 
@@ -36,7 +37,7 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 const offerteNr = (n: number) => `OZVT-${String(n).padStart(4, '0')}`
-const datumKort = (d: string | Date) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })
+const datumKort = (d: string | Date) => formatDagMaand(d)
 const regelsVan = (v: unknown): any[] => (Array.isArray(v) ? v : [])
 const soortFactuur = (f: any) => (f.soort === 'voorschot' ? 'Voorschot 50%' : f.soort === 'eind' ? 'Eindfactuur' : 'Factuur')
 

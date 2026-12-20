@@ -16,6 +16,7 @@ import OfferteKoppelen from '@/app/klussen/[id]/OfferteKoppelen'
 import crypto from 'crypto'
 import { getSession } from '@/lib/session'
 import { isEigenaar, regelVoorRol, rolUitSessie } from '@/lib/producten'
+import { formatDatum } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Offerte' }
 
@@ -105,8 +106,8 @@ export default async function OfferteDetailPage({
           <div className="doc-sub">
             <Link href={`/klanten/${offerte.klant_id}`}>{offerte.klant_naam}</Link>
             {offerte.klus_id && <> · <Link href={`/klussen/${offerte.klus_id}`}>{offerte.klus_type_werk || `Project #${offerte.klus_id}`}</Link></>}
-            {' · '}{new Date(offerte.datum).toLocaleDateString('nl-NL')}
-            {offerte.geldig_tot && <> · geldig tot {new Date(offerte.geldig_tot).toLocaleDateString('nl-NL')}</>}
+            {' · '}{formatDatum(offerte.datum)}
+            {offerte.geldig_tot && <> · geldig tot {formatDatum(offerte.geldig_tot)}</>}
           </div>
         </div>
         <div className="doc-kop-acties">
@@ -193,7 +194,7 @@ export default async function OfferteDetailPage({
               <tbody>
                 {kosten.map((k: any) => (
                   <tr key={k.id} style={{ cursor: 'default' }}>
-                    <td style={{ fontSize: '.82rem', color: 'var(--text-soft)' }}>{new Date(k.datum).toLocaleDateString('nl-NL')}</td>
+                    <td style={{ fontSize: '.82rem', color: 'var(--text-soft)' }}>{formatDatum(k.datum)}</td>
                     <td><span className="vd-chip chip-blauw">{CAT_LABELS[k.categorie] ?? k.categorie}</span></td>
                     <td style={{ fontWeight: 500 }}>{k.omschrijving}</td>
                     <td style={{ fontSize: '.82rem', color: 'var(--text-soft)' }}>{k.leverancier ?? '—'}</td>

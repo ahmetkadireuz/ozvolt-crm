@@ -5,6 +5,7 @@ import { mbHaalOfMaakContact, mbMaakBetaalLink } from '@/lib/moneybird'
 import { zorgVoorMoneybirdFactuur } from '@/lib/moneybird-sync'
 import { idealAan } from '@/lib/betalen'
 import { ensureFactuurKolommen } from '@/lib/facturen'
+import { vandaagSleutel } from '@/lib/tijd'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const klantId = await getKlantSessie()
@@ -89,7 +90,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       bedrag,
       btwPct: Number(factuur.btw_pct ?? 21),
       referentie,
-      datum: new Date().toISOString().slice(0, 10),
+      datum: vandaagSleutel(),
     })
 
     // Best-effort cachen — als de kolom ontbreekt mag dit de betaling niet blokkeren

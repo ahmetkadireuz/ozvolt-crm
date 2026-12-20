@@ -8,6 +8,7 @@ import { getDashboardData } from '@/lib/dashboard-cache'
 import StatusBadge from '@/components/StatusBadge'
 import Icon from '@/components/Icon'
 import SubTabs, { CIJFERS_TABS } from '@/components/SubTabs'
+import { formatDatum } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Boekhouding & cijfers' }
 
@@ -101,7 +102,7 @@ export default async function CijfersPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600, fontSize: '.88rem', color: 'var(--navy)' }}>{f.klant_naam}</div>
-                  <div style={{ fontSize: '.76rem', color: 'var(--text-mute)' }}>{f.factuurnummer} · {new Date(f.factuurdatum).toLocaleDateString('nl-NL')}</div>
+                  <div style={{ fontSize: '.76rem', color: 'var(--text-mute)' }}>{f.factuurnummer} · {formatDatum(f.factuurdatum)}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontWeight: 700, fontSize: '.9rem', color: f.status === 'te_laat' ? 'var(--red)' : 'var(--navy)' }}>
@@ -128,7 +129,7 @@ export default async function CijfersPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600, fontSize: '.88rem', color: 'var(--navy)' }}>{o.klant_naam}</div>
-                  <div style={{ fontSize: '.76rem', color: 'var(--text-mute)' }}>OZVT-{String(o.offertenummer).padStart(4, '0')} · {new Date(o.datum).toLocaleDateString('nl-NL')}</div>
+                  <div style={{ fontSize: '.76rem', color: 'var(--text-mute)' }}>OZVT-{String(o.offertenummer).padStart(4, '0')} · {formatDatum(o.datum)}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontWeight: 700, fontSize: '.9rem', color: 'var(--navy)' }}>{formatEuro(totaalOfferte(o))}</div>

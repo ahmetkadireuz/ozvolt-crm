@@ -3,6 +3,7 @@ import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { ibanAanwezig, ibanLeesbaar } from '@/lib/betalen'
 import { escapeHtml, tekstHtml } from '@/lib/tekst'
+import { formatDatumLang, formatDatumTijd } from '@/lib/tijd'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const siteUrl = process.env.SITE_URL ?? 'https://portaal.ozvoltelektro.nl'
   const afspraakNr = `OZWA-${String(w.afspraaknummer).padStart(4, '0')}`
-  const datum = new Date(w.datum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })
+  const datum = formatDatumLang(w.datum)
 
   const html = `<!DOCTYPE html>
 <html lang="nl">
@@ -169,7 +170,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         <div style="font-size: 10px; font-weight: 700; color: #4c7191; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px;">Bevestigingslink</div>
         <a href="${siteUrl}/werkafspraak/${w.accept_token}" style="color: #1d2f4c; font-size: 12px; word-break: break-all;">${siteUrl}/werkafspraak/${w.accept_token}</a>
       </div>
-      ${w.accepted_at ? `<div style="margin-top: 12px; color: #16a34a; font-size: 12px; font-weight: 600;">✓ Digitaal bevestigd door ${escapeHtml(w.accepted_name ?? '')} op ${new Date(w.accepted_at).toLocaleString('nl-NL')}</div>` : ''}
+      ${w.accepted_at ? `<div style="margin-top: 12px; color: #16a34a; font-size: 12px; font-weight: 600;">✓ Digitaal bevestigd door ${escapeHtml(w.accepted_name ?? '')} op ${formatDatumTijd(w.accepted_at)}</div>` : ''}
     </div>` : `
     <div class="akkoord">
       <div class="akkoord-title">Akkoordverklaring</div>

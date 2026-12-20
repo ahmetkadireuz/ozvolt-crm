@@ -1,4 +1,4 @@
-// Content-Security-Policy voor het CRM (gebruikt door middleware.ts; draait op de Edge-runtime).
+// Content-Security-Policy voor het CRM (gebruikt door proxy.ts — vóór Next.js 16 middleware.ts; draait op de Node.js-runtime).
 //
 // Twee lagen:
 //  1. AFGEDWONGEN (Content-Security-Policy, statisch in next.config.mjs): alleen regels waarvan zeker
