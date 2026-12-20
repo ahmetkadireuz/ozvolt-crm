@@ -7,6 +7,7 @@ import { BEDRIJF, betaalQrSvg, ibanAanwezig, ibanLeesbaar, linkQrSvg } from '@/l
 import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovider'
 import { haalKlantBlok } from '@/lib/klant-gegevens'
 import { escapeHtml as esc } from '@/lib/tekst'
+import { formatDatumLang } from '@/lib/tijd'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -214,8 +215,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       <div class="info-card">
         <div class="info-card-label">Factuurgegevens</div>
         <div class="meta-row"><span class="meta-k">Factuurnummer</span><span class="meta-v">${f.factuurnummer}</span></div>
-        <div class="meta-row"><span class="meta-k">Factuurdatum</span><span class="meta-v">${new Date(f.factuurdatum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
-        <div class="meta-row"><span class="meta-k">Vervaldatum</span><span class="meta-v${teLaat ? ' laat' : ''}">${vervalDatum.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
+        <div class="meta-row"><span class="meta-k">Factuurdatum</span><span class="meta-v">${formatDatumLang(f.factuurdatum)}</span></div>
+        <div class="meta-row"><span class="meta-k">Vervaldatum</span><span class="meta-v${teLaat ? ' laat' : ''}">${formatDatumLang(vervalDatum)}</span></div>
         <div class="meta-row"><span class="meta-k">Betalingstermijn</span><span class="meta-v">${f.betalingstermijn ?? 14} dagen</span></div>
       </div>
     </div>

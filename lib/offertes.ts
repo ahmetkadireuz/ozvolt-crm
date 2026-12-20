@@ -90,7 +90,7 @@ export async function maakOfferteVoorProject(klusId: number, opts: { betaling505
   if (!klus[0]) throw new Error('Project niet gevonden')
   const result = await metVolgendOffertenummer(nextNr => sql`
     INSERT INTO offertes (offertenummer, klant_id, klus_id, status, datum, geldig_tot, regels, korting_pct, btw_pct, betaling_50_50)
-    VALUES (${nextNr}, ${klus[0].klant_id}, ${klusId}, 'concept', CURRENT_DATE, CURRENT_DATE + INTERVAL '30 days', '[]'::jsonb, 0, 21,
+    VALUES (${nextNr}, ${klus[0].klant_id}, ${klusId}, 'concept', (NOW() AT TIME ZONE 'Europe/Amsterdam')::date, (NOW() AT TIME ZONE 'Europe/Amsterdam')::date + INTERVAL '30 days', '[]'::jsonb, 0, 21,
             ${!!opts.betaling5050})
     RETURNING id
   `)
@@ -121,7 +121,7 @@ export async function maakNieuweVersie(oudId: number): Promise<number> {
   const nieuw = await metVolgendOffertenummer(nextNr => sql`
     INSERT INTO offertes (offertenummer, klant_id, klus_id, status, datum, geldig_tot, regels, korting_pct, btw_pct,
                           notities, wa_items, bijlagen, uo_items, betaling_50_50)
-    VALUES (${nextNr}, ${klantId}, ${o.klus_id}, 'concept', CURRENT_DATE, CURRENT_DATE + INTERVAL '30 days',
+    VALUES (${nextNr}, ${klantId}, ${o.klus_id}, 'concept', (NOW() AT TIME ZONE 'Europe/Amsterdam')::date, (NOW() AT TIME ZONE 'Europe/Amsterdam')::date + INTERVAL '30 days',
             ${json(o.regels)}::jsonb, ${o.korting_pct ?? 0}, ${o.btw_pct ?? 21},
             ${o.notities ?? null}, ${json(o.wa_items)}::jsonb, ${json(o.bijlagen)}::jsonb, ${json(o.uo_items)}::jsonb,
             ${!!o.betaling_50_50})

@@ -56,7 +56,7 @@ export const getDashboardData = unstable_cache(
             )
             FROM facturen
             WHERE NOT is_demo AND status = 'betaald'
-              AND DATE_TRUNC('month', factuurdatum) = DATE_TRUNC('month', CURRENT_DATE)
+              AND DATE_TRUNC('month', factuurdatum) = DATE_TRUNC('month', (NOW() AT TIME ZONE 'Europe/Amsterdam')::date)
           ), 0) AS omzet_maand,
 
           COALESCE((
@@ -67,7 +67,7 @@ export const getDashboardData = unstable_cache(
             )
             FROM facturen
             WHERE NOT is_demo AND status = 'betaald'
-              AND DATE_TRUNC('month', factuurdatum) = DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month')
+              AND DATE_TRUNC('month', factuurdatum) = DATE_TRUNC('month', (NOW() AT TIME ZONE 'Europe/Amsterdam')::date - INTERVAL '1 month')
           ), 0) AS omzet_vorige_maand
       `,
       sql`
@@ -83,7 +83,7 @@ export const getDashboardData = unstable_cache(
         SELECT a.*, kt.naam AS klant_naam
         FROM agenda_items a
         LEFT JOIN klanten kt ON kt.id = a.klant_id
-        WHERE DATE(a.datum_start AT TIME ZONE 'Europe/Amsterdam') = CURRENT_DATE
+        WHERE (a.datum_start AT TIME ZONE 'Europe/Amsterdam')::date = (NOW() AT TIME ZONE 'Europe/Amsterdam')::date
           AND a.status = 'gepland'
         ORDER BY a.datum_start ASC
         LIMIT 5

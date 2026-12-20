@@ -70,6 +70,8 @@ export async function middleware(req: NextRequest) {
   const streng = strengeCsp(nonce, pathname)
   const reqHeaders = new Headers(req.headers)
   reqHeaders.set('x-nonce', nonce)
+  // Pad ook als requestheader: app/layout.tsx en app/not-found.tsx lezen het via headers()
+  reqHeaders.set('x-pathname', pathname)
   // Alleen een kanaal naar Next.js (requestheader, gaat niet naar de browser); wat de browser afdwingt staat hieronder
   reqHeaders.set('content-security-policy', streng)
 

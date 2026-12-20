@@ -14,6 +14,7 @@ import { offerteFonts } from '@/lib/offerte-fonts'
 import { batterijVoorWeergave } from '@/lib/thuisbatterij-server'
 import { laadpaalVoorWeergave } from '@/lib/laadpaal-server'
 import { tekenBestandUrlsVoorKlant } from '@/lib/bestanden'
+import { formatDatumTijd } from '@/lib/tijd'
 
 const SITE = 'https://portaal.ozvoltelektro.nl'
 const PAGINA_CSS = `
@@ -89,7 +90,7 @@ export default async function OffertePage({ params }: { params: Promise<{ token:
               token={token}
               isGeaccepteerd={!!o.accepted_at || o.status === 'geaccepteerd'}
               acceptedName={o.accepted_name}
-              acceptedAt={o.accepted_at ? new Date(o.accepted_at).toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam' }) : null}
+              acceptedAt={o.accepted_at ? formatDatumTijd(o.accepted_at) : null}
               klantEmail={o.klant_email ?? ''}
               totaal={formatEuro(totalen.inclBtw)}
               btwPct={Number(o.btw_pct ?? 21)}

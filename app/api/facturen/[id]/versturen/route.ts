@@ -10,6 +10,7 @@ import { betaalProvider } from '@/lib/betalen'
 import { raboBetaalLink } from '@/lib/betaalpogingen'
 import { zetEindfactuurMeeOpen } from '@/lib/facturen'
 import { haalKlantBlok } from '@/lib/klant-gegevens'
+import { formatDatum } from '@/lib/tijd'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -99,7 +100,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         bedrag: formatEuro(totalen.inclBtw),
         bedragExBtw: formatEuro(totalen.naTotaal),
         klantBlok,
-        vervaldatum: vervalDatum.toLocaleDateString('nl-NL'),
+        vervaldatum: formatDatum(vervalDatum),
         betaalUrl: betaalUrl ?? undefined,
         tikkieUrl: tikkieUrl ?? undefined,
         betaalSoort: rabo ? 'rabo' : 'tikkie',

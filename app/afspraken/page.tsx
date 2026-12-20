@@ -6,6 +6,7 @@ import { sql } from '@/lib/db'
 import StatusBadge from '@/components/StatusBadge'
 import type { Metadata } from 'next'
 import Icon from '@/components/Icon'
+import { formatDatum } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Werkafspraken' }
 
@@ -55,7 +56,7 @@ export default async function AfsprakenPage() {
                 <tr key={a.id} style={{ borderBottom: '1px solid var(--line-soft)' }}>
                   <td style={{ padding: '10px 12px', fontWeight: 700, fontSize: '.84rem' }}>OZWA-{String(a.afspraaknummer).padStart(4, '0')}</td>
                   <td style={{ padding: '10px 12px', fontSize: '.84rem' }}>{a.klant_naam}</td>
-                  <td style={{ padding: '10px 12px', fontSize: '.82rem', color: 'var(--text-soft)' }}>{new Date(a.datum).toLocaleDateString('nl-NL')}</td>
+                  <td style={{ padding: '10px 12px', fontSize: '.82rem', color: 'var(--text-soft)' }}>{formatDatum(a.datum)}</td>
                   <td style={{ padding: '10px 12px', fontSize: '.82rem' }}>{a.titel || '—'}</td>
                   <td style={{ padding: '10px 12px' }}><StatusBadge status={a.status} /></td>
                   <td style={{ padding: '10px 12px', textAlign: 'right' }}>

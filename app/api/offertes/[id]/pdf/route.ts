@@ -6,6 +6,7 @@ import { requireSession } from '@/lib/session'
 import { ibanAanwezig, ibanLeesbaar } from '@/lib/betalen'
 import { getKlantSessie } from '@/lib/klant-sessie'
 import { meerprijsInclBtw, parseUoItems, tekstBlokken, type UoItem } from '@/lib/uitgangspunten'
+import { formatDatumLang, formatDatumTijd } from '@/lib/tijd'
 
 function esc(v: unknown): string {
   return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
@@ -92,9 +93,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const siteUrl = process.env.SITE_URL ?? 'https://portaal.ozvoltelektro.nl'
   const offerteNr = `OZVT-${String(o.offertenummer).padStart(4, '0')}`
-  const datum = new Date(o.datum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })
+  const datum = formatDatumLang(o.datum)
   const geldigheidLabel = o.geldig_tot
-    ? new Date(o.geldig_tot).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? formatDatumLang(o.geldig_tot)
     : '30 dagen na offertedatum'
 
   const statusLabel: Record<string, string> = {
@@ -382,7 +383,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     ${o.accepted_at ? `
     <div class="akkoord">
       <div class="akkoord-title">Akkoordverklaring</div>
-      <div style="color: #16a34a; font-size: 12px; font-weight: 600;">✓ Digitaal geaccepteerd door ${o.accepted_name ?? ''} op ${new Date(o.accepted_at).toLocaleString('nl-NL')}</div>
+      <div style="color: #16a34a; font-size: 12px; font-weight: 600;">✓ Digitaal geaccepteerd door ${o.accepted_name ?? ''} op ${formatDatumTijd(o.accepted_at)}</div>
     </div>` : ''}
 
   </div>
