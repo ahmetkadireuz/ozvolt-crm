@@ -31,9 +31,16 @@ export default function FacturenTable({ facturen }: { facturen: any[] }) {
   async function verwijder(f: any) {
     if (!confirm(`Factuur ${f.factuurnummer} van ${f.klant_naam} definitief verwijderen?`)) return
     setBusy(true)
-    await fetch(`/api/facturen/${f.id}`, { method: 'DELETE' })
-    setBusy(false)
-    router.refresh()
+    try {
+      const res = await fetch(`/api/facturen/${f.id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        alert(d.error ?? 'Verwijderen mislukt')
+      }
+    } finally {
+      setBusy(false)
+      router.refresh()
+    }
   }
 
   return (
@@ -87,11 +94,13 @@ export default function FacturenTable({ facturen }: { facturen: any[] }) {
                         <td className="mono" style={{ fontWeight: 700, color: 'var(--navy)', textAlign: 'right' }}>{formatEuro(totalen.inclBtw)}</td>
                         <td><StatusBadge status={teLaat ? 'te_laat' : f.status} /></td>
                         <td onClick={e => e.stopPropagation()}>
-                          <div className="row-actions">
-                            <button className="btn-row-del" title="Verwijderen" disabled={busy} onClick={() => verwijder(f)}>
-                              <Icon name="trash" size={15} />
-                            </button>
-                          </div>
+                          {f.verwijderbaar && (
+                            <div className="row-actions">
+                              <button className="btn-row-del" title="Concept verwijderen" disabled={busy} onClick={() => verwijder(f)}>
+                                <Icon name="trash" size={15} />
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     )

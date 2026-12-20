@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { formatEuro } from '@/lib/utils'
 import Icon from '@/components/Icon'
 import PortaalOpenKnop from '@/components/PortaalOpenKnop'
+import { formatDatum, formatDatumTijd, vandaagSleutel, vervalSleutel } from '@/lib/tijd'
 
 export default function FactuurActions({ factuur, factuurId, totalen, mbConfigured = false, tikkie = { aan: false, geldig: false }, rabo = null }: { factuur: any; factuurId: number; totalen: any; mbConfigured?: boolean; tikkie?: { aan: boolean; geldig: boolean }; rabo?: RaboInfo | null }) {
   const router = useRouter()
@@ -23,10 +24,12 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
     const res = await fetch(`/api/facturen/${factuurId}/versturen`, { method: 'POST' })
     const data = await res.json()
     if (data.ok) {
-      if (data.tikkie?.fout) alert('Factuur verstuurd, maar zonder online betaallink: ' + data.tikkie.fout)
-      updateStatus('verstuurd'); router.refresh()
+      alert(data.tikkie?.fout
+        ? `Factuur gemaild naar ${data.naar}, maar zonder online betaallink: ${data.tikkie.fout}`
+        : `Factuur gemaild naar ${data.naar}.`)
+      router.refresh()
     }
-    else alert('Versturen mislukt: ' + (data.error ?? 'Onbekende fout'))
+    else alert('Versturen mislukt — de factuur is níet verstuurd en de status is niet gewijzigd.\n\n' + (data.error ?? 'Onbekende fout'))
   }
 
   async function syncMoneybird() {
@@ -67,8 +70,14 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
   }
 
   async function deleteFactuur() {
-    if (!confirm('Factuur verwijderen?')) return
-    await fetch(`/api/facturen/${factuurId}`, { method: 'DELETE' })
+    if (!confirm(`Concept ${factuur.factuurnummer} definitief verwijderen?`)) return
+    const res = await fetch(`/api/facturen/${factuurId}`, { method: 'DELETE' })
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}))
+      alert(d.error ?? 'Verwijderen mislukt')
+      router.refresh()
+      return
+    }
     router.push('/facturen')
   }
 
@@ -77,10 +86,10 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
     concept: 'Concept', verstuurd: 'Verstuurd', betaald: 'Betaald', te_laat: 'Te laat',
   }
 
-  const vervalDatum = new Date(factuur.factuurdatum)
-  vervalDatum.setDate(vervalDatum.getDate() + (factuur.betalingstermijn ?? 14))
+  // Kalenderrekenen in Nederlandse dagen (zelfde regel als het dashboard: te laat vanaf de dag ná de vervaldatum)
+  const vervalDatum = vervalSleutel(factuur.factuurdatum, factuur.betalingstermijn ?? 14)
 
-  const teLaat = factuur.status === 'verstuurd' && vervalDatum < new Date()
+  const teLaat = factuur.status === 'verstuurd' && vervalDatum < vandaagSleutel()
   const toonBetalen = !!rabo || !!factuur.tikkie_url || !!factuur.tikkie_betaald_op
   const soort: string = factuur.soort ?? 'normaal'
   const planOpen = soort === 'voorschot' || soort === 'eind' || !!factuur.betaling_50_50
@@ -92,7 +101,7 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
         <div className="zk-label">Totaal incl. {Number(factuur.btw_pct)}% btw</div>
         <div className="zk-bedrag">{formatEuro(totalen.inclBtw)}</div>
         <div style={{ fontSize: '.8rem', marginTop: 4, color: teLaat ? 'var(--red)' : 'var(--text-soft)', fontWeight: teLaat ? 700 : 400 }}>
-          {teLaat ? 'Te laat · ' : ''}Vervalt {vervalDatum.toLocaleDateString('nl-NL')}
+          {teLaat ? 'Te laat · ' : ''}Vervalt {formatDatum(vervalDatum)}
         </div>
 
         <hr className="zk-scheiding" />
@@ -155,10 +164,16 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
       <details className="zk zk-meer" open={planOpen}>
         <summary>{planOpen ? '50/50 betaalplan' : 'Meer opties'}</summary>
         <Betaalplan5050 factuurId={factuurId} factuur={factuur} />
-        <button type="button" className="btn btn-danger-outline btn-sm" onClick={deleteFactuur} style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}>
-          <Icon name="trash" size={16} />
-          Factuur verwijderen
-        </button>
+        {factuur.verwijder_blokkade ? (
+          <p className="zk-uitleg" style={{ marginTop: 12 }}>
+            <Icon name="alert-circle" size={14} /> Niet te verwijderen: {factuur.verwijder_blokkade}
+          </p>
+        ) : (
+          <button type="button" className="btn btn-danger-outline btn-sm" onClick={deleteFactuur} style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}>
+            <Icon name="trash" size={16} />
+            Concept verwijderen
+          </button>
+        )}
       </details>
     </div>
   )
@@ -201,7 +216,7 @@ function Betaalplan5050({ factuurId, factuur }: { factuurId: number; factuur: an
       <div style={{ fontSize: '.8rem', color: 'var(--text-mute)', lineHeight: 1.55 }}>
         {soort === 'voorschot' && <>Dit is de <strong>voorschotfactuur</strong> (50%). Het restant staat op de eindfactuur; de klant kan beide termijnen meteen betalen, elk met een eigen Tikkie.</>}
         {soort === 'eind' && <>Dit is de <strong>eindfactuur</strong>. Het betaalde voorschot staat als aftrekregel op de factuur.{factuur.status === 'concept' && ' Nog niet zichtbaar voor de klant: hij gaat automatisch mee open (met eigen Tikkie) zodra de voorschotfactuur verstuurd is.'}</>}
-        {soort === 'normaal' && !oudeStijl && !blokkade && 'Klant betaalt in 1x. Splitsen maakt een voorschotfactuur (50% bij start) en een eindfactuur (50% na oplevering, termijn 30 dagen); beide zijn meteen te betalen.'}
+        {soort === 'normaal' && !oudeStijl && !blokkade && 'Klant betaalt in 1x. Splitsen maakt een voorschotfactuur (50% bij start) en een eindfactuur (50% na oplevering, betalingstermijn zoals ingesteld bij Boekhouding); beide zijn meteen te betalen.'}
         {soort === 'normaal' && !oudeStijl && blokkade && `Klant betaalt in 1x. Splitsen kan niet meer: deze factuur ${blokkade}.`}
         {oudeStijl && 'Oude 50/50-werkwijze (twee betaallinks op één factuur). Laat deze factuur zo afhandelen.'}
       </div>
@@ -352,7 +367,7 @@ function TikkieBlok({ factuur, factuurId, tikkie }: { factuur: any; factuurId: n
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {betaaldViaTikkie ? (
         <div style={{ fontSize: '.72rem', color: 'var(--tint-green)', fontWeight: 700 }}>
-          ✓ Betaald via Tikkie ({new Date(factuur.tikkie_betaald_op).toLocaleDateString('nl-NL')})
+          ✓ Betaald via Tikkie ({formatDatum(factuur.tikkie_betaald_op)})
         </div>
       ) : factuur.tikkie_url && tikkie.geldig ? (
         <>
@@ -428,7 +443,7 @@ function RaboBlok({ factuurId, rabo }: { factuurId: number; rabo: RaboInfo }) {
         <div style={{ fontSize: '.72rem', display: 'flex', flexDirection: 'column', gap: 3 }}>
           {rabo.pogingen.map(p => (
             <div key={p.id} title={p.fout ?? p.merchant_order_id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ color: 'var(--text-soft)' }}>{new Date(p.aangemaakt_op).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })} · {formatEuro(p.bedrag_centen / 100)}</span>
+              <span style={{ color: 'var(--text-soft)' }}>{formatDatumTijd(p.aangemaakt_op)} · {formatEuro(p.bedrag_centen / 100)}</span>
               <strong style={{ color: POGING_KLEUR[p.status] ?? 'var(--text)' }}>{p.status}</strong>
             </div>
           ))}

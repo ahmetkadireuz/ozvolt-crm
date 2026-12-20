@@ -5,6 +5,7 @@ import { maakKlantBlok, type KlantBlok } from '@/lib/klant-zakelijk'
 import KopieerKnop from '@/components/KopieerKnop'
 import OzvoltLogo from '@/components/OzvoltLogo'
 import { OD_CSS, OD_OFFERTE_CSS, IcoonCheck, IcoonPijl, IcoonTelefoon, IcoonWhatsApp, IcoonMail } from '@/components/OfferteDocument'
+import { formatDatumKort, formatDatumLang, vandaagSleutel, vervalSleutel } from '@/lib/tijd'
 
 // Factuur zoals de klant hem ziet in het klantportaal, in dezelfde huisstijl als de offerte
 // (website: Outfit, navy, blauw accent). Tikkie is de eerste betaaloptie, de bankoverschrijving
@@ -132,11 +133,10 @@ export default function FactuurDocument({ f, regels, totalen, iban, tenaamstelli
 }) {
   const btwPct = Number(f.btw_pct ?? 21)
   const isBetaald = f.status === 'betaald'
-  const fmtDatum = (d: any) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Amsterdam' })
-  const fmtKort = (d: any) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Amsterdam' }).replace('.', '')
-  const verval = new Date(f.factuurdatum)
-  verval.setDate(verval.getDate() + (Number(f.betalingstermijn) || 14))
-  const teLaat = !isBetaald && (f.status === 'te_laat' || verval < new Date())
+  const fmtDatum = (d: any) => formatDatumLang(d)
+  const fmtKort = (d: any) => formatDatumKort(d)
+  const verval = vervalSleutel(f.factuurdatum, Number(f.betalingstermijn) || 14)
+  const teLaat = !isBetaald && (f.status === 'te_laat' || verval < vandaagSleutel())
   // Adresblok: door de server gezet (f.klant_blok, zie lib/klant-gegevens.ts); anders naam + locatie
   const blok: KlantBlok = f.klant_blok ?? maakKlantBlok({ naam: f.klant_naam, locatie: f.klant_locatie })
   const zakelijk = blok.zakelijk

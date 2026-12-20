@@ -1,5 +1,6 @@
 import { sql } from '@/lib/db'
 import { berekenTotalen, isCorrectieRegel, termijnCorrectie } from '@/lib/utils'
+import { leesInstelling, zetInstelling } from '@/lib/instellingen'
 
 /* ============================================================
    Facturen: nummering, aanmaken vanuit offerte en 50/50-splitsing
@@ -134,14 +135,15 @@ export type NieuweFactuur = {
 /** Maakt een concept-factuur met het volgende nummer; probeert opnieuw bij een nummerbotsing. */
 export async function maakFactuur(f: NieuweFactuur): Promise<{ id: number; factuurnummer: string }> {
   await ensureFactuurKolommen()
+  const termijn = f.betalingstermijn ?? (await leesBetaaltermijnen()).standaard
   for (let poging = 0; poging < 3; poging++) {
     const nummer = await volgendFactuurnummer()
     try {
       const rows = await sql`
         INSERT INTO facturen (factuurnummer, klant_id, klus_id, offerte_id, status, factuurdatum, betalingstermijn,
                               regels, btw_pct, notities, soort, gekoppelde_factuur_id)
-        VALUES (${nummer}, ${f.klant_id}, ${f.klus_id}, ${f.offerte_id ?? null}, 'concept', CURRENT_DATE,
-                ${f.betalingstermijn ?? 14}, ${JSON.stringify(f.regels)}::jsonb, ${f.btw_pct}, ${f.notities ?? null},
+        VALUES (${nummer}, ${f.klant_id}, ${f.klus_id}, ${f.offerte_id ?? null}, 'concept', (NOW() AT TIME ZONE 'Europe/Amsterdam')::date,
+                ${termijn}, ${JSON.stringify(f.regels)}::jsonb, ${f.btw_pct}, ${f.notities ?? null},
                 ${f.soort ?? 'normaal'}, ${f.gekoppelde_factuur_id ?? null})
         RETURNING id, factuurnummer
       `
@@ -390,8 +392,52 @@ export function controleerSplitsing(voorschot: any, eind: any): SplitsingControl
   }
 }
 
-/** Standaard betalingstermijn (dagen) van een eindfactuur: ruimer, want hij staat al vóór oplevering klaar. */
-export const EIND_BETALINGSTERMIJN = 30
+/* ── Betalingstermijn ──────────────────────────────────────────────────────
+   Twee instellingen (Instellingen → Boekhouding):
+   - factuur_betalingstermijn  standaard 14 dagen (algemene voorwaarden): nieuwe facturen,
+                               ook de voorschotfactuur van een 50/50-splitsing.
+   - betaaltermijn_eindfactuur standaard 7 dagen: de eindfactuur bij een 50/50-betaalplan.
+   Bestaande facturen houden hun eigen termijn. */
+
+export const BETAALTERMIJN_SLEUTEL = 'factuur_betalingstermijn'
+export const BETAALTERMIJN_EIND_SLEUTEL = 'betaaltermijn_eindfactuur'
+export const STANDAARD_BETAALTERMIJN = 14
+export const STANDAARD_BETAALTERMIJN_EIND = 7
+export type Betaaltermijnen = { standaard: number; eind: number }
+
+const termijnOk = (n: unknown) => {
+  if (n === null || n === undefined || n === '') return null
+  const v = Math.round(Number(n))
+  return Number.isFinite(v) && v >= 1 && v <= 90 ? v : null
+}
+
+export async function leesBetaaltermijnen(): Promise<Betaaltermijnen> {
+  try {
+    const [std, eind] = await Promise.all([
+      leesInstelling<unknown>(BETAALTERMIJN_SLEUTEL),
+      leesInstelling<unknown>(BETAALTERMIJN_EIND_SLEUTEL),
+    ])
+    // Oudere vorm { standaard } wordt ook gelezen
+    const stdWaarde = std && typeof std === 'object' ? (std as any).standaard : std
+    return {
+      standaard: termijnOk(stdWaarde) ?? STANDAARD_BETAALTERMIJN,
+      eind: termijnOk(eind) ?? STANDAARD_BETAALTERMIJN_EIND,
+    }
+  } catch (err) {
+    console.error('[facturen] betalingstermijn lezen mislukt, standaardwaarden', err)
+    return { standaard: STANDAARD_BETAALTERMIJN, eind: STANDAARD_BETAALTERMIJN_EIND }
+  }
+}
+
+export async function zetBetaaltermijnen(t: { standaard: unknown; eind: unknown }): Promise<Betaaltermijnen> {
+  const standaard = termijnOk(t.standaard)
+  if (!standaard) throw new Error('Kies een betalingstermijn tussen 1 en 90 dagen')
+  const eind = termijnOk(t.eind)
+  if (!eind) throw new Error('Kies voor de eindfactuur (50/50) een termijn tussen 1 en 90 dagen')
+  await zetInstelling(BETAALTERMIJN_SLEUTEL, standaard)
+  await zetInstelling(BETAALTERMIJN_EIND_SLEUTEL, eind)
+  return { standaard, eind }
+}
 
 /**
  * Bij 50/50 zijn beide termijnen tegelijk zichtbaar en te betalen: zodra de voorschotfactuur
@@ -400,7 +446,7 @@ export const EIND_BETALINGSTERMIJN = 30
  */
 export async function zetEindfactuurMeeOpen(factuurId: number): Promise<void> {
   await sql`
-    UPDATE facturen e SET status = 'verstuurd', factuurdatum = CURRENT_DATE, bijgewerkt_op = NOW()
+    UPDATE facturen e SET status = 'verstuurd', factuurdatum = (NOW() AT TIME ZONE 'Europe/Amsterdam')::date, bijgewerkt_op = NOW()
     FROM facturen v
     WHERE v.soort = 'voorschot' AND e.soort = 'eind' AND v.gekoppelde_factuur_id = e.id
       AND (v.id = ${factuurId} OR e.id = ${factuurId})
@@ -537,7 +583,7 @@ export async function pasTermijnBedragAan(
 
 /**
  * Splitst een factuur (nog niet in Moneybird, niet betaald) in een voorschotfactuur (50%, deze factuur)
- * en een nieuwe eindfactuur (alle regels minus het voorschot, betalingstermijn minimaal 30 dagen).
+ * en een nieuwe eindfactuur (alle regels minus het voorschot; betalingstermijn zie leesBetaaltermijnen).
  * Beide termijnen zijn tegelijk te betalen: de eindfactuur volgt de voorschotfactuur naar 'verstuurd'.
  * Elke factuur gaat apart naar Moneybird, dus de omzet telt precies één keer.
  */
@@ -555,12 +601,14 @@ export async function splitsInVoorschot(factuurId: number) {
   if (netto <= 0) throw new Error('Vul eerst de factuurregels in')
   const voorschot = r2(netto / 2)
   const btw = Number(f.btw_pct ?? 21)
+  const termijnen = await leesBetaaltermijnen()
 
   const eind = await maakFactuur({
     klant_id: f.klant_id,
     klus_id: f.klus_id,
     offerte_id: f.offerte_id,
-    betalingstermijn: Math.max(EIND_BETALINGSTERMIJN, Number(f.betalingstermijn ?? 14)),
+    // Eindfactuur bij 50/50: eigen instelling (standaard 7 dagen); de voorschotfactuur houdt zijn termijn
+    betalingstermijn: termijnen.eind,
     regels: [...regels, aftrekRegel(f.factuurnummer, voorschot, btw)],
     btw_pct: btw,
     notities: f.notities,
@@ -609,4 +657,54 @@ export async function maakSplitsingOngedaan(factuurId: number) {
     WHERE id = ${voorschotId}
   `
   await sql`DELETE FROM facturen WHERE id = ${eindId}`
+}
+
+/* ── Verwijderen ──────────────────────────────────────────────────────────
+   Een factuurnummer dat de deur uit is, blijft bestaan (doorlopende nummering is wettelijk
+   verplicht en Moneybird/klant kennen het nummer). Verwijderen mag alleen bij een concept dat
+   nooit verstuurd, niet in Moneybird en niet betaald is, én dat het laatst uitgegeven nummer
+   van zijn jaar heeft (anders ontstaat er een gat in de reeks). Anders: crediteren in Moneybird. */
+
+const veld = (f: any, k: string) => (f && f[k] !== undefined && f[k] !== null && f[k] !== '' ? f[k] : null)
+
+/** Jaar + volgnummer uit F26012 of OZV-F-2026-0012; null bij andere (oude) vormen zoals OZVT-1010. */
+export function factuurnummerDelen(nummer: string | null | undefined): { jaar: number; nr: number } | null {
+  const n = String(nummer ?? '')
+  let m = n.match(/^F(\d{2})(\d{3,})$/)
+  if (m) return { jaar: 2000 + Number(m[1]), nr: Number(m[2]) }
+  m = n.match(/^OZV-F-(\d{4})-(\d+)$/)
+  if (m) return { jaar: Number(m[1]), nr: Number(m[2]) }
+  return null
+}
+
+/** Hoogste uitgegeven volgnummer per jaar, over beide nummervormen (zie volgendFactuurnummer). */
+export async function hoogsteFactuurnummers(): Promise<Map<number, number>> {
+  const rows = await sql`SELECT factuurnummer FROM facturen`
+  const max = new Map<number, number>()
+  for (const r of rows as any[]) {
+    const d = factuurnummerDelen(r.factuurnummer)
+    if (d && d.nr > (max.get(d.jaar) ?? 0)) max.set(d.jaar, d.nr)
+  }
+  return max
+}
+
+/**
+ * Waarom deze factuur niet verwijderd mag worden, of null als het mag.
+ * `f` is een facturen-rij (SELECT *); `hoogste` uit hoogsteFactuurnummers().
+ */
+export function verwijderenGeblokkeerd(f: any, hoogste: Map<number, number>): string | null {
+  const crediteren = 'Een factuur die de deur uit is, verwijder je niet: maak in Moneybird een creditfactuur.'
+  if (f.status === 'betaald' || veld(f, 'tikkie_betaald_op') || veld(f, 'betaald_gemeld_op')) return `Factuur ${f.factuurnummer} is betaald. ${crediteren}`
+  if (veld(f, 'moneybird_id')) return `Factuur ${f.factuurnummer} staat al in Moneybird. ${crediteren}`
+  if (f.status !== 'concept') return `Factuur ${f.factuurnummer} is verstuurd (status ${f.status}). ${crediteren}`
+  if (veld(f, 'tikkie_token') || veld(f, 'betaal_token')) return `Voor factuur ${f.factuurnummer} is al een betaallink gemaakt, dus de klant kan hem gezien hebben. ${crediteren}`
+  if (veld(f, 'gekoppelde_factuur_id') && (f.soort === 'voorschot' || f.soort === 'eind')) {
+    return `Factuur ${f.factuurnummer} is de helft van een 50/50-splitsing. Draai eerst de splitsing terug (Meer opties → 50/50 betaalplan).`
+  }
+  const d = factuurnummerDelen(f.factuurnummer)
+  if (!d) return `Factuur ${f.factuurnummer} heeft een oud nummer en kan niet meer verwijderd worden.`
+  if ((hoogste.get(d.jaar) ?? 0) !== d.nr) {
+    return `Factuur ${f.factuurnummer} is niet het laatst uitgegeven factuurnummer; verwijderen geeft een gat in de nummering. Pas het concept aan en gebruik het alsnog (een concept telt nergens mee).`
+  }
+  return null
 }

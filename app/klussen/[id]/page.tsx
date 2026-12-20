@@ -19,12 +19,15 @@ import { Stappenbalk, SchouwingKaart, OpleveringKaart, FactuurUitOfferteKnop } f
 import { klantOpties } from '@/lib/klanten'
 import { AFGESLOTEN_OFFERTE_STATUSSEN } from '@/lib/offertes'
 import { berekenTotalen, formatEuro } from '@/lib/utils'
+import { mislukteVerzendingen } from '@/lib/verzendlog'
 import { getSession } from '@/lib/session'
 import { isEigenaar, margeOverRegels, rolUitSessie } from '@/lib/producten-shared'
 import {
   OPLEVER_PUNTEN, RAPPORT_GETEKEND, SCHOUWING_VELDEN, SOORT_LABEL, STAPPEN,
   haalAantekeningen, haalDossier, projectSoort,
 } from '@/lib/project-dossier'
+import { STAP_VOOR_STATUS, type ProjectStatus } from '@/lib/projectstatus'
+import { formatDagMaand } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Project' }
 
@@ -35,7 +38,7 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 const offerteNr = (n: number) => `OZVT-${String(n).padStart(4, '0')}`
-const datumKort = (d: string | Date) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })
+const datumKort = (d: string | Date) => formatDagMaand(d)
 const regelsVan = (v: unknown): any[] => (Array.isArray(v) ? v : [])
 const soortFactuur = (f: any) => (f.soort === 'voorschot' ? 'Voorschot 50%' : f.soort === 'eind' ? 'Eindfactuur' : 'Factuur')
 
@@ -133,12 +136,24 @@ export default async function KlusDetailPage({
     oplevering: { klaar: punten.every(p => p.gedaan), uitleg: 'Klaar zodra de opleverlijst helemaal is afgevinkt' },
     nazorg: { klaar: !!dossier.stappen.nazorg, uitleg: 'Tik om af te vinken' },
   }
-  const eersteOpen = STAPPEN.findIndex(s => !gedaan[s.sleutel].klaar)
-  const stappen = STAPPEN.map((s, i) => ({
-    sleutel: s.sleutel, label: s.label, handmatig: s.handmatig,
-    // Een handmatige stap die door de inkooplijst al klaar is, hoeft niet afgevinkt te worden
-    gedaan: gedaan[s.sleutel].klaar, huidig: i === eersteOpen, uitleg: gedaan[s.sleutel].uitleg,
-  }))
+  // De stappen lopen alleen vooruit: staat het project al verder (een latere stap is klaar, of de
+  // projectstatus zegt het, bv. 'gepland' = akkoord, 'afgerond' = oplevering), dan tellen de stappen
+  // daarvoor als gepasseerd. Zo blijft de balk gelijk met de status (lib/projectstatus.ts).
+  let verste = Math.max(0, STAP_VOOR_STATUS[klus.status as ProjectStatus] ?? 0)
+  STAPPEN.forEach((s, i) => { if (gedaan[s.sleutel].klaar) verste = Math.max(verste, i) })
+  const isKlaar = (i: number) => gedaan[STAPPEN[i].sleutel].klaar || i <= verste
+  const eersteOpen = STAPPEN.findIndex((_, i) => !isKlaar(i))
+  const stappen = STAPPEN.map((s, i) => {
+    const echt = gedaan[s.sleutel].klaar
+    const gepasseerd = !echt && i <= verste
+    return {
+      sleutel: s.sleutel, label: s.label,
+      // Een gepasseerde stap hoeft niet meer afgevinkt te worden (en kan niet terug)
+      handmatig: s.handmatig && !gepasseerd,
+      gedaan: isKlaar(i), huidig: i === eersteOpen,
+      uitleg: gepasseerd ? 'Gepasseerd: het project staat al verder' : gedaan[s.sleutel].uitleg,
+    }
+  })
 
   // ── Tijdlijn ──
   const tijdlijn: { op: string; tekst: string }[] = [
@@ -155,6 +170,19 @@ export default async function KlusDetailPage({
     if (s && op) tijdlijn.push({ op: String(op), tekst: `${s.label} afgevinkt` })
   }
   if (rapportGetekend?.getekend_op) tijdlijn.push({ op: new Date(rapportGetekend.getekend_op).toISOString(), tekst: 'Opleverrapport getekend' })
+  // Mislukte mails (offerte/factuur): zichtbaar in de tijdlijn; status en Verstuurd-tijd bleven ongewijzigd
+  const [offerteFouten, factuurFouten] = await Promise.all([
+    mislukteVerzendingen('offerte', offertes.map(o => Number(o.id))),
+    mislukteVerzendingen('factuur', facturen.map((f: any) => Number(f.id))),
+  ])
+  for (const v of offerteFouten) {
+    const o = offertes.find(x => Number(x.id) === v.ref_id)
+    if (o) tijdlijn.push({ op: new Date(v.op).toISOString(), tekst: `Versturen offerte ${offerteNr(o.offertenummer)} mislukt` })
+  }
+  for (const v of factuurFouten) {
+    const f = (facturen as any[]).find(x => Number(x.id) === v.ref_id)
+    if (f) tijdlijn.push({ op: new Date(v.op).toISOString(), tekst: `Versturen ${soortFactuur(f).toLowerCase()} ${f.factuurnummer} mislukt` })
+  }
   tijdlijn.sort((a, b) => b.op.localeCompare(a.op))
 
   // ── Kop ──

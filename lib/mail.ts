@@ -38,7 +38,33 @@ export async function sendMail(opts: {
   })
 }
 
-const LOGO_URL = 'https://portaal.ozvoltelektro.nl/logo-wit.png?v=3'
+/**
+ * Begrijpelijke Nederlandse melding voor een mislukte mail (SMTP-fout of verbindingsfout).
+ * De oorspronkelijke servermelding blijft erachter staan voor de diagnose.
+ */
+export function mailFoutTekst(err: unknown): string {
+  const e = err as { responseCode?: number; response?: string; code?: string; message?: string } | null
+  const ruw = String(e?.response || e?.message || err || 'onbekende fout').replace(/\s+/g, ' ').trim().slice(0, 300)
+  const code = Number(e?.responseCode ?? 0)
+  if (/\bSPF\b/i.test(ruw)) {
+    return `De mailserver van de ontvanger weigerde de mail omdat de SPF-controle van ons maildomein faalde (DNS-instelling). De mail is níet aangekomen. (${ruw})`
+  }
+  if (/DMARC|DKIM/i.test(ruw)) {
+    return `De mailserver van de ontvanger weigerde de mail (DKIM/DMARC-controle). De mail is níet aangekomen. (${ruw})`
+  }
+  if (code === 550 || code === 551 || code === 553 || /user unknown|does not exist|no such user|mailbox unavailable/i.test(ruw)) {
+    return `Het e-mailadres van de ontvanger bestaat niet of neemt geen mail aan. Controleer het adres. (${ruw})`
+  }
+  if (code >= 500) return `De mailserver weigerde de mail; deze is níet aangekomen. (${ruw})`
+  if (code >= 400) return `De mailserver kon de mail nu niet aannemen (tijdelijke fout). Probeer het later opnieuw. (${ruw})`
+  if (e?.code === 'EAUTH') return `Inloggen op de mailserver mislukt — controleer SMTP_USER en SMTP_PASS. (${ruw})`
+  if (e?.code && /^(ECONNECTION|ETIMEDOUT|ESOCKET|EDNS|ECONNREFUSED)$/.test(e.code)) {
+    return `Geen verbinding met de mailserver — controleer SMTP_HOST/SMTP_PORT of probeer het later opnieuw. (${ruw})`
+  }
+  return `Versturen mislukt: ${ruw}`
+}
+
+const LOGO_URL ='https://portaal.ozvoltelektro.nl/logo-wit.png?v=3'
 const BRAND = '#1b2d4a'
 const GREEN = '#1a7a3c'
 const TIKKIE = '#413f80'
@@ -261,11 +287,11 @@ export function offerteBevestigingMailHtml(params: {
     <p style="margin:0 0 6px;font-size:11px;font-weight:700;color:#7b9e7b;text-transform:uppercase;
        letter-spacing:0.16em;font-family:${F};">✓ Werkvoorstel geaccepteerd</p>
     <p style="margin:0 0 28px;font-size:24px;font-weight:900;color:#1b2d4a;letter-spacing:-0.5px;font-family:${F};">
-      <strong>${acceptedName}</strong> ging akkoord!
+      <strong>${escapeHtml(acceptedName)}</strong> ging akkoord!
     </p>
 
     ${infoBox([
-      { label: 'Klant', value: klantNaam, borderRight: true },
+      { label: 'Klant', value: escapeHtml(klantNaam), borderRight: true },
       { label: 'Referentie', value: offerteNr, borderRight: true },
       { label: 'Bedrag', value: totaal, valueColor: GREEN },
     ])}
@@ -395,7 +421,7 @@ export function betaaldBevestigingMailHtml(params: {
     <p style="margin:0 0 6px;font-size:11px;font-weight:700;color:#16a34a;text-transform:uppercase;
        letter-spacing:0.16em;font-family:${F};">✓ Betaling ontvangen</p>
     <p style="margin:0 0 28px;font-size:30px;font-weight:900;color:#1b2d4a;letter-spacing:-0.8px;
-       font-family:${F};line-height:1.1;">Bedankt, ${voornaam}!</p>
+       font-family:${F};line-height:1.1;">Bedankt, ${escapeHtml(voornaam)}!</p>
 
     <p style="margin:0 0 10px;font-size:15px;color:#1b2d4a;line-height:1.5;font-family:${F};">
       Uw betaling is in goede orde ontvangen.
@@ -474,7 +500,7 @@ export function werkafspraakBevestigingMailHtml(params: {
        font-family:${F};line-height:1.1;">${afspraakNr}</p>
 
     <p style="margin:0 0 10px;font-size:16px;color:#1b2d4a;line-height:1.5;font-family:${F};">
-      Beste <strong>${voornaam}</strong>,
+      Beste <strong>${escapeHtml(voornaam)}</strong>,
     </p>
     <p style="margin:0 0 32px;font-size:14.5px;color:#4a5568;line-height:1.9;font-family:${F};">
       Bedankt voor uw bevestiging. Hieronder vindt u een overzicht van de gemaakte

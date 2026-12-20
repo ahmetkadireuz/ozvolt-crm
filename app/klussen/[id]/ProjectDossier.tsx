@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Icon from '@/components/Icon'
+import { formatDagMaand, formatDagMaandTijd } from '@/lib/tijd'
 
 /* ============================================================
    Projectdossier (intern): stappenbalk, schouwing met foto's en
@@ -22,8 +23,8 @@ async function patchDossier(klusId: number, body: unknown) {
   }
 }
 
-const datumKort = (iso: string) => new Date(iso).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })
-const datumTijd = (iso: string) => new Date(iso).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const datumKort = (iso: string) => formatDagMaand(iso)
+const datumTijd = (iso: string) => formatDagMaandTijd(iso)
 
 /* ---------- Stappenbalk ---------- */
 

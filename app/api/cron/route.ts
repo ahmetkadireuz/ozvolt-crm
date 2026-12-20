@@ -6,7 +6,8 @@ import { ensureFactuurKolommen } from '@/lib/facturen'
 import { controleerOpenPogingen } from '@/lib/betaalpogingen'
 
 // Vercel Cron Job — dagelijks uitvoeren
-// Voeg in vercel.json toe: { "crons": [{ "path": "/api/cron", "schedule": "0 8 * * *" }] }
+// vercel.json: "0 7 * * *" (UTC) = 08:00 Nederlandse wintertijd, 09:00 zomertijd. Vercel-cron kent alleen UTC;
+// datums in de queries hieronder rekenen in Europe/Amsterdam, dus de uitkomst klopt in beide gevallen.
 
 export async function GET(req: NextRequest) {
   // Vercel Cron stuurt 'Authorization: Bearer <CRON_SECRET>'; ?token= blijft werken voor handmatig aanroepen
@@ -86,7 +87,7 @@ export async function GET(req: NextRequest) {
     FROM offertes o
     JOIN klanten k ON k.id = o.klant_id
     WHERE o.status = 'gestuurd'
-    AND o.geldig_tot < CURRENT_DATE
+    AND o.geldig_tot < (NOW() AT TIME ZONE 'Europe/Amsterdam')::date
     AND NOT EXISTS (
       SELECT 1 FROM admin_notifications
       WHERE type = 'offerte_verlopen' AND link = '/offertes/' || o.id::text
@@ -107,22 +108,23 @@ export async function GET(req: NextRequest) {
 
   // 4. Afspraken morgen
   const morgen = await sql`
-    SELECT a.id, a.titel, k.naam AS klant_naam
+    SELECT a.id, a.titel, k.naam AS klant_naam,
+           to_char(a.datum_start AT TIME ZONE 'Europe/Amsterdam', 'HH24:MI') AS tijd
     FROM agenda_items a
     LEFT JOIN klanten k ON k.id = a.klant_id
     WHERE a.status = 'gepland'
-    AND a.datum_start::date = CURRENT_DATE + INTERVAL '1 day'
+    AND (a.datum_start AT TIME ZONE 'Europe/Amsterdam')::date = (NOW() AT TIME ZONE 'Europe/Amsterdam')::date + 1
     AND NOT EXISTS (
       SELECT 1 FROM admin_notifications
       WHERE type = 'afspraak_morgen' AND link = '/agenda'
-      AND aangemaakt_op::date = CURRENT_DATE
+      AND (aangemaakt_op AT TIME ZONE 'Europe/Amsterdam')::date = (NOW() AT TIME ZONE 'Europe/Amsterdam')::date
     )
   `
   for (const a of morgen) {
     await sql`
       INSERT INTO admin_notifications (type, titel, bericht, link)
       VALUES ('afspraak_morgen', ${`Afspraak morgen: ${a.titel}`},
-        ${a.klant_naam ? `Met ${a.klant_naam}` : 'Zie agenda voor details.'},
+        ${`Om ${a.tijd}${a.klant_naam ? ` met ${a.klant_naam}` : ''}. Zie de agenda voor details.`},
         '/agenda')
     `
     resultaten.push(`afspraak_morgen: ${a.titel}`)

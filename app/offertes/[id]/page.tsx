@@ -8,13 +8,15 @@ import { sql } from '@/lib/db'
 import { berekenTotalen, formatEuro } from '@/lib/utils'
 import StatusBadge from '@/components/StatusBadge'
 import Icon from '@/components/Icon'
-import OfferteActions from './OfferteActions'
+import OfferteDetail from './OfferteDetail'
 import { idealAan } from '@/lib/betalen'
-import OfferteForm from './OfferteForm'
+import { margeOverRegels } from '@/lib/producten-shared'
+import { mislukteVerzendingen } from '@/lib/verzendlog'
 import OfferteKoppelen from '@/app/klussen/[id]/OfferteKoppelen'
 import crypto from 'crypto'
 import { getSession } from '@/lib/session'
 import { isEigenaar, regelVoorRol, rolUitSessie } from '@/lib/producten'
+import { formatDatum } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Offerte' }
 
@@ -76,7 +78,13 @@ export default async function OfferteDetailPage({
   const kosten = JSON.parse(JSON.stringify(kostenRows))
   const afspraken2 = JSON.parse(JSON.stringify(Array.isArray(afspraakRows) ? afspraakRows : []))
 
-  const totaalKosten = kosten.reduce((s: number, k: any) => s + Number(k.bedrag), 0)
+  const verzendFouten = (await mislukteVerzendingen('offerte', [offerteId])).map(f => ({ fout: f.fout, op: f.op, ontvanger: f.ontvanger }))
+
+  // Kosten = geboekte kosten van de klant + inkoop van de productregels (inkoop_ex, alleen bekend voor de eigenaar).
+  // Eerder telde alleen de kostentabel mee, waardoor een offerte met € 100 inkoop "100% marge" toonde.
+  const productInkoop = margeOverRegels(offerte.regels ?? [])
+  const kostenGeboekt = kosten.reduce((s: number, k: any) => s + Number(k.bedrag), 0)
+  const totaalKosten = kostenGeboekt + productInkoop.inkoop
   const marge = totalen.naTotaal - totaalKosten
   const margePct = totalen.naTotaal > 0 ? (marge / totalen.naTotaal) * 100 : 0
 
@@ -98,8 +106,8 @@ export default async function OfferteDetailPage({
           <div className="doc-sub">
             <Link href={`/klanten/${offerte.klant_id}`}>{offerte.klant_naam}</Link>
             {offerte.klus_id && <> · <Link href={`/klussen/${offerte.klus_id}`}>{offerte.klus_type_werk || `Project #${offerte.klus_id}`}</Link></>}
-            {' · '}{new Date(offerte.datum).toLocaleDateString('nl-NL')}
-            {offerte.geldig_tot && <> · geldig tot {new Date(offerte.geldig_tot).toLocaleDateString('nl-NL')}</>}
+            {' · '}{formatDatum(offerte.datum)}
+            {offerte.geldig_tot && <> · geldig tot {formatDatum(offerte.geldig_tot)}</>}
           </div>
         </div>
         <div className="doc-kop-acties">
@@ -125,21 +133,18 @@ export default async function OfferteDetailPage({
         <OfferteKoppelen offerteId={offerteId} klantId={offerte.klant_id} klantNaam={offerte.klant_naam} projecten={projectKeuzes} />
       )}
 
-      <div className="doc-grid">
-        {/* Formulier */}
-        <OfferteForm offerte={offerte} offerteId={offerteId} eigenaar={eigenaar} />
-
-        {/* Acties sidebar */}
-        <OfferteActions
-          offerte={offerte}
-          offerteId={offerteId}
-          totalen={totalen}
-          acceptUrl={acceptUrl}
-          facturen={facturen2}
-          afspraken={afspraken2}
-          idealAan={idealAan()}
-        />
-      </div>
+      {/* Formulier + acties; het totaal rekent live mee */}
+      <OfferteDetail
+        offerte={offerte}
+        offerteId={offerteId}
+        eigenaar={eigenaar}
+        totalen={totalen}
+        acceptUrl={acceptUrl}
+        facturen={facturen2}
+        afspraken={afspraken2}
+        idealAan={idealAan()}
+        verzendFouten={verzendFouten}
+      />
 
       {/* Kosten & marge: samenvatting zichtbaar, details inklapbaar */}
       <details className="zk zk-meer" style={{ marginTop: 22 }}>
@@ -155,7 +160,8 @@ export default async function OfferteDetailPage({
         <div className="vd-tegels lijst-tegels">
           {[
             { label: 'Offerte ex btw', value: formatEuro(totalen.naTotaal), color: undefined },
-            { label: 'Kosten klant', value: formatEuro(totaalKosten), color: 'var(--red)' },
+            ...(productInkoop.aantalRegels > 0 ? [{ label: 'Inkoop productregels', value: formatEuro(productInkoop.inkoop), color: 'var(--red)' }] : []),
+            { label: 'Kosten klant', value: formatEuro(kostenGeboekt), color: 'var(--red)' },
             { label: 'Bruto marge', value: formatEuro(marge), color: marge >= 0 ? 'var(--green)' : 'var(--red)' },
             { label: 'Marge %', value: `${margePct.toFixed(1).replace('.', ',')}%`, color: margePct >= 30 ? 'var(--green)' : margePct >= 15 ? '#f59e0b' : 'var(--red)' },
           ].map(stat => (
@@ -166,6 +172,11 @@ export default async function OfferteDetailPage({
           ))}
         </div>
 
+        {eigenaar && productInkoop.zonderInkoop > 0 && (
+          <div style={{ fontSize: '.8rem', color: 'var(--text-soft)', marginBottom: 8 }}>
+            {productInkoop.zonderInkoop} productregel{productInkoop.zonderInkoop === 1 ? '' : 's'} zonder inkoopprijs telt niet mee in de kosten.
+          </div>
+        )}
         {kosten.length === 0 ? (
           <div style={{ fontSize: '.86rem', color: 'var(--text-soft)' }}>
             Geen kosten geregistreerd voor {offerte.klant_naam}.{' '}
@@ -183,7 +194,7 @@ export default async function OfferteDetailPage({
               <tbody>
                 {kosten.map((k: any) => (
                   <tr key={k.id} style={{ cursor: 'default' }}>
-                    <td style={{ fontSize: '.82rem', color: 'var(--text-soft)' }}>{new Date(k.datum).toLocaleDateString('nl-NL')}</td>
+                    <td style={{ fontSize: '.82rem', color: 'var(--text-soft)' }}>{formatDatum(k.datum)}</td>
                     <td><span className="vd-chip chip-blauw">{CAT_LABELS[k.categorie] ?? k.categorie}</span></td>
                     <td style={{ fontWeight: 500 }}>{k.omschrijving}</td>
                     <td style={{ fontSize: '.82rem', color: 'var(--text-soft)' }}>{k.leverancier ?? '—'}</td>

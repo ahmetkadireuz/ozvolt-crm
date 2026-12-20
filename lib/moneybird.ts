@@ -1,5 +1,6 @@
 import { haalKlantVelden } from '@/lib/klant-gegevens'
 import { normBtw, normKvk, normPostcode, splitsNaam, type KlantVelden } from '@/lib/klant-zakelijk'
+import { vandaagSleutel } from '@/lib/tijd'
 
 const BASE = 'https://moneybird.com/api/v2'
 
@@ -236,7 +237,7 @@ export async function mbMarkeerBetaald(mbFactuurId: string, bedrag: number, datu
     method: 'PATCH',
     body: JSON.stringify({
       payment: {
-        payment_date: datum ?? new Date().toISOString().slice(0, 10),
+        payment_date: datum ?? vandaagSleutel(),
         price: bedrag.toFixed(2),
       },
     }),

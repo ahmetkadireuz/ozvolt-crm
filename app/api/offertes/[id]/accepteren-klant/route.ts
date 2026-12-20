@@ -3,6 +3,7 @@ import { legLaadpaalVast } from '@/lib/laadpaal-server'
 import { sql, berekenTotalen, formatEuro } from '@/lib/db'
 import { meld } from '@/lib/melding'
 import { sendMail, offerteBevestigingMailHtml } from '@/lib/mail'
+import { werkProjectstatusBijVoorOfferte } from '@/lib/projectstatus'
 import { getKlantSessie } from '@/lib/klant-sessie'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -54,6 +55,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   // Laadpaal: de getoonde productgegevens vastleggen, zodat de getekende offerte niet meer verandert
   await legLaadpaalVast(Number(getekend[0].id))
+  // Akkoord: project naar 'gepland' (alleen vooruit)
+  await werkProjectstatusBijVoorOfferte(Number(getekend[0].id))
 
   const regels = Array.isArray(offerte.regels) ? offerte.regels : JSON.parse(offerte.regels ?? '[]')
   const totalen = berekenTotalen(regels, Number(offerte.korting_pct ?? 0), Number(offerte.btw_pct ?? 21))

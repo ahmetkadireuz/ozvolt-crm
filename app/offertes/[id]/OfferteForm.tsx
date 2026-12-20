@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import RegelEditor from '@/components/RegelEditor'
 import WerkafsprakenEditor, { type WaItem, type Bijlage } from '@/components/WerkafsprakenEditor'
@@ -12,7 +12,11 @@ import Icon from '@/components/Icon'
 import { parseUoItems, type UoItem } from '@/lib/uitgangspunten'
 import type { RegelItem } from '@/lib/utils'
 
-export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { offerte: any; offerteId: number; eigenaar?: boolean }) {
+export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLive }: {
+  offerte: any; offerteId: number; eigenaar?: boolean
+  /** Live meerekenen: regels/korting/btw zoals ze nu in de editor staan (nog niet opgeslagen) */
+  onLive?: (regels: RegelItem[], korting: number, btw: number) => void
+}) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [regels, setRegels] = useState<RegelItem[]>(offerte.regels ?? [])
@@ -59,8 +63,14 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
   const vergrendeld = !!offerte.accepted_at
   const vervangen = offerte.status === 'vervangen'
   const [melding, setMelding] = useState<string | null>(null)
+  const [regelFout, setRegelFout] = useState<string | null>(null)
 
-  async function saveForm(fd: FormData) {
+  useEffect(() => { onLive?.(regels, kortingPct, btwPct) }, [regels, kortingPct, btwPct, onLive])
+
+  /** true = opgeslagen */
+  async function saveForm(fd: FormData): Promise<boolean> {
+    // Ongeldig bedrag of korting: niet opslaan (niets stil omzetten naar 0 of € 1,23)
+    if (regelFout && !vergrendeld) { setMelding(`Niet opgeslagen — ${regelFout}`); return false }
     const res = await fetch(`/api/offertes/${offerteId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -79,9 +89,10 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
     if (!res.ok) {
       const data = await res.json().catch(() => ({}))
       setMelding(data?.error ?? 'Opslaan mislukt')
-    } else {
-      setMelding(null)
+      return false
     }
+    setMelding(null)
+    return true
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -98,9 +109,9 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
   async function handlePdf() {
     if (!formRef.current) return
     setSaving(true)
-    await saveForm(new FormData(formRef.current))
+    const ok = await saveForm(new FormData(formRef.current))
     setSaving(false)
-    window.open(`/api/offertes/${offerteId}/pdf`, '_blank')
+    if (ok || vergrendeld) window.open(`/api/offertes/${offerteId}/pdf`, '_blank')
     router.refresh()
   }
 
@@ -145,6 +156,7 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
           kortingBedrag={kortingPct}
           btwPct={btwPct}
           onChange={(r, k, b) => { setRegels(r); setKortingPct(k); setBtwPct(b) }}
+          onFout={setRegelFout}
           productKiezer
           toonMarge={eigenaar}
         />
@@ -193,7 +205,7 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
       </details>
 
       <div style={{ display: 'flex', gap: 10 }}>
-        <button type="submit" className="btn btn-primary" disabled={saving}>
+        <button type="submit" className="btn btn-primary" disabled={saving || (!!regelFout && !vergrendeld)} title={regelFout ?? undefined}>
           <Icon name="check" size={18} />
           {saving ? 'Opslaan…' : 'Offerte opslaan'}
         </button>

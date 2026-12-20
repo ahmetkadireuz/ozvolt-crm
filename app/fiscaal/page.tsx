@@ -36,7 +36,8 @@ function Rij({ label, bedrag, sterk, min }: { label: string; bedrag: number | nu
   )
 }
 
-export default async function FiscaalPage({ searchParams }: { searchParams: { jaar?: string } }) {
+export default async function FiscaalPage(props: { searchParams: Promise<{ jaar?: string }> }) {
+  const searchParams = await props.searchParams;
   const jaar = Number(searchParams.jaar) || new Date().getFullYear()
   const gekoppeld = !!process.env.MONEYBIRD_API_TOKEN && !!process.env.MONEYBIRD_ADMIN_ID
   const profiel = await haalProfiel(jaar)

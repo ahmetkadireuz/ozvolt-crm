@@ -34,7 +34,7 @@ export default async function OffertesPage({ searchParams }: { searchParams: Pro
   counts.forEach((r: any) => { cm[r.status] = r.n; cm['alles'] = (cm['alles'] || 0) + r.n })
 
   // Tegels: altijd over alle offertes, los van het filter
-  const alle = await sql`SELECT status, regels, korting_pct, btw_pct, geldig_tot, accepted_at FROM offertes WHERE status <> 'vervangen'`
+  const alle = await sql`SELECT status, regels, korting_pct, btw_pct, geldig_tot, accepted_at, datum FROM offertes WHERE status <> 'vervangen'`
   const nu = new Date()
   const over7 = new Date(nu.getTime() + 7 * 864e5)
   const jaarStart = new Date(nu.getFullYear(), 0, 1)
@@ -46,7 +46,10 @@ export default async function OffertesPage({ searchParams }: { searchParams: Pro
       wacht += bedrag; wachtN++
       if (o.geldig_tot && new Date(o.geldig_tot) <= over7) verlooptN++
     }
-    if ((o.status === 'geaccepteerd' || o.accepted_at) && o.accepted_at && new Date(o.accepted_at) >= jaarStart) { akkoordJaar += bedrag; akkoordN++ }
+    // Akkoord = getekend (accepted_at) óf handmatig op geaccepteerd gezet (dan geen accepted_at: telt op offertedatum).
+    // Eerder telden alleen offertes met accepted_at, waardoor handmatig geaccepteerde offertes ontbraken.
+    const akkoordOp = o.accepted_at ?? (o.status === 'geaccepteerd' ? o.datum : null)
+    if ((o.status === 'geaccepteerd' || o.accepted_at) && akkoordOp && new Date(akkoordOp) >= jaarStart) { akkoordJaar += bedrag; akkoordN++ }
   }
   const tegels = [
     { label: `Wacht op akkoord (${wachtN})`, waarde: formatEuro(wacht), href: '/offertes?status=gestuurd', rood: false },

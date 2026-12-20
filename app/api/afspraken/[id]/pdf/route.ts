@@ -3,6 +3,7 @@ import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { ibanAanwezig, ibanLeesbaar } from '@/lib/betalen'
 import { escapeHtml, tekstHtml } from '@/lib/tekst'
+import { formatDatumLang, formatDatumTijd } from '@/lib/tijd'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const siteUrl = process.env.SITE_URL ?? 'https://portaal.ozvoltelektro.nl'
   const afspraakNr = `OZWA-${String(w.afspraaknummer).padStart(4, '0')}`
-  const datum = new Date(w.datum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })
+  const datum = formatDatumLang(w.datum)
 
   const html = `<!DOCTYPE html>
 <html lang="nl">
@@ -86,7 +87,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 <body>
 
 <div class="printbar">
-  <span style="color:rgba(255,255,255,.65);font-size:13px;">Werkafspraken ${afspraakNr} — ${w.klant_naam}</span>
+  <span style="color:rgba(255,255,255,.65);font-size:13px;">Werkafspraken ${afspraakNr} — ${escapeHtml(w.klant_naam)}</span>
   <div style="display:flex;gap:8px;">
     <button class="btn-p" onclick="window.print()">🖨 Afdrukken / PDF opslaan</button>
     <button class="btn-x" onclick="window.close()">✕</button>
@@ -110,7 +111,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         <div class="doc-type">Werkafspraken</div>
         <div class="doc-nr">${afspraakNr}</div>
       </div>
-      <div class="doc-status">${w.status ?? 'concept'}</div>
+      <div class="doc-status">${escapeHtml(w.status ?? 'concept')}</div>
     </div>
   </div>
   <div class="stripe"></div>
@@ -119,11 +120,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     <div class="info-row">
       <div class="info-card">
         <div class="info-card-label">Afspraken voor</div>
-        <h3>${w.klant_naam}</h3>
+        <h3>${escapeHtml(w.klant_naam)}</h3>
         <p>
-          ${w.klant_adres ? w.klant_adres.replace(/\n/g, '<br>') + '<br>' : ''}
-          ${w.klant_email ? w.klant_email + '<br>' : ''}
-          ${w.klant_telefoon ?? ''}
+          ${w.klant_adres ? escapeHtml(w.klant_adres).replace(/\n/g, '<br>') + '<br>' : ''}
+          ${w.klant_email ? escapeHtml(w.klant_email) + '<br>' : ''}
+          ${escapeHtml(w.klant_telefoon ?? '')}
         </p>
       </div>
       <div class="info-card">
@@ -158,7 +159,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     ${w.notities ? `
     <div class="notities">
       <div class="notities-title">Aanvullende opmerkingen</div>
-      <p>${w.notities}</p>
+      <p>${escapeHtml(w.notities)}</p>
     </div>` : ''}
 
     ${w.accept_token ? `
@@ -169,7 +170,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         <div style="font-size: 10px; font-weight: 700; color: #4c7191; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px;">Bevestigingslink</div>
         <a href="${siteUrl}/werkafspraak/${w.accept_token}" style="color: #1d2f4c; font-size: 12px; word-break: break-all;">${siteUrl}/werkafspraak/${w.accept_token}</a>
       </div>
-      ${w.accepted_at ? `<div style="margin-top: 12px; color: #16a34a; font-size: 12px; font-weight: 600;">✓ Digitaal bevestigd door ${w.accepted_name ?? ''} op ${new Date(w.accepted_at).toLocaleString('nl-NL')}</div>` : ''}
+      ${w.accepted_at ? `<div style="margin-top: 12px; color: #16a34a; font-size: 12px; font-weight: 600;">✓ Digitaal bevestigd door ${escapeHtml(w.accepted_name ?? '')} op ${formatDatumTijd(w.accepted_at)}</div>` : ''}
     </div>` : `
     <div class="akkoord">
       <div class="akkoord-title">Akkoordverklaring</div>
