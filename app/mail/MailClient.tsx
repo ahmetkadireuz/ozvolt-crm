@@ -6,7 +6,7 @@ import Icon from '@/components/Icon'
 const SJABLONEN = [
   { label: 'Offerte follow-up', prompt: 'Schrijf een vriendelijke follow-up mail voor een openstaande offerte.' },
   { label: 'Afspraak bevestiging', prompt: 'Schrijf een mail om een afspraak voor een installatie te bevestigen.' },
-  { label: 'Oplevering bericht', prompt: 'Schrijf een mail om de oplevering van een klus te melden.' },
+  { label: 'Oplevering bericht', prompt: 'Schrijf een mail om de oplevering van een project te melden.' },
   { label: 'Betalingsherinnering', prompt: 'Schrijf een vriendelijke betalingsherinnering voor een openstaande factuur.' },
   { label: 'Welkomstmail nieuwe klant', prompt: 'Schrijf een welkomstmail voor een nieuwe klant.' },
 ]
@@ -80,11 +80,11 @@ export default function MailClient({ klanten, klussen, aiActief }: {
               </div>
               {form.klant_id && (
                 <div>
-                  <label className="form-label">Klus</label>
+                  <label className="form-label">Project</label>
                   <select className="form-ctrl" value={form.klus_id} onChange={e => setForm(f => ({ ...f, klus_id: e.target.value }))}>
-                    <option value="">— Geen klus —</option>
+                    <option value="">— Geen project —</option>
                     {klussen.filter(k => k.klant_id === Number(form.klant_id)).map(k => (
-                      <option key={k.id} value={k.id}>{k.type_werk || `Klus #${k.id}`}</option>
+                      <option key={k.id} value={k.id}>{k.type_werk || `Project #${k.id}`}</option>
                     ))}
                   </select>
                 </div>

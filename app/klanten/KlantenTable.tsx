@@ -36,7 +36,7 @@ export default function KlantenTable({ klanten }: { klanten: any[] }) {
                 <th>Type</th>
                 <th>Telefoon</th>
                 <th>Locatie</th>
-                <th>Klussen</th>
+                <th>Projecten</th>
                 <th>Aangemaakt</th>
               </tr>
             </thead>

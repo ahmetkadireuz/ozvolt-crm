@@ -98,11 +98,11 @@ export default function GroepenverklaringClient({ klanten, klussen }: { klanten:
               </div>
               {form.klant_id && (
                 <div>
-                  <label className="form-label">Klus</label>
+                  <label className="form-label">Project</label>
                   <select className="form-ctrl" value={form.klus_id} onChange={e => setForm(f => ({ ...f, klus_id: e.target.value }))}>
-                    <option value="">— Kies klus —</option>
+                    <option value="">— Kies project —</option>
                     {klussen.filter(k => k.klant_id === Number(form.klant_id)).map(k => (
-                      <option key={k.id} value={k.id}>{k.type_werk || `Klus #${k.id}`}</option>
+                      <option key={k.id} value={k.id}>{k.type_werk || `Project #${k.id}`}</option>
                     ))}
                   </select>
                 </div>

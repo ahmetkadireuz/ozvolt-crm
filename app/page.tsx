@@ -35,6 +35,11 @@ function geleden(dt: string) {
 }
 
 const BRON: Record<string, string> = { contact: 'website', website: 'website', whatsapp: 'WhatsApp', mail: 'mail', email: 'mail', telefoon: 'telefoon', handmatig: 'handmatig' }
+/** "via website", "via WhatsApp" … maar niet "via handmatig" */
+const bronTekst = (bron: unknown) => {
+  const b = BRON[String(bron ?? '').toLowerCase()] ?? (String(bron ?? '') || 'handmatig')
+  return b === 'handmatig' ? 'handmatig ingevoerd' : `via ${b}`
+}
 
 const CHIP: Record<TeDoenSoort, string> = {
   te_laat: 'chip-rood', aanvraag: 'chip-blauw', factuur: 'chip-blauw', inkoop: 'chip-groen', verloopt: 'chip-amber', offerte: 'chip-amber',
@@ -137,7 +142,7 @@ export default async function Vandaag() {
                       <span className="vd-actie-titel">{k.type_werk || 'Nieuwe aanvraag'}</span>
                       <span className="vd-actie-uitleg">
                         {[k.klant_naam, k.locatie].filter(Boolean).join(', ')}
-                        {' · '}via {BRON[String(k.bron ?? '').toLowerCase()] ?? (k.bron || 'handmatig')} · {geleden(k.aangemaakt_op)}
+                        {' · '}{bronTekst(k.bron)} · {geleden(k.aangemaakt_op)}
                       </span>
                     </Link>
                   </li>

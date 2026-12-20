@@ -193,7 +193,7 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
                       <div style={{ height: '100%', background: isActive ? '#fff' : '#16a34a', width: `${pct}%`, transition: 'width .3s' }} />
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                      <span style={{ fontSize: '.72rem', opacity: .7 }}>{lItems.filter(i => i.afgevinkt).length}/{lItems.length} items</span>
+                      <span style={{ fontSize: '.72rem', opacity: .7 }}>{lItems.filter(i => i.afgevinkt).length}/{lItems.length} {lItems.length === 1 ? 'item' : 'items'}</span>
                       {totEx > 0 && <span style={{ fontSize: '.72rem', opacity: .8, fontWeight: 600 }}>{euro(totEx)} ex</span>}
                     </div>
                   </div>
@@ -497,16 +497,16 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
                 </select>
               </div>
               <div>
-                <label className="form-label">Klus koppelen <span style={{ color: 'var(--text-soft)', fontWeight: 400 }}>(optioneel)</span></label>
+                <label className="form-label">Project koppelen <span style={{ color: 'var(--text-soft)', fontWeight: 400 }}>(optioneel)</span></label>
                 <select className="form-ctrl" value={lijstForm.klus_id}
                   onChange={e => setLijstForm(f => ({ ...f, klus_id: e.target.value }))}
                   disabled={!lijstForm.klant_id}>
-                  <option value="">— {lijstForm.klant_id ? 'Geen klus' : 'Selecteer eerst een klant'} —</option>
+                  <option value="">— {lijstForm.klant_id ? 'Geen project' : 'Selecteer eerst een klant'} —</option>
                   {klussen
                     .filter(k => !lijstForm.klant_id || k.klant_id === Number(lijstForm.klant_id))
                     .map(k => (
                       <option key={k.id} value={k.id}>
-                        {lijstForm.klant_id ? (k.type_werk || `Klus #${k.id}`) : `${k.klant_naam} — ${k.type_werk || `Klus #${k.id}`}`}
+                        {lijstForm.klant_id ? (k.type_werk || `Project #${k.id}`) : `${k.klant_naam} — ${k.type_werk || `Project #${k.id}`}`}
                       </option>
                     ))}
                 </select>

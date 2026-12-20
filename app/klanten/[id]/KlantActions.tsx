@@ -110,7 +110,7 @@ export default function KlantActions({ klant, klantId }: { klant: any; klantId: 
   }
 
   async function deleteKlant() {
-    if (!confirm(`${klant.naam ?? 'Deze klant'} verwijderen? Alle klussen, offertes en facturen worden ook verwijderd.`)) return
+    if (!confirm(`${klant.naam ?? 'Deze klant'} verwijderen? Alle projecten, offertes en facturen worden ook verwijderd.`)) return
     await fetch(`/api/klanten/${klantId}`, { method: 'DELETE' })
     router.refresh()
     router.push('/klanten')

@@ -40,11 +40,11 @@ export default async function KlantenPage({ searchParams }: { searchParams: Prom
       </div>
 
       <div className="toolbar">
-        <form style={{ display: 'flex', gap: 6 }}>
-          <input className="form-ctrl" type="search" name="q" defaultValue={q} placeholder="Zoek op naam, e-mail of locatie…" style={{ width: 280 }} />
+        <form style={{ display: 'flex', gap: 6, flex: '1 1 260px', maxWidth: 360, minWidth: 0 }}>
+          <input className="form-ctrl" type="search" name="q" defaultValue={q} placeholder="Zoek op naam, e-mail of locatie…" style={{ flex: 1, minWidth: 0 }} />
           <button type="submit" className="btn btn-ghost btn-sm">Zoeken</button>
         </form>
-        <span style={{ marginLeft: 'auto', color: 'var(--text-soft)', fontSize: '.8rem' }}>{klanten.length} klanten</span>
+        <span style={{ marginLeft: 'auto', color: 'var(--text-soft)', fontSize: '.8rem' }}>{klanten.length} {klanten.length === 1 ? 'klant' : 'klanten'}</span>
       </div>
 
       <KlantenTable klanten={klanten as any[]} />

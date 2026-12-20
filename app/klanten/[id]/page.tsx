@@ -49,7 +49,7 @@ export default async function KlantDetailPage({
         <div style={{ display: 'flex', gap: 8 }}>
           <Link href={`/klussen/nieuw?klant=${klantId}`} className="btn btn-primary btn-sm">
             <Icon name="plus" size={16} />
-            Nieuwe klus
+            Nieuw project
           </Link>
         </div>
       </div>
@@ -94,15 +94,15 @@ export default async function KlantDetailPage({
           {/* Klussen */}
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div className="section-label" style={{ margin: 0 }}>Klussen ({klussen.length})</div>
+              <div className="section-label" style={{ margin: 0 }}>Projecten ({klussen.length})</div>
               <Link href={`/klussen/nieuw`} className="btn btn-ghost btn-sm">+ Nieuw</Link>
             </div>
             {klussen.length === 0
-              ? <p style={{ color: 'var(--text-soft)', fontSize: '.82rem', margin: 0 }}>Geen klussen.</p>
+              ? <p style={{ color: 'var(--text-soft)', fontSize: '.82rem', margin: 0 }}>Geen projecten.</p>
               : klussen.map((k: any) => (
                   <Link key={k.id} href={`/klussen/${k.id}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', textDecoration: 'none', padding: '8px 0', borderBottom: '1px solid var(--line-soft)' }}>
                     <div>
-                      <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: '.84rem' }}>{k.type_werk || `Klus #${k.id}`}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: '.84rem' }}>{k.type_werk || `Project #${k.id}`}</div>
                       <div style={{ fontSize: '.75rem', color: 'var(--text-soft)' }}>{new Date(k.aangemaakt_op).toLocaleDateString('nl-NL')}</div>
                     </div>
                     <StatusBadge status={k.status} />

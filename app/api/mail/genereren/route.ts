@@ -23,7 +23,7 @@ Bedrijfsinfo:
 - Email: financien@ozvoltelektro.nl
 
 ${klant_naam ? `Klant: ${klant_naam}` : ''}
-${klus_info ? `Klus: ${klus_info}` : ''}
+${klus_info ? `Project: ${klus_info}` : ''}
 Onderwerp: ${onderwerp || 'Niet opgegeven'}
 Toon: ${toon}
 ${context ? `Extra context: ${context}` : ''}
