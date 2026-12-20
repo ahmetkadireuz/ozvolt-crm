@@ -44,6 +44,8 @@ export const metadata: Metadata = {
     title: 'Ozvolt',
     statusBarStyle: 'black-translucent',
   },
+  // Next.js 16 zet bij capable alleen nog mobile-web-app-capable; iOS (beginschermapp) blijft deze tag lezen
+  other: { 'apple-mobile-web-app-capable': 'yes' },
   icons: {
     icon: [
       { url: '/favicon.svg?v=3', type: 'image/svg+xml' },
