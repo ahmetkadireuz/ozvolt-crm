@@ -7,6 +7,7 @@ import { parseUoItems } from '@/lib/uitgangspunten'
 import { bewaarInkoopInRegels, rolUitSessie } from '@/lib/producten-shared'
 import { batterijVoorOpslaan, ensureBatterijKolom } from '@/lib/thuisbatterij-server'
 import { legLaadpaalVast } from '@/lib/laadpaal-server'
+import { werkProjectstatusBijVoorOfferte } from '@/lib/projectstatus'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireSession()
@@ -142,6 +143,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       UPDATE offertes SET status = 'gestuurd', sent_at = COALESCE(sent_at, NOW())
       WHERE id = ${offerteId} AND status = 'concept' AND accepted_at IS NULL
     `
+    await werkProjectstatusBijVoorOfferte(offerteId)
   }
   return NextResponse.json({ ok: true })
 }

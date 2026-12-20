@@ -5,6 +5,7 @@ import { sendMail, offerteMailHtml } from '@/lib/mail'
 import crypto from 'crypto'
 import { offerteMailBetaalUrl } from '@/lib/offerte-betalen'
 import { haalKlantBlok } from '@/lib/klant-gegevens'
+import { werkProjectstatusBijVeilig } from '@/lib/projectstatus'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -27,6 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const acceptUrl = `${siteUrl}/offerte/${token}`
 
   await sql`UPDATE offertes SET accept_token = ${token}, sent_at = NOW(), status = 'gestuurd', bijgewerkt_op = NOW() WHERE id = ${offerteId}`
+  await werkProjectstatusBijVeilig(offerte.klus_id)
 
   // Optioneel werkafspraken meesturen
   const body = await req.json().catch(() => ({}))

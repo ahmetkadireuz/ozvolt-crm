@@ -95,7 +95,7 @@ export default async function KlantDetailPage({
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div className="section-label" style={{ margin: 0 }}>Klussen ({klussen.length})</div>
-              <Link href={`/klussen/nieuw`} className="btn btn-ghost btn-sm">+ Nieuw</Link>
+              <Link href={`/klussen/nieuw?klant=${klantId}`} className="btn btn-ghost btn-sm">+ Nieuw</Link>
             </div>
             {klussen.length === 0
               ? <p style={{ color: 'var(--text-soft)', fontSize: '.82rem', margin: 0 }}>Geen klussen.</p>

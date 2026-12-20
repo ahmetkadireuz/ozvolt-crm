@@ -29,6 +29,11 @@ const nextConfig = {
     ]
   },
   serverExternalPackages: ['@neondatabase/serverless'],
+  experimental: {
+    // Geen client-side cache van dynamische pagina's (Next 14 bewaart ze standaard 30 s):
+    // na een betaling of statuswijziging moeten Vandaag, Cijfers en Boekhouding direct kloppen.
+    staleTimes: { dynamic: 0 },
+  },
 }
 
 export default nextConfig

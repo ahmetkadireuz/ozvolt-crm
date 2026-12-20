@@ -67,8 +67,14 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
   }
 
   async function deleteFactuur() {
-    if (!confirm('Factuur verwijderen?')) return
-    await fetch(`/api/facturen/${factuurId}`, { method: 'DELETE' })
+    if (!confirm(`Concept ${factuur.factuurnummer} definitief verwijderen?`)) return
+    const res = await fetch(`/api/facturen/${factuurId}`, { method: 'DELETE' })
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}))
+      alert(d.error ?? 'Verwijderen mislukt')
+      router.refresh()
+      return
+    }
     router.push('/facturen')
   }
 
@@ -155,10 +161,16 @@ export default function FactuurActions({ factuur, factuurId, totalen, mbConfigur
       <details className="zk zk-meer" open={planOpen}>
         <summary>{planOpen ? '50/50 betaalplan' : 'Meer opties'}</summary>
         <Betaalplan5050 factuurId={factuurId} factuur={factuur} />
-        <button type="button" className="btn btn-danger-outline btn-sm" onClick={deleteFactuur} style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}>
-          <Icon name="trash" size={16} />
-          Factuur verwijderen
-        </button>
+        {factuur.verwijder_blokkade ? (
+          <p className="zk-uitleg" style={{ marginTop: 12 }}>
+            <Icon name="alert-circle" size={14} /> Niet te verwijderen: {factuur.verwijder_blokkade}
+          </p>
+        ) : (
+          <button type="button" className="btn btn-danger-outline btn-sm" onClick={deleteFactuur} style={{ width: '100%', justifyContent: 'center', marginTop: 12 }}>
+            <Icon name="trash" size={16} />
+            Concept verwijderen
+          </button>
+        )}
       </details>
     </div>
   )
@@ -201,7 +213,7 @@ function Betaalplan5050({ factuurId, factuur }: { factuurId: number; factuur: an
       <div style={{ fontSize: '.8rem', color: 'var(--text-mute)', lineHeight: 1.55 }}>
         {soort === 'voorschot' && <>Dit is de <strong>voorschotfactuur</strong> (50%). Het restant staat op de eindfactuur; de klant kan beide termijnen meteen betalen, elk met een eigen Tikkie.</>}
         {soort === 'eind' && <>Dit is de <strong>eindfactuur</strong>. Het betaalde voorschot staat als aftrekregel op de factuur.{factuur.status === 'concept' && ' Nog niet zichtbaar voor de klant: hij gaat automatisch mee open (met eigen Tikkie) zodra de voorschotfactuur verstuurd is.'}</>}
-        {soort === 'normaal' && !oudeStijl && !blokkade && 'Klant betaalt in 1x. Splitsen maakt een voorschotfactuur (50% bij start) en een eindfactuur (50% na oplevering, termijn 30 dagen); beide zijn meteen te betalen.'}
+        {soort === 'normaal' && !oudeStijl && !blokkade && 'Klant betaalt in 1x. Splitsen maakt een voorschotfactuur (50% bij start) en een eindfactuur (50% na oplevering, betalingstermijn zoals ingesteld bij Boekhouding); beide zijn meteen te betalen.'}
         {soort === 'normaal' && !oudeStijl && blokkade && `Klant betaalt in 1x. Splitsen kan niet meer: deze factuur ${blokkade}.`}
         {oudeStijl && 'Oude 50/50-werkwijze (twee betaallinks op één factuur). Laat deze factuur zo afhandelen.'}
       </div>

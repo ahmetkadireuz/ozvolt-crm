@@ -7,6 +7,7 @@ import localFont from 'next/font/local'
 import './globals.css'
 import { requireSession, type Rol } from '@/lib/session'
 import { sql } from '@/lib/db'
+import { telNieuweAanvragen } from '@/lib/dashboard-cache'
 import Sidebar from '@/components/Sidebar'
 import MobileFab from '@/components/MobileFab'
 
@@ -86,11 +87,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       const session = await requireSession()
       if (session) {
         rol = session.rol ?? 'eigenaar'
-        const [r1, r2] = await Promise.all([
-          sql`SELECT COUNT(*)::int AS n FROM klussen WHERE status = 'nieuw'`,
+        const [n1, r2] = await Promise.all([
+          // Zelfde telling als Vandaag: demo/test-klanten (is_demo) tellen niet mee
+          telNieuweAanvragen(),
           sql`SELECT COUNT(*)::int AS n FROM admin_notifications WHERE gelezen = FALSE`,
         ])
-        nieuwCount = r1[0]?.n ?? 0
+        nieuwCount = n1
         notifCount = r2[0]?.n ?? 0
       }
     } catch {}

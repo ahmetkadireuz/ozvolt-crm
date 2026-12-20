@@ -4,6 +4,7 @@ export const revalidate = 0
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { formatEuro } from '@/lib/db'
+import { berekenTotalen } from '@/lib/utils'
 import { getDashboardData } from '@/lib/dashboard-cache'
 import StatusBadge from '@/components/StatusBadge'
 import Icon from '@/components/Icon'
@@ -15,8 +16,7 @@ export const metadata: Metadata = { title: 'Boekhouding & cijfers' }
 // toont bewust geen bedragen meer; hier staan ze bij elkaar.
 
 function totaalFactuur(f: any) {
-  const sub = f.regels.reduce((acc: number, r: any) => acc + Number(r.aantal) * Number(r.prijs), 0)
-  return sub * (1 + f.btw_pct / 100)
+  return berekenTotalen(Array.isArray(f.regels) ? f.regels : [], 0, Number(f.btw_pct ?? 21)).inclBtw
 }
 function totaalOfferte(o: any) {
   const sub = o.regels.reduce((acc: number, r: any) => acc + Number(r.aantal) * Number(r.prijs), 0)
@@ -25,12 +25,10 @@ function totaalOfferte(o: any) {
 }
 
 export default async function CijfersPage() {
-  const { stats, geldStats, openFacturen, recenteOffertes } = await getDashboardData()
-  const s = stats[0]
-  const g = geldStats[0]
+  const { facturen: fc, offertesOpen, offertesWaarde, openFacturen, recenteOffertes } = await getDashboardData()
 
-  const omzetTrend = Number(g.omzet_vorige_maand) > 0
-    ? Math.round(((Number(g.omzet_maand) - Number(g.omzet_vorige_maand)) / Number(g.omzet_vorige_maand)) * 100)
+  const omzetTrend = fc.omzetVorigeMaand > 0
+    ? Math.round(((fc.omzetMaand - fc.omzetVorigeMaand) / fc.omzetVorigeMaand) * 100)
     : null
   const maandNaam = new Date().toLocaleDateString('nl-NL', { month: 'long', timeZone: 'Europe/Amsterdam' })
 
@@ -48,7 +46,7 @@ export default async function CijfersPage() {
         <Link href="/facturen?status=betaald" className="stat-link">
           <div className="stat-card">
             <div className="stat-label"><span className="stat-dot green" /> Omzet {maandNaam}</div>
-            <div className="stat-value">{formatEuro(Number(g.omzet_maand))}</div>
+            <div className="stat-value">{formatEuro(fc.omzetMaand)}</div>
             {omzetTrend !== null
               ? <div className="stat-sub" style={{ color: omzetTrend >= 0 ? 'var(--green)' : 'var(--red)' }}>
                   {omzetTrend >= 0 ? '↑' : '↓'} {Math.abs(omzetTrend)}% vs vorige maand
@@ -60,27 +58,27 @@ export default async function CijfersPage() {
         <Link href="/offertes" className="stat-link">
           <div className="stat-card">
             <div className="stat-label"><span className="stat-dot purple" /> Open offertes</div>
-            <div className="stat-value">{formatEuro(Number(g.offertes_waarde))}</div>
-            <div className="stat-sub">{s.offertes_open} offerte{s.offertes_open !== 1 ? 's' : ''} uitstaand</div>
+            <div className="stat-value">{formatEuro(offertesWaarde)}</div>
+            <div className="stat-sub">{offertesOpen} offerte{offertesOpen !== 1 ? 's' : ''} uitstaand</div>
           </div>
         </Link>
 
         <Link href="/facturen" className="stat-link">
           <div className="stat-card">
             <div className="stat-label"><span className="stat-dot orange" /> Open facturen</div>
-            <div className="stat-value">{formatEuro(Number(g.facturen_open_waarde))}</div>
-            <div className="stat-sub">{s.facturen_open} {s.facturen_open === 1 ? 'factuur' : 'facturen'} open</div>
+            <div className="stat-value">{formatEuro(fc.open.bedrag)}</div>
+            <div className="stat-sub">{fc.open.aantal} {fc.open.aantal === 1 ? 'factuur' : 'facturen'} open</div>
           </div>
         </Link>
 
         <Link href="/facturen?status=te_laat" className="stat-link">
           <div className="stat-card">
-            <div className="stat-label"><span className={`stat-dot ${s.te_laat > 0 ? 'red' : 'green'}`} /> Te laat</div>
-            <div className="stat-value" style={{ color: s.te_laat > 0 ? 'var(--red)' : 'var(--text-soft)' }}>
-              {s.te_laat > 0 ? formatEuro(Number(g.te_laat_waarde)) : '—'}
+            <div className="stat-label"><span className={`stat-dot ${fc.teLaat.aantal > 0 ? 'red' : 'green'}`} /> Te laat</div>
+            <div className="stat-value" style={{ color: fc.teLaat.aantal > 0 ? 'var(--red)' : 'var(--text-soft)' }}>
+              {fc.teLaat.aantal > 0 ? formatEuro(fc.teLaat.bedrag) : '—'}
             </div>
-            <div className="stat-sub" style={{ color: s.te_laat > 0 ? 'var(--red)' : 'var(--text-mute)' }}>
-              {s.te_laat > 0 ? `${s.te_laat} ${s.te_laat === 1 ? 'factuur' : 'facturen'} verlopen` : 'Alles op tijd'}
+            <div className="stat-sub" style={{ color: fc.teLaat.aantal > 0 ? 'var(--red)' : 'var(--text-mute)' }}>
+              {fc.teLaat.aantal > 0 ? `${fc.teLaat.aantal} ${fc.teLaat.aantal === 1 ? 'factuur' : 'facturen'} verlopen` : 'Alles op tijd'}
             </div>
           </div>
         </Link>
@@ -104,7 +102,7 @@ export default async function CijfersPage() {
                   <div style={{ fontSize: '.76rem', color: 'var(--text-mute)' }}>{f.factuurnummer} · {new Date(f.factuurdatum).toLocaleDateString('nl-NL')}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontWeight: 700, fontSize: '.9rem', color: f.status === 'te_laat' ? 'var(--red)' : 'var(--navy)' }}>
+                  <div style={{ fontWeight: 700, fontSize: '.9rem', color: f.status === 'te_laat' || f.verlopen ? 'var(--red)' : 'var(--navy)' }}>
                     {formatEuro(totaalFactuur(f))}
                   </div>
                   <StatusBadge status={f.status} />
