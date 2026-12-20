@@ -90,9 +90,9 @@ export default function BestandenClient() {
       <div className="zk" style={kaart}>
         <h2 className="zk-kop">Hoe het nu werkt</h2>
         <div className="zk-uitleg" style={{ marginTop: 0 }}>
-          Nieuwe uploads (projectfoto&apos;s, opleverrapporten, groenverklaringen, offertebijlagen en -foto&apos;s,
+          Nieuwe uploads (projectfoto&apos;s, opleverrapporten, groepenverklaringen, offertebijlagen en -foto&apos;s,
           productfoto&apos;s) staan niet meer op een openbare link. Ze zijn alleen te openen via het CRM:
-          jij ziet alles; een klant ziet in zijn portaal alleen zijn eigen rapporten, groenverklaringen en offertes
+          jij ziet alles; een klant ziet in zijn portaal alleen zijn eigen rapporten, groepenverklaringen en offertes
           — nooit dossierfoto&apos;s; de offertepagina geeft alleen tijdelijke links naar de bijlagen van die offerte.
           <br /><br />
           Opslag:{' '}

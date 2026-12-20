@@ -91,7 +91,7 @@ export function SchouwingKaart({ klusId, velden, waarden, schouwingOp, fotos, aa
     try {
       await patchDossier(klusId, { schouwing: { [sleutel]: vals[sleutel] ?? '' } })
       bewaard.current[sleutel] = vals[sleutel] ?? ''
-      setOpgeslagen(sleutel); setTimeout(() => setOpgeslagen(o => (o === sleutel ? null : o)), 1500)
+      setOpgeslagen(sleutel); setTimeout(() => setOpgeslagen(o => (o === sleutel ? null : o)), 2500)
     } catch (e: any) { setFout(e.message) }
   }
 
@@ -104,17 +104,24 @@ export function SchouwingKaart({ klusId, velden, waarden, schouwingOp, fotos, aa
     <section className="zk" aria-label="Schouwing">
       <div className="zk-kop">
         <span>Schouwing</span>
-        <button type="button" onClick={wisselGedaan} className={`vd-chip ${schouwingOp ? 'chip-groen' : 'chip-amber'}`}
-          style={{ border: 'none', cursor: 'pointer', font: 'inherit', fontSize: '.74rem', fontWeight: 600 }}
-          title={schouwingOp ? 'Klik om terug te zetten' : 'Klik als de schouwing gedaan is'}>
-          {schouwingOp ? `✓ Gedaan op ${datumKort(schouwingOp)}` : 'Nog niet gedaan'}
-        </button>
+        {schouwingOp ? (
+          <button type="button" onClick={wisselGedaan} className="vd-chip chip-groen"
+            style={{ border: '1px solid currentColor', cursor: 'pointer', font: 'inherit', fontSize: '.74rem', fontWeight: 600 }}
+            title="Klik om terug te zetten">
+            ✓ Gedaan op {datumKort(schouwingOp)}
+          </button>
+        ) : (
+          <button type="button" onClick={wisselGedaan} className="btn btn-ghost btn-sm"
+            title="Nog niet gedaan — klik als de schouwing gedaan is">
+            <Icon name="check" size={14} /> Markeer als gedaan
+          </button>
+        )}
       </div>
       {fout && <div className="alert alert-err" style={{ fontSize: '.8rem', padding: '6px 10px' }}>{fout}</div>}
       <div className="pd-velden">
         {velden.map(v => (
           <label key={v.sleutel} className="pd-veld">
-            <span>{v.label}{opgeslagen === v.sleutel && <em> ✓</em>}</span>
+            <span>{v.label}{opgeslagen === v.sleutel && <em role="status" style={{ color: 'var(--green)' }}> ✓ Opgeslagen</em>}</span>
             <input className="form-ctrl" value={vals[v.sleutel] ?? ''} placeholder={v.placeholder}
               onChange={e => setVals(x => ({ ...x, [v.sleutel]: e.target.value }))}
               onBlur={() => bewaarVeld(v.sleutel)} />
@@ -137,10 +144,11 @@ function Fotos({ klusId, fotos }: { klusId: number; fotos: Foto[] }) {
   const [titel, setTitel] = useState('')
   const [bezig, setBezig] = useState(false)
   const [fout, setFout] = useState('')
+  const [gelukt, setGelukt] = useState('')
 
   async function upload(bestanden: FileList | null) {
     if (!bestanden?.length) return
-    setBezig(true); setFout('')
+    setBezig(true); setFout(''); setGelukt('')
     try {
       for (const f of Array.from(bestanden)) {
         const fd = new FormData()
@@ -150,6 +158,9 @@ function Fotos({ klusId, fotos }: { klusId: number; fotos: Foto[] }) {
         if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error ?? 'Uploaden mislukt') }
       }
       setTitel('')
+      setFout('')   // oude foutmelding weg na een geslaagde upload
+      setGelukt(bestanden.length === 1 ? 'Foto opgeslagen' : `${bestanden.length} foto's opgeslagen`)
+      setTimeout(() => setGelukt(''), 2500)
       router.refresh()
     } catch (e: any) { setFout(e.message) }
     finally { setBezig(false); if (invoer.current) invoer.current.value = '' }
@@ -190,7 +201,8 @@ function Fotos({ klusId, fotos }: { klusId: number; fotos: Foto[] }) {
         </button>
         <input ref={invoer} type="file" accept="image/*" multiple hidden onChange={e => upload(e.target.files)} />
       </div>
-      {fout && <div style={{ color: 'var(--red)', fontSize: '.78rem', marginTop: 4 }}>{fout}</div>}
+      {fout && <div role="alert" style={{ color: 'var(--red)', fontSize: '.78rem', marginTop: 4 }}>{fout}</div>}
+      {gelukt && !fout && <div role="status" style={{ color: 'var(--green)', fontSize: '.78rem', marginTop: 4 }}>✓ {gelukt}</div>}
     </div>
   )
 }
@@ -286,8 +298,15 @@ export function OpleveringKaart({ klusId, punten, rapporten }: { klusId: number;
 
   async function wissel(p: Punt) {
     if (p.automatisch) return
+    const waarde = (waarden[p.sleutel] ?? '').trim()
+    // Een punt met invoerveld (serienummers) kan pas af als er minstens één nummer is ingevuld
+    if (p.invoer && !p.gedaan && !waarde) return
     setBezig(p.sleutel)
-    try { await patchDossier(klusId, { oplevering: { sleutel: p.sleutel, gedaan: !p.gedaan } }); router.refresh() }
+    try {
+      // Waarde meesturen: het blur-opslaan van het veld kan nog onderweg zijn
+      await patchDossier(klusId, { oplevering: { sleutel: p.sleutel, gedaan: !p.gedaan, ...(p.invoer ? { waarde } : {}) } })
+      router.refresh()
+    }
     catch (e: any) { alert(e.message) }
     finally { setBezig(null) }
   }
@@ -305,10 +324,13 @@ export function OpleveringKaart({ klusId, punten, rapporten }: { klusId: number;
         <small>{klaar}/{punten.length}</small>
       </div>
       <ul className="pd-check">
-        {punten.map(p => (
+        {punten.map(p => {
+          const mistInvoer = !!p.invoer && !p.gedaan && !(waarden[p.sleutel] ?? '').trim()
+          return (
           <li key={p.sleutel}>
-            <label style={{ cursor: p.automatisch ? 'default' : 'pointer' }} title={p.automatisch ? 'Volgt vanzelf uit een getekend opleverrapport' : undefined}>
-              <input type="checkbox" checked={p.gedaan} disabled={p.automatisch || bezig === p.sleutel} onChange={() => wissel(p)} />
+            <label style={{ cursor: p.automatisch || mistInvoer ? 'default' : 'pointer' }}
+              title={p.automatisch ? 'Volgt vanzelf uit een getekend opleverrapport' : mistInvoer ? `Vul eerst ${p.invoer!.toLowerCase()} in` : undefined}>
+              <input type="checkbox" checked={p.gedaan} disabled={p.automatisch || mistInvoer || bezig === p.sleutel} onChange={() => wissel(p)} />
               <span style={{ color: p.gedaan ? 'var(--text)' : 'var(--text-mute)' }}>{p.label}</span>
             </label>
             {p.invoer && (
@@ -317,7 +339,8 @@ export function OpleveringKaart({ klusId, punten, rapporten }: { klusId: number;
                 aria-label={p.invoer} style={{ fontSize: '.8rem', padding: '5px 8px', marginTop: 4 }} />
             )}
           </li>
-        ))}
+          )
+        })}
       </ul>
       <hr className="zk-scheiding" />
       {rapporten.map(r => (

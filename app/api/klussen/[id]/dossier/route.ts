@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
-import { HANDMATIGE_STAPPEN, zorgVoorDossier } from '@/lib/project-dossier'
+import { HANDMATIGE_STAPPEN, OPLEVER_PUNTEN, zorgVoorDossier } from '@/lib/project-dossier'
 
 const sleutelOk = (k: unknown): k is string => typeof k === 'string' && /^[a-z_]{1,40}$/.test(k)
 
@@ -46,6 +46,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...oud,
       ...(typeof o.gedaan === 'boolean' ? { gedaan: o.gedaan, op: o.gedaan ? new Date().toISOString().slice(0, 10) : undefined } : {}),
       ...(typeof o.waarde === 'string' ? { waarde: o.waarde.slice(0, 500) } : {}),
+    }
+    // Punten met een invoerveld (bv. serienummers) pas afvinken als er iets is ingevuld
+    const vraagtInvoer = Object.values(OPLEVER_PUNTEN).some(lijst => lijst.some(p => p.sleutel === o.sleutel && p.invoer))
+    if (vraagtInvoer && nieuw.gedaan && !String(nieuw.waarde ?? '').trim()) {
+      return NextResponse.json({ error: 'Vul eerst minstens één serienummer in' }, { status: 400 })
     }
     await sql`UPDATE project_dossier SET oplevering = jsonb_set(oplevering, ARRAY[${o.sleutel}::text], ${JSON.stringify(nieuw)}::jsonb, true), bijgewerkt_op = NOW() WHERE klus_id = ${klusId}`
   } else {
