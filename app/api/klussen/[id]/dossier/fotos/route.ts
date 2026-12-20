@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import crypto from 'crypto'
-import { put, del } from '@vercel/blob'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { zorgVoorDossier } from '@/lib/project-dossier'
+import { bestandIdUitUrl, bewaarBestand, FOTO_TYPES_MET_HEIC, haalBestand, verwijderBestand } from '@/lib/bestanden'
 
 const MAX_BYTES = 15 * 1024 * 1024
 
-/* POST: foto uploaden (multipart: file, titel). Foto's zijn intern en komen niet in het klantportaal;
-   het pad bevat een willekeurige sleutel zodat de URL niet te raden is. */
+/* POST: foto uploaden (multipart: file, titel). Dossierfoto's zijn intern: ze worden privé
+   opgeslagen en alleen via /api/bestanden/<id> aan ingelogde CRM-gebruikers geserveerd —
+   nooit aan de klant, ook niet met een klantsessie. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
   const klusId = parseInt((await params).id)
@@ -17,22 +17,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const form = await req.formData()
   const file = form.get('file') as File | null
   if (!file) return NextResponse.json({ error: 'Geen bestand' }, { status: 400 })
-  if (!file.type.startsWith('image/')) return NextResponse.json({ error: 'Alleen foto\'s (afbeeldingen) toegestaan' }, { status: 400 })
-  if (file.size > MAX_BYTES) return NextResponse.json({ error: 'Foto is groter dan 15 MB' }, { status: 400 })
   const titel = String(form.get('titel') ?? '').trim().slice(0, 80) || 'Foto'
 
-  const bestaat = await sql`SELECT 1 FROM klussen WHERE id = ${klusId}`
-  if (!bestaat[0]) return NextResponse.json({ error: 'Project niet gevonden' }, { status: 404 })
+  const klus = await sql`SELECT klant_id FROM klussen WHERE id = ${klusId}`
+  if (!klus[0]) return NextResponse.json({ error: 'Project niet gevonden' }, { status: 404 })
   await zorgVoorDossier(klusId)
 
-  const ext = (file.name.split('.').pop() ?? 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 5) || 'jpg'
-  const blob = await put(`projecten/${klusId}/${crypto.randomBytes(16).toString('hex')}.${ext}`, file, { access: 'public', contentType: file.type })
-  const foto = { url: blob.url, titel, op: new Date().toISOString() }
+  const r = await bewaarBestand(file, {
+    soort: 'dossierfoto', klus_id: klusId, klant_id: klus[0].klant_id ?? null,
+    toegestaan: FOTO_TYPES_MET_HEIC, maxBytes: MAX_BYTES,
+  })
+  if ('fout' in r) return NextResponse.json({ error: r.fout }, { status: r.status })
+  const foto = { url: r.url, titel, op: new Date().toISOString() }
   await sql`UPDATE project_dossier SET fotos = fotos || ${JSON.stringify([foto])}::jsonb, bijgewerkt_op = NOW() WHERE klus_id = ${klusId}`
   return NextResponse.json({ foto })
 }
 
-/* DELETE ?url=… : foto uit het dossier halen (en uit de blobopslag) */
+/* DELETE ?url=… : foto uit het dossier halen (en uit de opslag) */
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
   const klusId = parseInt((await params).id)
@@ -46,6 +47,11 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     RETURNING klus_id
   `
   if (!rows[0]) return NextResponse.json({ error: 'Foto niet gevonden' }, { status: 404 })
-  await del(url).catch(err => console.error('[dossier] blob verwijderen mislukt:', err?.message ?? err))
+  // Alleen een dossierfoto van dít project echt weggooien
+  const id = bestandIdUitUrl(url)
+  const b = id ? await haalBestand(id) : null
+  if (b && b.soort === 'dossierfoto' && b.klus_id === klusId) {
+    await verwijderBestand(b.id).catch(err => console.error('[dossier] bestand verwijderen mislukt:', err?.message ?? err))
+  }
   return NextResponse.json({ ok: true })
 }

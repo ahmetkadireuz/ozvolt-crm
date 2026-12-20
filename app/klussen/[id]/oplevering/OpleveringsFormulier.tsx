@@ -46,9 +46,11 @@ export default function OpleveringsFormulier({ klusId, klantId, klantNaam, typeW
     for (const file of Array.from(files)) {
       const fd = new FormData()
       fd.append('file', file)
+      fd.append('klus_id', String(klusId))
       const res = await fetch('/api/opleveringsrapporten/upload', { method: 'POST', body: fd })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (data.url) nieuw.push({ url: data.url })
+      else setMsg(data.error ?? 'Uploaden van een foto is mislukt')
     }
     setFotos(prev => [...prev, ...nieuw])
     setUploadBezig(false)

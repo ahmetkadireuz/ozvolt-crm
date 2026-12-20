@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   if (!isEigenaar(rolUitSessie(session))) return NextResponse.json({ error: 'Alleen de eigenaar kan foto’s beheren' }, { status: 403 })
   const form = await req.formData()
   const map = form.get('map') === 'instellingen' ? 'instellingen' : 'producten'
-  const r = await bewaarFoto(form.get('file') as File | null, map)
+  const r = await bewaarFoto(form.get('file') as File | null, { soort: map === 'instellingen' ? 'instelling' : 'product' })
   if ('fout' in r) return NextResponse.json({ error: r.fout }, { status: r.status })
   return NextResponse.json({ ok: true, url: r.url })
 }
