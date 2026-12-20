@@ -12,11 +12,13 @@ export default function FactuurForm({ factuur, factuurId }: { factuur: any; fact
   const [regels, setRegels] = useState<RegelItem[]>(factuur.regels ?? [])
   const [btwPct, setBtwPct] = useState(Number(factuur.btw_pct))
   const [melding, setMelding] = useState<string | null>(null)
+  const [regelFout, setRegelFout] = useState<string | null>(null)
   // Voorschot-/eindfactuur: regels en btw liggen vast (ook server-side); die sturen we dan niet mee
   const gesplitst = factuur.soort === 'voorschot' || factuur.soort === 'eind'
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (regelFout && !gesplitst) { setMelding(`Niet opgeslagen — ${regelFout}`); return }
     setSaving(true)
     const fd = new FormData(e.currentTarget)
     const res = await fetch(`/api/facturen/${factuurId}`, {
@@ -97,11 +99,13 @@ export default function FactuurForm({ factuur, factuurId }: { factuur: any; fact
           kortingBedrag={0}
           btwPct={Number(factuur.btw_pct)}
           onChange={(r, _k, b) => { setRegels(r); setBtwPct(b) }}
+          onFout={setRegelFout}
+          metKorting={false}
         />
         )}
       </section>
 
-      <button type="submit" className="btn btn-primary" disabled={saving}>
+      <button type="submit" className="btn btn-primary" disabled={saving || (!!regelFout && !gesplitst)} title={regelFout ?? undefined}>
         <Icon name="check" size={18} />
         {saving ? 'Opslaan…' : 'Factuur opslaan'}
       </button>

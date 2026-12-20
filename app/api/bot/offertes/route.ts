@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { parseBedrag } from '@/lib/bedrag'
 import { sql, berekenTotalen, type RegelItem } from '@/lib/db'
 import { botAuth, botSchrijfAuth, botJson, botMethodeNietToegestaan, offerteNummer, parseRegels, rond, datumStr } from '@/lib/bot-auth'
 import { vindOfMaakKlant } from '@/lib/klanten'
@@ -86,11 +87,8 @@ const tekst = (v: unknown, max: number): string | null => {
   const t = String(v).trim()
   return t ? t.slice(0, max) : null
 }
-const getal = (v: unknown): number | null => {
-  if (v === undefined || v === null || v === '') return null
-  const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.'))
-  return Number.isFinite(n) ? n : null
-}
+// Nederlandse notatie (1.234,56) wordt goed gelezen; ongeldig = null (zie lib/bedrag.ts)
+const getal = (v: unknown): number | null => parseBedrag(v, { negatiefToegestaan: true })
 const positiefId = (v: unknown): number | null =>
   (typeof v === 'number' || typeof v === 'string') && /^\d+$/.test(String(v)) && Number(v) > 0 ? Number(v) : null
 

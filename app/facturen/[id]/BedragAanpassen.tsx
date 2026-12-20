@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatEuro, isCorrectieRegel, termijnCorrectie, type RegelItem } from '@/lib/utils'
+import BedragInput from '@/components/BedragInput'
+import { bedragInvoerTekst, parseBedrag } from '@/lib/bedrag'
 
 type Props = {
   factuurId: number
@@ -34,8 +36,9 @@ export default function BedragAanpassen({ factuurId, factuur, blokkade, andere }
   const [bezig, setBezig] = useState(false)
   const [fout, setFout] = useState<string | null>(null)
 
-  const getal = Number(bedrag.replace(/\s/g, '').replace(',', '.'))
-  const geldig = bedrag.trim() !== '' && Number.isFinite(getal) && getal > 0
+  // Nederlandse notatie (1.234,56) via de gedeelde parser; ongeldig = null
+  const getal = parseBedrag(bedrag) ?? NaN
+  const geldig = Number.isFinite(getal) && getal > 0
   const nieuw = geldig ? termijnCorrectie(basisEx, btw, getal, inclBtw) : null
   const teken = (n: number) => `${n < 0 ? '−' : '+'} ${formatEuro(Math.abs(n))}`
 
@@ -115,8 +118,8 @@ export default function BedragAanpassen({ factuurId, factuur, blokkade, andere }
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
             <div className="form-group" style={{ margin: 0 }}>
               <label className="form-label">Nieuw bedrag van deze factuur (€)</label>
-              <input className="form-ctrl" inputMode="decimal" value={bedrag} onChange={e => setBedrag(e.target.value)}
-                placeholder={incl(huidigEx).toFixed(2).replace('.', ',')} autoFocus />
+              <BedragInput value={bedrag} onChange={t => setBedrag(t)} naam="Bedrag" min={0.01}
+                placeholder={bedragInvoerTekst(incl(huidigEx))} autoFocus />
             </div>
             <div className="form-group" style={{ margin: 0 }}>
               <label className="form-label">Bedrag is</label>

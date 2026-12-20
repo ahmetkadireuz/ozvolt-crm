@@ -6,10 +6,35 @@ import { requireSession } from '@/lib/session'
 import { ibanAanwezig, ibanLeesbaar } from '@/lib/betalen'
 import { getKlantSessie } from '@/lib/klant-sessie'
 import { meerprijsInclBtw, parseUoItems, tekstBlokken, type UoItem } from '@/lib/uitgangspunten'
+import { escapeHtml as esc } from '@/lib/tekst'
+import { BEDRIJF_INFO, VERSIE_TEKSTEN } from '@/lib/bedrijf'
 import { formatDatumLang, formatDatumTijd } from '@/lib/tijd'
 
-function esc(v: unknown): string {
-  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+// Alle door gebruikers ingevoerde tekst gaat door esc() (één gedeelde helper, lib/tekst.ts):
+// een "<b>" in een offerteregel werd eerder als HTML uitgevoerd.
+
+/** Werkafspraken (wie doet wat) van de offerte; leeg = ''. */
+function werkafsprakenHtml(ruw: unknown): string {
+  let items: any[] = []
+  if (Array.isArray(ruw)) items = ruw
+  else if (typeof ruw === 'string') { try { const j = JSON.parse(ruw); if (Array.isArray(j)) items = j } catch {} }
+  items = items.filter(i => String(i?.omschrijving ?? '').trim() || String(i?.toelichting ?? '').trim())
+  if (items.length === 0) return ''
+  const door = (d: unknown) => d === 'klant' ? 'Klant' : d === 'gezamenlijk' ? 'Gezamenlijk' : 'Ozvolt'
+  return `
+    <div class="uo">
+      <div class="sec-title">Werkafspraken — wie doet wat</div>
+      <div class="uo-lijst">
+        ${items.map(i => `
+        <div class="uo-rij wa-rij">
+          <div>
+            ${String(i.omschrijving ?? '').trim() ? `<div class="td-omschrijving">${esc(i.omschrijving)}</div>` : ''}
+            ${String(i.toelichting ?? '').trim() ? uoTekstHtml(String(i.toelichting)) : ''}
+          </div>
+          <span class="wa-door wa-door-${i.door === 'klant' || i.door === 'gezamenlijk' ? i.door : 'ozvolt'}">${door(i.door)}</span>
+        </div>`).join('')}
+      </div>
+    </div>`
 }
 
 function uoTekstHtml(tekst: string): string {
@@ -91,7 +116,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const btwPct = Number(o.btw_pct ?? 21)
   const totalen = berekenTotalen(regels, korting, btwPct)
 
-  const siteUrl = process.env.SITE_URL ?? 'https://portaal.ozvoltelektro.nl'
+  const siteUrl = process.env.SITE_URL ?? BEDRIJF_INFO.portaal
+  const voorwaardenUrl = `${siteUrl.replace(/\/$/, '')}/voorwaarden`
   const offerteNr = `OZVT-${String(o.offertenummer).padStart(4, '0')}`
   const datum = formatDatumLang(o.datum)
   const geldigheidLabel = o.geldig_tot
@@ -243,6 +269,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   .uo-tekst li { position: relative; padding-left: 13px; line-height: 1.5; margin: 2px 0; }
   .uo-tekst li::before { content: ''; position: absolute; left: 2px; top: .6em; width: 4.5px; height: 4.5px; border-radius: 50%; background: var(--navy); }
 
+  /* WERKAFSPRAKEN */
+  .wa-rij { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .wa-door { flex-shrink: 0; font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; }
+  .wa-door-klant { background: #fef9c3; color: #92400e; }
+  .wa-door-gezamenlijk { background: #e2e8f0; color: var(--slate); }
+
+  /* VOORWAARDEN */
+  .voorwaarden { margin-top: 24px; font-size: 10.5px; color: var(--muted); line-height: 1.6; page-break-inside: avoid; }
+  .voorwaarden a { color: var(--navy); font-weight: 600; text-decoration: underline; word-break: break-all; }
+
   /* BETAALPLAN */
   .plan { margin-top: 22px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; page-break-inside: avoid; }
   .plan-title { font-size: 9px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; color: var(--muted); padding: 10px 16px 6px; }
@@ -275,12 +311,34 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     .page { width: 100%; }
   }
   body { padding-top: 52px; }
+
+  /* Telefoon: het A4-blad (794 px) als geheel verkleinen tot schermbreedte; afdrukken/PDF blijft A4 */
+  @media screen {
+    .page { zoom: var(--schaal, 1); }
+  }
+  @media screen and (max-width: 820px) {
+    body { overflow-x: hidden; }
+    .printbar { padding: 8px 12px; gap: 8px; }
+    .printbar-info { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .btn-p { padding: 7px 12px; font-size: 12px; white-space: nowrap; }
+  }
 </style>
+<script>
+  (function () {
+    function schaal() {
+      var b = window.innerWidth || document.documentElement.clientWidth;
+      var s = b < 794 ? Math.max(b / 794, 0.3) : 1;
+      document.documentElement.style.setProperty('--schaal', String(s));
+    }
+    schaal();
+    window.addEventListener('resize', schaal);
+  })();
+</script>
 </head>
 <body>
 
 <div class="printbar">
-  <span class="printbar-info">Werkvoorstel ${offerteNr} — ${o.klant_naam}</span>
+  <span class="printbar-info">Werkvoorstel ${offerteNr} — ${esc(o.klant_naam)}</span>
   <div class="printbar-btns">
     <button class="btn-p" onclick="window.print()">🖨 Afdrukken / PDF opslaan</button>
     <button class="btn-x" onclick="window.close()">✕</button>
@@ -304,7 +362,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       <div>
         <div class="doc-type">Werkvoorstel</div>
       </div>
-      <div class="doc-status">${statusLabel[o.status] ?? o.status}</div>
+      <div class="doc-status">${esc(statusLabel[o.status] ?? o.status)}</div>
     </div>
   </div>
   <div class="stripe"></div>
@@ -320,8 +378,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           ${blok.adresRegels.map(r => esc(r) + '<br>').join('')}
           ${blok.kvk ? `KvK ${esc(blok.kvk)}<br>` : ''}
           ${blok.btw ? `Btw ${esc(blok.btw)}<br>` : ''}
-          ${o.klant_email ? o.klant_email + '<br>' : ''}
-          ${o.klant_telefoon ? o.klant_telefoon : ''}
+          ${o.klant_email ? esc(o.klant_email) + '<br>' : ''}
+          ${o.klant_telefoon ? esc(o.klant_telefoon) : ''}
         </p>
       </div>
       <div class="info-card">
@@ -354,12 +412,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         ` : regels.map((r: any) => `
           <tr>
             <td>
-              <div class="td-omschrijving">${r.omschrijving || '—'}</div>
-              ${r.beschrijving ? `<div class="td-beschrijving">${r.beschrijving}</div>` : ''}
+              <div class="td-omschrijving">${r.omschrijving ? esc(r.omschrijving) : '—'}</div>
+              ${r.beschrijving ? `<div class="td-beschrijving">${esc(r.beschrijving)}</div>` : ''}
             </td>
             <td>${Number(r.aantal).toLocaleString('nl-NL', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td>
             <td>${formatEuro(Number(r.prijs))}</td>
-            <td>${r.btw ?? btwPct}%</td>
+            <td>${esc(r.btw ?? btwPct)}%</td>
             <td style="font-weight:700;">${formatEuro(Number(r.aantal) * Number(r.prijs))}</td>
           </tr>
         `).join('')}
@@ -380,10 +438,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     ${uoSectieHtml(uoItems, btwPct)}
 
+    ${werkafsprakenHtml(o.wa_items)}
+
+    <div class="voorwaarden">
+      Op deze offerte en de uitvoering zijn onze algemene voorwaarden (versie ${esc(VERSIE_TEKSTEN)}) van toepassing:
+      <a href="${voorwaardenUrl}">${esc(voorwaardenUrl.replace(/^https?:\/\//, ''))}</a>.
+      U ontvangt ze op verzoek ook kosteloos per e-mail.
+    </div>
+
     ${o.accepted_at ? `
     <div class="akkoord">
       <div class="akkoord-title">Akkoordverklaring</div>
-      <div style="color: #16a34a; font-size: 12px; font-weight: 600;">✓ Digitaal geaccepteerd door ${o.accepted_name ?? ''} op ${formatDatumTijd(o.accepted_at)}</div>
+      <div style="color: #16a34a; font-size: 12px; font-weight: 600;">✓ Digitaal geaccepteerd door ${esc(o.accepted_name ?? '')} op ${formatDatumTijd(o.accepted_at)}</div>
     </div>` : ''}
 
   </div>

@@ -1,10 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { RegelItem } from '@/lib/utils'
 import { berekenTotalen, formatEuro } from '@/lib/utils'
 import { margeOverRegels, type Product } from '@/lib/producten-shared'
 import Icon from '@/components/Icon'
+import BedragInput, { bedragFout } from '@/components/BedragInput'
+import { bedragInvoerTekst, rondCenten } from '@/lib/bedrag'
 
 interface Props {
   initialRegels?: RegelItem[]
@@ -15,30 +17,44 @@ interface Props {
   productKiezer?: boolean
   /** Regel "Inkoop / marge" over de productregels (alleen eigenaar) */
   toonMarge?: boolean
+  /** Melding als een prijs of de korting ongeldig is (null = alles in orde); de ouder blokkeert dan opslaan */
+  onFout?: (fout: string | null) => void
+  /** Kortingsveld tonen (facturen rekenen zonder korting) */
+  metKorting?: boolean
 }
 
 const productNaam = (p: Product) => [p.merk, p.model, p.variant].filter(Boolean).join(' ')
 
-export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btwPct = 21, onChange, productKiezer = false, toonMarge = false }: Props) {
+export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btwPct = 21, onChange, productKiezer = false, toonMarge = false, onFout, metKorting = true }: Props) {
   const [regels, setRegels] = useState<RegelItem[]>(
     initialRegels.length > 0 ? initialRegels : [{ omschrijving: '', beschrijving: '', aantal: 1, prijs: 0, btw: 21 }]
   )
   const [korting, setKorting] = useState(kortingBedrag)
+  const [kortingInput, setKortingInput] = useState(() => Number(kortingBedrag) ? bedragInvoerTekst(Number(kortingBedrag), { kort: true }) : '')
   // Toelichting per regel alleen tonen als die gevuld is of als je erop klikt
   const [toelichtingOpen, setToelichtingOpen] = useState<Set<number>>(new Set())
   const [btw, setBtw] = useState(btwPct)
-  // Prijs als string bewaren zodat invoer niet vastloopt op leading zero
+  // Prijs als tekst bewaren (Nederlandse notatie, zie lib/bedrag.ts); het getal staat in regels[i].prijs
   const [prijsInput, setPrijsInput] = useState<string[]>(
-    (initialRegels.length > 0 ? initialRegels : [{ prijs: 0 }]).map(r => String(r.prijs === 0 ? '' : r.prijs))
+    (initialRegels.length > 0 ? initialRegels : [{ prijs: 0 }]).map(r => Number(r.prijs) ? bedragInvoerTekst(Number(r.prijs), { kort: true }) : '')
   )
 
-  function updatePrijsStr(index: number, raw: string) {
+  function updatePrijsStr(index: number, raw: string, waarde: number | null) {
     const newPrijsInputs = prijsInput.map((v, i) => i === index ? raw : v)
     setPrijsInput(newPrijsInputs)
-    const parsed = parseFloat(raw.replace(',', '.')) || 0
+    // Ongeldige invoer telt als 0 in de totalen; opslaan wordt geblokkeerd via onFout
+    const parsed = waarde === null ? 0 : rondCenten(waarde)
     const updated = regels.map((r, i) => i === index ? { ...r, prijs: parsed } : r)
     setRegels(updated)
     onChange?.(updated, korting, btw)
+  }
+
+  function updateKorting(raw: string, waarde: number | null) {
+    setKortingInput(raw)
+    // Negatief of ongeldig telt niet mee (melding staat onder het veld; opslaan wordt geblokkeerd)
+    const v = waarde === null || waarde < 0 ? 0 : rondCenten(waarde)
+    setKorting(v)
+    onChange?.(regels, v, btw)
   }
 
   function update(index: number, field: keyof RegelItem, value: string | number) {
@@ -91,7 +107,7 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
     // Eén lege startregel vervangen in plaats van eronder zetten
     const leegStart = regels.length === 1 && !regels[0].omschrijving.trim() && !regels[0].prijs
     const updated = leegStart ? [regel] : [...regels, regel]
-    const prijsStr = regel.prijs ? String(regel.prijs) : ''
+    const prijsStr = regel.prijs ? bedragInvoerTekst(regel.prijs, { kort: true }) : ''
     setRegels(updated)
     setPrijsInput(leegStart ? [prijsStr] : [...prijsInput, prijsStr])
     onChange?.(updated, korting, btw)
@@ -114,6 +130,13 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
 
   const totalen = berekenTotalen(regels, korting, btw)
   const marge = toonMarge ? margeOverRegels(regels) : null
+
+  // Korting: niet negatief en niet hoger dan het subtotaal (een negatieve korting verhoogde het totaal)
+  const kortingFout = !metKorting ? null : bedragFout(kortingInput, { naam: 'Korting', min: 0 })
+    ?? (korting > rondCenten(totalen.subtotaal) ? `Korting (${formatEuro(korting)}) is hoger dan het subtotaal (${formatEuro(totalen.subtotaal)})` : null)
+  const prijsFouten = prijsInput.map(p => bedragFout(p, { naam: 'Prijs', negatiefToegestaan: true }))
+  const eersteFout = prijsFouten.map((f, i) => f ? `Regel ${i + 1}: ${f}` : null).find(Boolean) ?? kortingFout ?? null
+  useEffect(() => { onFout?.(eersteFout) }, [eersteFout, onFout])
 
   return (
     <div>
@@ -154,15 +177,13 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
             </label>
             <label className="regel-veld regel-prijs">
               <span className="regel-mini">Prijs (ex)</span>
-              <input
-                className="form-ctrl"
-                type="text"
-                inputMode="decimal"
-                placeholder="0,00"
+              <BedragInput
+                naam="Prijs"
+                negatiefToegestaan
                 value={prijsInput[i] ?? ''}
-                onChange={e => updatePrijsStr(i, e.target.value)}
-                onFocus={e => e.target.select()}
+                onChange={(t, n) => updatePrijsStr(i, t, n)}
                 style={{ padding: '7px 8px', textAlign: 'right' }}
+                foutStijl={{ textAlign: 'right' }}
               />
             </label>
             <label className="regel-veld regel-btw">
@@ -287,26 +308,20 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
 
       {/* Korting (€) + BTW */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <div className="form-group" style={{ margin: 0 }}>
+        {metKorting && <div className="form-group" style={{ margin: 0 }}>
           <label className="form-label">Korting (€)</label>
           <div style={{ position: 'relative' }}>
-            <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-soft)', fontSize: '.88rem', pointerEvents: 'none' }}>€</span>
-            <input
-              className="form-ctrl"
-              type="text"
-              inputMode="decimal"
-              placeholder="0,00"
-              value={korting === 0 ? '' : String(korting)}
-              onChange={e => {
-                const v = parseFloat(e.target.value.replace(',', '.')) || 0
-                setKorting(v)
-                onChange?.(regels, v, btw)
-              }}
-              onFocus={e => e.target.select()}
-              style={{ width: 110, paddingLeft: 24 }}
+            <span style={{ position: 'absolute', left: 10, top: 19, transform: 'translateY(-50%)', color: 'var(--text-soft)', fontSize: '.88rem', pointerEvents: 'none' }}>€</span>
+            <BedragInput
+              naam="Korting"
+              min={0}
+              value={kortingInput}
+              onChange={updateKorting}
+              extraFout={kortingFout}
+              style={{ width: 130, paddingLeft: 24 }}
             />
           </div>
-        </div>
+        </div>}
         <div className="form-group" style={{ margin: 0 }}>
           <label className="form-label">BTW %</label>
           <select

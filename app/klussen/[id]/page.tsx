@@ -19,6 +19,7 @@ import { Stappenbalk, SchouwingKaart, OpleveringKaart, FactuurUitOfferteKnop } f
 import { klantOpties } from '@/lib/klanten'
 import { AFGESLOTEN_OFFERTE_STATUSSEN } from '@/lib/offertes'
 import { berekenTotalen, formatEuro } from '@/lib/utils'
+import { mislukteVerzendingen } from '@/lib/verzendlog'
 import { getSession } from '@/lib/session'
 import { isEigenaar, margeOverRegels, rolUitSessie } from '@/lib/producten-shared'
 import {
@@ -156,6 +157,19 @@ export default async function KlusDetailPage({
     if (s && op) tijdlijn.push({ op: String(op), tekst: `${s.label} afgevinkt` })
   }
   if (rapportGetekend?.getekend_op) tijdlijn.push({ op: new Date(rapportGetekend.getekend_op).toISOString(), tekst: 'Opleverrapport getekend' })
+  // Mislukte mails (offerte/factuur): zichtbaar in de tijdlijn; status en Verstuurd-tijd bleven ongewijzigd
+  const [offerteFouten, factuurFouten] = await Promise.all([
+    mislukteVerzendingen('offerte', offertes.map(o => Number(o.id))),
+    mislukteVerzendingen('factuur', facturen.map((f: any) => Number(f.id))),
+  ])
+  for (const v of offerteFouten) {
+    const o = offertes.find(x => Number(x.id) === v.ref_id)
+    if (o) tijdlijn.push({ op: new Date(v.op).toISOString(), tekst: `Versturen offerte ${offerteNr(o.offertenummer)} mislukt` })
+  }
+  for (const v of factuurFouten) {
+    const f = (facturen as any[]).find(x => Number(x.id) === v.ref_id)
+    if (f) tijdlijn.push({ op: new Date(v.op).toISOString(), tekst: `Versturen ${soortFactuur(f).toLowerCase()} ${f.factuurnummer} mislukt` })
+  }
   tijdlijn.sort((a, b) => b.op.localeCompare(a.op))
 
   // ── Kop ──

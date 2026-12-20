@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
+import { escapeHtml as e } from '@/lib/tekst'
 import { formatDatumLang } from '@/lib/tijd'
 
 export async function POST(req: NextRequest) {
@@ -12,11 +13,11 @@ export async function POST(req: NextRequest) {
 
   const groepenHtml = groepen.map((g: any) => `
     <tr>
-      <td style="padding:8px 12px;border:1px solid #ddd;text-align:center;font-weight:700">${g.nummer}</td>
-      <td style="padding:8px 12px;border:1px solid #ddd">${g.naam || '—'}</td>
-      <td style="padding:8px 12px;border:1px solid #ddd;text-align:center">${g.ampere}A</td>
-      <td style="padding:8px 12px;border:1px solid #ddd;text-align:center">${g.vermogen}V</td>
-      <td style="padding:8px 12px;border:1px solid #ddd;text-align:center">${g.type}</td>
+      <td style="padding:8px 12px;border:1px solid #ddd;text-align:center;font-weight:700">${e(g.nummer)}</td>
+      <td style="padding:8px 12px;border:1px solid #ddd">${e(g.naam || '—')}</td>
+      <td style="padding:8px 12px;border:1px solid #ddd;text-align:center">${e(g.ampere)}A</td>
+      <td style="padding:8px 12px;border:1px solid #ddd;text-align:center">${e(g.vermogen)}V</td>
+      <td style="padding:8px 12px;border:1px solid #ddd;text-align:center">${e(g.type)}</td>
     </tr>
   `).join('')
 
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
 <html lang="nl">
 <head>
   <meta charset="UTF-8">
-  <title>Groepenverklaring — ${klantNaam ?? 'Klant'}</title>
+  <title>Groepenverklaring — ${e(klantNaam ?? 'Klant')}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: Arial, sans-serif; font-size: 11pt; color: #111; padding: 20mm; }
@@ -69,25 +70,25 @@ export async function POST(req: NextRequest) {
   <div class="sectie">
     <h2>Projectgegevens</h2>
     <div class="grid">
-      <div class="veld"><label>Klant</label><span>${klantNaam ?? '—'}</span></div>
-      <div class="veld"><label>Klus</label><span>${klusNaam ?? '—'}</span></div>
-      <div class="veld"><label>Installatieadres</label><span>${form.adres || '—'}</span></div>
-      <div class="veld"><label>Postcode & Plaats</label><span>${form.postcode || ''} ${form.plaats || ''}</span></div>
+      <div class="veld"><label>Klant</label><span>${e(klantNaam ?? '—')}</span></div>
+      <div class="veld"><label>Klus</label><span>${e(klusNaam ?? '—')}</span></div>
+      <div class="veld"><label>Installatieadres</label><span>${e(form.adres || '—')}</span></div>
+      <div class="veld"><label>Postcode & Plaats</label><span>${e(form.postcode || '')} ${e(form.plaats || '')}</span></div>
       <div class="veld"><label>Installatiedatum</label><span>${datum}</span></div>
-      <div class="veld"><label>Installateur</label><span>${form.installateurNaam}</span></div>
-      <div class="veld"><label>Certificering</label><span>${form.installateurCertificaat}</span></div>
+      <div class="veld"><label>Installateur</label><span>${e(form.installateurNaam)}</span></div>
+      <div class="veld"><label>Certificering</label><span>${e(form.installateurCertificaat)}</span></div>
     </div>
   </div>
 
   <div class="sectie">
     <h2>Installatie specificaties</h2>
     <div class="grid">
-      <div class="veld"><label>Aansluiting</label><span>${form.aansluiting}</span></div>
-      <div class="veld"><label>Hoofdzekering</label><span>${form.hoofdzekering}A</span></div>
-      <div class="veld"><label>Aardlekschakelaar</label><span>${form.aardlekschakelaar ? 'Aanwezig' : 'Niet aanwezig'}</span></div>
+      <div class="veld"><label>Aansluiting</label><span>${e(form.aansluiting)}</span></div>
+      <div class="veld"><label>Hoofdzekering</label><span>${e(form.hoofdzekering)}A</span></div>
+      <div class="veld"><label>Aardlekschakelaar</label><span>${e(form.aardlekschakelaar ? 'Aanwezig' : 'Niet aanwezig')}</span></div>
       <div class="veld"><label>Aantal groepen</label><span>${groepen.length}</span></div>
     </div>
-    ${form.opmerkingen ? `<div class="veld" style="margin-top:10px"><label>Opmerkingen</label><span>${form.opmerkingen}</span></div>` : ''}
+    ${form.opmerkingen ? `<div class="veld" style="margin-top:10px"><label>Opmerkingen</label><span>${e(form.opmerkingen)}</span></div>` : ''}
   </div>
 
   <div class="sectie">
@@ -121,12 +122,12 @@ export async function POST(req: NextRequest) {
     <div>
       <p style="margin-bottom:6px;font-size:10pt"><strong>Installateur</strong></p>
       <div class="handtekening" style="height:60px"></div>
-      <label>${form.installateurNaam} — ${datum}</label>
+      <label>${e(form.installateurNaam)} — ${datum}</label>
     </div>
     <div>
       <p style="margin-bottom:6px;font-size:10pt"><strong>Opdrachtgever</strong></p>
       <div class="handtekening" style="height:60px"></div>
-      <label>${klantNaam ?? '—'} — _______________</label>
+      <label>${e(klantNaam ?? '—')} — _______________</label>
     </div>
   </div>
 
@@ -137,7 +138,7 @@ export async function POST(req: NextRequest) {
   return new NextResponse(html, {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Disposition': `attachment; filename="groepenverklaring-${(klantNaam ?? 'document').replace(/\s/g, '-')}.html"`,
+      'Content-Disposition': `attachment; filename="groepenverklaring-${String(klantNaam ?? 'document').replace(/[^\w-]+/g, '-')}.html"`,
     },
   })
 }

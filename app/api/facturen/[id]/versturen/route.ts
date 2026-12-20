@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql, berekenTotalen, formatEuro } from '@/lib/db'
 import { requireSession } from '@/lib/session'
-import { sendMail, factuurMailHtml } from '@/lib/mail'
+import { sendMail, factuurMailHtml, mailFoutTekst } from '@/lib/mail'
+import { logVerzending } from '@/lib/verzendlog'
 import { genereerFactuurPDF } from '@/lib/pdf-factuur'
 import { zorgVoorMoneybirdFactuur } from '@/lib/moneybird-sync'
 import { idealAan } from '@/lib/betalen'
@@ -37,9 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // iDEAL-link alleen meesturen als iDEAL aanstaat; standaard betaalt de klant direct via overschrijving
   const betaalUrl: string | null = idealAan() ? (factuur.betaal_url ?? null) : null
 
-  await sql`UPDATE facturen SET status = 'verstuurd', bijgewerkt_op = NOW() WHERE id = ${factuurId}`
-  // 50/50: met de voorschotfactuur wordt ook de eindfactuur zichtbaar en te betalen in het klantportaal
-  await zetEindfactuurMeeOpen(factuurId)
+  // Status pas op 'verstuurd' ná een gelukte mail (zie onder); een mislukte mail verandert niets.
 
   // Betaallink voor déze (deel)factuur: Rabo-link, of (overschrijving) alleen een al bestaande Tikkie
   let tikkieUrl: string | null = null
@@ -50,7 +49,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // Rabo: vaste eigen betaallink; de Rabo-order komt pas bij "Betalen" (voor het actuele bedrag)
     try {
       const vers = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]
-      tikkieUrl = await raboBetaalLink(vers)
+      // Link voor de factuur zoals hij straks verstuurd is (de status zelf gaat pas na de mail om)
+      tikkieUrl = await raboBetaalLink(vers ? { ...vers, status: vers.status === 'concept' ? 'verstuurd' : vers.status } : vers)
       if (!tikkieUrl) tikkieFout = 'Rabo Smart Pay is niet ingesteld (RABO_SMARTPAY_*)'
     } catch (err) {
       tikkieFout = err instanceof Error ? err.message : String(err)
@@ -110,8 +110,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         : undefined,
     })
   } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    console.error('[mail/factuur versturen]', err)
+    const fout = mailFoutTekst(err)
+    await logVerzending({ soort: 'factuur', refId: factuurId, ok: false, ontvanger: factuur.klant_email, fout })
+    return NextResponse.json({ error: fout, naar: factuur.klant_email }, { status: 502 })
   }
+
+  // Gelukt: nu pas op verstuurd (een betaalde factuur blijft betaald)
+  await sql`UPDATE facturen SET status = CASE WHEN status = 'concept' THEN 'verstuurd' ELSE status END, bijgewerkt_op = NOW() WHERE id = ${factuurId}`
+  // 50/50: met de voorschotfactuur wordt ook de eindfactuur zichtbaar en te betalen in het klantportaal
+  await zetEindfactuurMeeOpen(factuurId)
+  await logVerzending({ soort: 'factuur', refId: factuurId, ok: true, ontvanger: factuur.klant_email })
 
   // Stap 2: automatisch syncen naar Moneybird zodat bankbetalingen (ABN AMRO) straks
   // gematcht kunnen worden. Niet-blokkerend: factuur in CRM staat al op verstuurd.
@@ -126,5 +135,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
   }
 
-  return NextResponse.json({ ok: true, moneybird: moneybirdResultaat, tikkie: { url: tikkieUrl, fout: tikkieFout } })
+  return NextResponse.json({ ok: true, naar: factuur.klant_email, moneybird: moneybirdResultaat, tikkie: { url: tikkieUrl, fout: tikkieFout } })
 }

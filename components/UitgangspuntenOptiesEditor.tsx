@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import Icon from '@/components/Icon'
+import BedragInput from '@/components/BedragInput'
+import { bedragInvoerTekst, rondCenten } from '@/lib/bedrag'
 import { formatEuro } from '@/lib/utils'
 import { meerprijsInclBtw, type OfferteSjabloon, type UoItem, type UoSoort } from '@/lib/uitgangspunten'
 
@@ -27,6 +29,18 @@ function Badge({ soort }: { soort: UoSoort }) {
   return (
     <span style={{ fontSize: '.7rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, color: s.color, background: s.bg, whiteSpace: 'nowrap' }}>
       {s.label}
+    </span>
+  )
+}
+
+/** Meerprijs als tekst (Nederlandse notatie); het item krijgt het gelezen getal of null. */
+function MeerprijsVeld({ waarde, disabled, onWaarde }: { waarde: number | null; disabled?: boolean; onWaarde: (n: number | null) => void }) {
+  const [tekst, setTekst] = useState(() => bedragInvoerTekst(waarde))
+  return (
+    <span style={{ display: 'inline-block', width: 130 }}>
+      <BedragInput naam="Meerprijs" value={tekst} disabled={disabled}
+        onChange={(t, n, geldig) => { setTekst(t); if (geldig) onWaarde(n === null ? null : rondCenten(n)) }}
+        style={{ padding: '6px 10px', width: 130 }} />
     </span>
   )
 }
@@ -68,17 +82,7 @@ function ItemVelden({ item, btwPct, disabled, onUpdate }: {
       {item.soort === 'optie' && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
           <label className="form-label" style={{ margin: 0 }}>Meerprijs excl. btw</label>
-          <input
-            className="form-ctrl"
-            type="number"
-            step="0.01"
-            inputMode="decimal"
-            placeholder="0,00"
-            value={item.meerprijs ?? ''}
-            disabled={disabled}
-            onChange={e => onUpdate({ meerprijs: e.target.value === '' ? null : Number(e.target.value) })}
-            style={{ padding: '6px 10px', width: 120 }}
-          />
+          <MeerprijsVeld waarde={item.meerprijs} disabled={disabled} onWaarde={n => onUpdate({ meerprijs: n })} />
           {item.meerprijs !== null && Number.isFinite(item.meerprijs) && (
             <span style={{ fontSize: '.78rem', color: 'var(--text-mute)' }}>
               = {formatEuro(meerprijsInclBtw(item.meerprijs, btwPct))} incl. {btwPct}% btw · telt niet mee in het totaal

@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import BedragInput from '@/components/BedragInput'
+import { parseBedrag } from '@/lib/bedrag'
 import Icon from '@/components/Icon'
 import { formatDatum, vandaagSleutel } from '@/lib/tijd'
 
@@ -69,7 +71,7 @@ export default function KostenClient({ kosten, klanten, klussen }: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
-          bedrag: parseFloat(form.bedrag),
+          bedrag: parseBedrag(form.bedrag),
           klant_id: form.klant_id || null,
           klus_id: form.type === 'klus' && form.klus_id ? form.klus_id : null,
         }),
@@ -81,6 +83,9 @@ export default function KostenClient({ kosten, klanten, klussen }: {
         setItems(prev => [{ ...kost, klant_naam: klant?.naam ?? null, klus_naam: klus?.type_werk ?? null }, ...prev])
         setShowForm(false)
         setForm(f => ({ ...f, omschrijving: '', bedrag: '', leverancier: '', klant_id: '', klus_id: '' }))
+      } else {
+        const data = await res.json().catch(() => ({}))
+        alert('Opslaan mislukt: ' + (data?.error ?? `Serverfout ${res.status}`))
       }
     } finally {
       setSaving(false)
@@ -199,7 +204,7 @@ export default function KostenClient({ kosten, klanten, klussen }: {
                 </div>
                 <div>
                   <label className="form-label">Bedrag (€) *</label>
-                  <input className="form-ctrl" type="number" step="0.01" min="0" required value={form.bedrag} onChange={e => setForm(f => ({ ...f, bedrag: e.target.value }))} placeholder="0,00" />
+                  <BedragInput required min={0.01} naam="Bedrag" value={form.bedrag} onChange={t => setForm(f => ({ ...f, bedrag: t }))} />
                 </div>
               </div>
 

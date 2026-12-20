@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
-import { sendMail } from '@/lib/mail'
+import { sendMail, mailFoutTekst } from '@/lib/mail'
+import { escapeHtml } from '@/lib/tekst'
+import { logVerzending } from '@/lib/verzendlog'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -19,9 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const siteUrl = process.env.SITE_URL ?? 'https://portaal.ozvoltelektro.nl'
   const acceptUrl = `${siteUrl}/werkafspraak/${w.accept_token}`
   const afspraakNr = `OZWA-${String(w.afspraaknummer).padStart(4, '0')}`
-  const voornaam = w.klant_naam.split(' ')[0]
-
-  await sql`UPDATE werkafspraken SET sent_at = NOW(), status = 'gestuurd', bijgewerkt_op = NOW() WHERE id = ${parseInt(id)}`
+  const voornaam = escapeHtml(String(w.klant_naam ?? '').split(' ')[0])
 
   const html = `<!DOCTYPE html>
 <html lang="nl">
@@ -57,8 +57,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       subject: `Werkafspraken ${afspraakNr} — Ozvolt Elektrotechniek`,
       html,
     })
-    return NextResponse.json({ ok: true })
   } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    // Mislukt: status en "Verstuurd"-tijd blijven ongewijzigd
+    console.error('[mail/werkafspraak versturen]', err)
+    const fout = mailFoutTekst(err)
+    await logVerzending({ soort: 'werkafspraak', refId: w.id, ok: false, ontvanger: w.klant_email, fout })
+    return NextResponse.json({ error: fout, naar: w.klant_email }, { status: 502 })
   }
+  await sql`UPDATE werkafspraken SET sent_at = NOW(), status = CASE WHEN accepted_at IS NOT NULL THEN status ELSE 'gestuurd' END, bijgewerkt_op = NOW() WHERE id = ${w.id}`
+  await logVerzending({ soort: 'werkafspraak', refId: w.id, ok: true, ontvanger: w.klant_email })
+  return NextResponse.json({ ok: true, naar: w.klant_email })
 }
