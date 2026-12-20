@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import SignatureCanvas from '@/components/SignatureCanvas'
 import Icon from '@/components/Icon'
+import { formatDatum } from '@/lib/tijd'
 
 type Foto = { url: string; caption?: string }
 
@@ -246,7 +247,7 @@ export default function OpleveringsFormulier({ klusId, klantId, klantNaam, typeW
         <div className="card">
           <div className="section-label">Handtekening monteur</div>
           <SignatureCanvas initial={bestaandRapport?.handtekening_monteur} onChange={setSigMonteur} />
-          <p style={{ fontSize: 11, color: 'var(--text-soft)', margin: '8px 0 0' }}>Ozvolt Elektrotechniek — {new Date().toLocaleDateString('nl-NL')}</p>
+          <p style={{ fontSize: 11, color: 'var(--text-soft)', margin: '8px 0 0' }}>Ozvolt Elektrotechniek — {formatDatum(new Date())}</p>
         </div>
         <div className="card">
           <div className="section-label">Handtekening klant</div>
@@ -255,7 +256,7 @@ export default function OpleveringsFormulier({ klusId, klantId, klantNaam, typeW
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={bestaandRapport.handtekening_klant} alt="Handtekening klant" style={{ maxHeight: 100, border: '1px solid var(--line)', borderRadius: 8 }} />
               <p style={{ fontSize: 11, color: 'var(--tint-green)', margin: '8px 0 0', fontWeight: 700 }}>
-                ✓ Getekend door klant{bestaandRapport.getekend_op ? ` op ${new Date(bestaandRapport.getekend_op).toLocaleDateString('nl-NL')}` : ''}
+                ✓ Getekend door klant{bestaandRapport.getekend_op ? ` op ${formatDatum(bestaandRapport.getekend_op)}` : ''}
               </p>
             </>
           ) : (

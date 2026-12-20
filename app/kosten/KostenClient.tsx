@@ -1,7 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import BedragInput from '@/components/BedragInput'
+import { parseBedrag } from '@/lib/bedrag'
 import Icon from '@/components/Icon'
+import { formatDatum, vandaagSleutel } from '@/lib/tijd'
 
 type Kost = {
   id: number
@@ -39,7 +42,7 @@ export default function KostenClient({ kosten, klanten, klussen }: {
   const [catFilter, setCatFilter] = useState('alles')
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
-    datum: new Date().toISOString().slice(0, 10),
+    datum: vandaagSleutel(),
     categorie: 'materiaal',
     leverancier: '',
     omschrijving: '',
@@ -68,7 +71,7 @@ export default function KostenClient({ kosten, klanten, klussen }: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
-          bedrag: parseFloat(form.bedrag),
+          bedrag: parseBedrag(form.bedrag),
           klant_id: form.klant_id || null,
           klus_id: form.type === 'klus' && form.klus_id ? form.klus_id : null,
         }),
@@ -80,6 +83,9 @@ export default function KostenClient({ kosten, klanten, klussen }: {
         setItems(prev => [{ ...kost, klant_naam: klant?.naam ?? null, klus_naam: klus?.type_werk ?? null }, ...prev])
         setShowForm(false)
         setForm(f => ({ ...f, omschrijving: '', bedrag: '', leverancier: '', klant_id: '', klus_id: '' }))
+      } else {
+        const data = await res.json().catch(() => ({}))
+        alert('Opslaan mislukt: ' + (data?.error ?? `Serverfout ${res.status}`))
       }
     } finally {
       setSaving(false)
@@ -147,7 +153,7 @@ export default function KostenClient({ kosten, klanten, klussen }: {
             <tbody>
               {visible.map((k, i) => (
                 <tr key={k.id} style={{ borderBottom: '1px solid var(--line-soft)', background: i % 2 === 0 ? 'var(--surface)' : 'var(--surface-mute)' }}>
-                  <td style={{ padding: '10px 16px', fontSize: '.85rem', color: 'var(--text-mute)', whiteSpace: 'nowrap' }}>{new Date(k.datum).toLocaleDateString('nl-NL')}</td>
+                  <td style={{ padding: '10px 16px', fontSize: '.85rem', color: 'var(--text-mute)', whiteSpace: 'nowrap' }}>{formatDatum(k.datum)}</td>
                   <td style={{ padding: '10px 16px', fontWeight: 600, color: 'var(--text)' }}>{k.omschrijving}</td>
                   <td style={{ padding: '10px 16px' }}>
                     <span style={{ background: CAT_COLORS[k.categorie] + '20', color: CAT_COLORS[k.categorie], padding: '2px 8px', borderRadius: 20, fontSize: '.75rem', fontWeight: 700 }}>
@@ -198,7 +204,7 @@ export default function KostenClient({ kosten, klanten, klussen }: {
                 </div>
                 <div>
                   <label className="form-label">Bedrag (€) *</label>
-                  <input className="form-ctrl" type="number" step="0.01" min="0" required value={form.bedrag} onChange={e => setForm(f => ({ ...f, bedrag: e.target.value }))} placeholder="0,00" />
+                  <BedragInput required min={0.01} naam="Bedrag" value={form.bedrag} onChange={t => setForm(f => ({ ...f, bedrag: t }))} />
                 </div>
               </div>
 

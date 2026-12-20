@@ -10,6 +10,7 @@ import KlantActions from './KlantActions'
 import Icon from '@/components/Icon'
 import { ensureKlantKolommen } from '@/lib/klant-gegevens'
 import { isZakelijk, klantAdresRegels } from '@/lib/klant-zakelijk'
+import { formatDatum } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Klantprofiel' }
 
@@ -73,7 +74,7 @@ export default async function KlantDetailPage({
                 ['Telefoon', klant.telefoon],
                 ['E-mail', klant.email],
                 ['Adres', klantAdresRegels(klant).join(', ')],
-                ['Klant sinds', klant.aangemaakt_op ? new Date(klant.aangemaakt_op).toLocaleDateString('nl-NL') : ''],
+                ['Klant sinds', klant.aangemaakt_op ? formatDatum(klant.aangemaakt_op) : ''],
               ] as [string, string | null][]).map(([label, value]) => (
                 <div key={label}>
                   <span style={{ color: 'var(--text-soft)', display: 'block', fontSize: '.72rem' }}>{label}</span>
@@ -103,7 +104,7 @@ export default async function KlantDetailPage({
                   <Link key={k.id} href={`/klussen/${k.id}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', textDecoration: 'none', padding: '8px 0', borderBottom: '1px solid var(--line-soft)' }}>
                     <div>
                       <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: '.84rem' }}>{k.type_werk || `Klus #${k.id}`}</div>
-                      <div style={{ fontSize: '.75rem', color: 'var(--text-soft)' }}>{new Date(k.aangemaakt_op).toLocaleDateString('nl-NL')}</div>
+                      <div style={{ fontSize: '.75rem', color: 'var(--text-soft)' }}>{formatDatum(k.aangemaakt_op)}</div>
                     </div>
                     <StatusBadge status={k.status} />
                   </Link>
@@ -125,7 +126,7 @@ export default async function KlantDetailPage({
                 <Link key={o.id} href={`/offertes/${o.id}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', textDecoration: 'none', padding: '8px 0', borderBottom: '1px solid var(--line-soft)' }}>
                   <div>
                     <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: '.84rem' }}>OZVT-{String(o.offertenummer).padStart(4,'0')}</div>
-                    <div style={{ fontSize: '.75rem', color: 'var(--text-soft)' }}>{new Date(o.datum).toLocaleDateString('nl-NL')}</div>
+                    <div style={{ fontSize: '.75rem', color: 'var(--text-soft)' }}>{formatDatum(o.datum)}</div>
                   </div>
                   <StatusBadge status={o.status} />
                 </Link>
@@ -147,7 +148,7 @@ export default async function KlantDetailPage({
                 <Link key={f.id} href={`/facturen/${f.id}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', textDecoration: 'none', padding: '8px 0', borderBottom: '1px solid var(--line-soft)' }}>
                   <div>
                     <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: '.84rem' }}>{f.factuurnummer}</div>
-                    <div style={{ fontSize: '.75rem', color: 'var(--text-soft)' }}>{new Date(f.factuurdatum).toLocaleDateString('nl-NL')}</div>
+                    <div style={{ fontSize: '.75rem', color: 'var(--text-soft)' }}>{formatDatum(f.factuurdatum)}</div>
                   </div>
                   <StatusBadge status={f.status} />
                 </Link>

@@ -19,6 +19,7 @@ import { ensureTikkieKolommen, tikkieAan, tikkieGeldig } from '@/lib/tikkie'
 import { betaalProvider } from '@/lib/betalen'
 import { ensureBetaalpogingen, raboBetaalLink, nietTeBetalen } from '@/lib/betaalpogingen'
 import type { RaboInfo } from './FactuurActions'
+import { formatDatum, vandaagSleutel, vervalSleutel } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Factuur' }
 
@@ -72,9 +73,9 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
       pogingen: JSON.parse(JSON.stringify(pogingen)),
     }
   }
-  const verval = new Date(factuur.factuurdatum)
-  verval.setDate(verval.getDate() + (factuur.betalingstermijn ?? 14))
-  const teLaat = factuur.status === 'verstuurd' && verval < new Date()
+  // Kalenderrekenen in Nederlandse dagen (zelfde regel als het dashboard: te laat vanaf de dag ná de vervaldatum)
+  const verval = vervalSleutel(factuur.factuurdatum, factuur.betalingstermijn ?? 14)
+  const teLaat = factuur.status === 'verstuurd' && verval < vandaagSleutel()
   const mbConfigured = !!(process.env.MONEYBIRD_API_TOKEN && process.env.MONEYBIRD_ADMIN_ID)
 
   return (
@@ -92,7 +93,7 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
             <Link href={`/klanten/${factuur.klant_id}`}>{factuur.klant_naam}</Link>
             {factuur.klus_id && <> · <Link href={`/klussen/${factuur.klus_id}`}>{factuur.klus_type_werk || `Project #${factuur.klus_id}`}</Link></>}
             {factuur.offerte_id && <> · <Link href={`/offertes/${factuur.offerte_id}`}>uit offerte</Link></>}
-            {' · '}{new Date(factuur.factuurdatum).toLocaleDateString('nl-NL')}
+            {' · '}{formatDatum(factuur.factuurdatum)}
           </div>
         </div>
         <div className="doc-kop-acties">

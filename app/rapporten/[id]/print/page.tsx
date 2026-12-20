@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import { sql } from '@/lib/db'
 import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
 import PrintKnoppen from './PrintKnoppen'
+import { formatDatum, formatDatumTijd } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Opleveringsrapport' }
 
@@ -51,7 +52,7 @@ export default async function RapportPrintPagina({ params }: { params: Promise<{
   const aanvullend = rapport.inhoud?.aanvullend ?? rapport.notities ?? ''
   const fotos: Foto[] = Array.isArray(rapport.fotos) ? rapport.fotos : []
   const docNumber = 'OPL-' + String(rapport.id).padStart(5, '0')
-  const datum = new Date(rapport.bijgewerkt_op ?? rapport.aangemaakt_op).toLocaleDateString('nl-NL')
+  const datum = formatDatum(rapport.bijgewerkt_op ?? rapport.aangemaakt_op)
 
   return (
     <>
@@ -194,7 +195,7 @@ export default async function RapportPrintPagina({ params }: { params: Promise<{
                     <img src={rapport.handtekening_klant} alt="Handtekening klant" style={{ display: 'block', maxWidth: '60mm', maxHeight: '18mm', marginTop: '3mm' }} />
                     {rapport.getekend_op && (
                       <span style={{ display: 'inline-flex', marginTop: '2mm', borderRadius: 999, padding: '1.3mm 2.7mm', background: 'rgba(45,138,78,.1)', color: '#2d8a4e', fontSize: '7.8pt', fontWeight: 800 }}>
-                        Getekend op {new Date(rapport.getekend_op).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}
+                        Getekend op {formatDatumTijd(rapport.getekend_op)}
                       </span>
                     )}
                   </>

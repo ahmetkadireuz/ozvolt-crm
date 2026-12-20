@@ -14,7 +14,7 @@ const nextConfig = {
   async headers() {
     return [
       { source: '/(.*)', headers: securityHeaders },
-      // Afgedwongen basis-CSP (zeker veilig). Het volledige beleid met nonce zet middleware.ts — zie lib/csp.ts.
+      // Afgedwongen basis-CSP (zeker veilig). Het volledige beleid met nonce zet proxy.ts — zie lib/csp.ts.
       // Niet op /api/bestanden/<id> (gestreamde afbeelding/pdf, geen HTML; X-Frame-Options blijft wel gelden).
       {
         source: '/((?!api/bestanden/).*)',
@@ -28,12 +28,8 @@ const nextConfig = {
       },
     ]
   },
-  serverExternalPackages: ['@neondatabase/serverless'],
-  experimental: {
-    // Geen client-side cache van dynamische pagina's (Next 14 bewaart ze standaard 30 s):
-    // na een betaling of statuswijziging moeten Vandaag, Cijfers en Boekhouding direct kloppen.
-    staleTimes: { dynamic: 0 },
-  },
+  // pdfkit leest zijn standaardfonts (.afm) via __dirname; gebundeld (Turbopack) vindt hij ze niet meer.
+  serverExternalPackages: ['@neondatabase/serverless', 'pdfkit'],
 }
 
 export default nextConfig

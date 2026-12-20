@@ -56,7 +56,8 @@ export default function MailClient({ klanten, klussen, aiActief }: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ naar: selectedKlant.email, onderwerp: form.onderwerp, inhoud: gegenereerd }),
     })
-    setSendMsg(res.ok ? '✅ Mail verstuurd naar ' + selectedKlant.email : '❌ Versturen mislukt')
+    const data = await res.json().catch(() => ({}))
+    setSendMsg(res.ok ? '✅ Mail verstuurd naar ' + selectedKlant.email : '❌ ' + (data?.error ?? 'Versturen mislukt'))
     setVersturen(false)
   }
 

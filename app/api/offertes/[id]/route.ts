@@ -7,7 +7,8 @@ import { parseUoItems } from '@/lib/uitgangspunten'
 import { bewaarInkoopInRegels, rolUitSessie } from '@/lib/producten-shared'
 import { batterijVoorOpslaan, ensureBatterijKolom } from '@/lib/thuisbatterij-server'
 import { legLaadpaalVast } from '@/lib/laadpaal-server'
-import { werkProjectstatusBijVoorOfferte } from '@/lib/projectstatus'
+import { leesBedrag, rondCenten } from '@/lib/bedrag'
+import { berekenTotalen } from '@/lib/utils'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireSession()
@@ -48,8 +49,24 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   // Volledige update
   const ruweRegels = Array.isArray(body.regels) ? body.regels : []
-  const korting = Number(body.korting_pct ?? 0)
   const btw = Number(body.btw_pct ?? 21)
+
+  // Bedragen controleren (Nederlandse notatie, zie lib/bedrag.ts): niets stil omzetten of op 0 zetten.
+  // De melding volgt pas na de controles op vervangen/getekend hieronder.
+  let invoerFout: string | null = null
+  for (const [i, r] of ruweRegels.entries()) {
+    const prijs = leesBedrag(r?.prijs ?? 0, { negatiefToegestaan: true, naam: `Prijs in regel ${i + 1}` })
+    if (!prijs.ok) { invoerFout ??= prijs.fout; continue }
+    if (!Number.isFinite(Number(r?.aantal ?? 0))) invoerFout ??= `Aantal in regel ${i + 1} is geen geldig getal`
+    if (r && typeof r === 'object') r.prijs = prijs.leeg ? 0 : rondCenten(prijs.waarde)
+  }
+  const kortingInvoer = leesBedrag(body.korting_pct ?? 0, { naam: 'Korting' })
+  const korting = kortingInvoer.ok && !kortingInvoer.leeg ? rondCenten(kortingInvoer.waarde) : 0
+  if (!kortingInvoer.ok) invoerFout ??= kortingInvoer.fout
+  const subtotaal = rondCenten(berekenTotalen(ruweRegels, 0, btw).subtotaal)
+  if (korting > subtotaal) {
+    invoerFout ??= `Korting (€ ${korting.toFixed(2).replace('.', ',')}) is hoger dan het subtotaal (€ ${subtotaal.toFixed(2).replace('.', ',')})`
+  }
 
   const rows = await sql`SELECT * FROM offertes WHERE id = ${offerteId}`
   const huidig = rows[0]
@@ -76,6 +93,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     return NextResponse.json({ error: 'Deze offerte is getekend en kan niet meer worden gewijzigd. Maak een nieuwe offerte voor aanpassingen.', vergrendeld: true }, { status: 409 })
   }
+
+  if (invoerFout) return NextResponse.json({ error: invoerFout }, { status: 400 })
 
   // Betaalvelden alleen wijzigen als ze worden meegestuurd — het formulier stuurt ze niet mee
   const betaalUrl = body.betaal_url !== undefined ? (body.betaal_url || null) : huidig.betaal_url ?? null
@@ -137,14 +156,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     await sql`UPDATE offertes SET batterij = ${batterij ? JSON.stringify(batterij) : null}::jsonb WHERE id = ${offerteId}`
   }
 
-  // Opgeslagen offerte met regels = direct zichtbaar (en te tekenen) in het klantportaal
-  if (regels.length > 0) {
-    await sql`
-      UPDATE offertes SET status = 'gestuurd', sent_at = COALESCE(sent_at, NOW())
-      WHERE id = ${offerteId} AND status = 'concept' AND accepted_at IS NULL
-    `
-    await werkProjectstatusBijVoorOfferte(offerteId)
-  }
+  // Opslaan verandert de status niet: alleen echt versturen (mail/WhatsApp) of "Markeer als verstuurd"
+  // zet een concept op 'gestuurd' (zie versturen/ en markeer-verstuurd/).
   return NextResponse.json({ ok: true })
 }
 

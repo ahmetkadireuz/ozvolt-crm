@@ -20,6 +20,7 @@ import {
 } from '@/lib/thuisbatterij'
 import { HfdLaadpaal, laadvermogen } from '@/components/OfferteLaadpaal'
 import { laadpaalNaam, laadpaalOmslag, leesLaadpaal } from '@/lib/laadpaal'
+import { formatDatumKort, formatDatumLang, formatTijd } from '@/lib/tijd'
 
 // Offerte zoals de klant hem ziet. Gedeeld door de publieke link (/offerte/<token>)
 // en het klantportaal (/klant/offerte/<id>), zodat beide er precies hetzelfde uitzien.
@@ -478,7 +479,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   const batterij = volledig ? { merk: systeem?.merk || herkend?.merk || null } : herkend
   // Laadpaal uit de productlijst met foto (o.laadpaal, door de server gezet). Een thuisbatterij gaat altijd voor.
   const laadpaal = batterij ? null : leesLaadpaal(o.laadpaal)?.product ?? null
-  const fmtDatum = (d: any) => new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Amsterdam' })
+  const fmtDatum = (d: any) => formatDatumLang(d)
   const datum = o.datum ? fmtDatum(o.datum) : null
   const geldigTot = o.geldig_tot ? fmtDatum(o.geldig_tot) : null
   const isGeaccepteerd = !!o.accepted_at || o.status === 'geaccepteerd'
@@ -492,7 +493,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   const klantNaam = tekst(blok.naam) || tekst(o.klant_naam)
   const klantAdres = blok.adresRegels.join(', ')
   const getekendOp = o.accepted_at
-    ? new Date(o.accepted_at).toLocaleString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' })
+    ? `${formatDatumLang(o.accepted_at)} om ${formatTijd(o.accepted_at)}`
     : null
   const fmtAantal = (n: any) => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 2 })
 
@@ -524,7 +525,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
     laadpaal && laadvermogen(laadpaal) && { k: 'Laadvermogen', v: laadvermogen(laadpaal)! },
     zakelijk && heeftBedrag && { k: 'Totaal excl. btw', v: formatEuro(totalen.naTotaal) },
     heeftBedrag && { k: `Totaal incl. ${btwPct}% btw`, v: formatEuro(totalen.inclBtw) },
-    o.geldig_tot && { k: 'Geldig tot', v: new Date(o.geldig_tot).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Amsterdam' }).replace('.', '') },
+    o.geldig_tot && { k: 'Geldig tot', v: formatDatumKort(o.geldig_tot) },
   ]).filter(Boolean) as { k: string; v: string }[]
 
   const coverTekst = isVervangen

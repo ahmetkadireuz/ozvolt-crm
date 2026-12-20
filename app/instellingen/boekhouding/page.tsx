@@ -16,6 +16,7 @@ import SubTabs, { CIJFERS_TABS } from '@/components/SubTabs'
 import { factuurCijfers } from '@/lib/factuur-cijfers'
 import { leesBetaaltermijnen } from '@/lib/facturen'
 import BetaaltermijnBlok from './BetaaltermijnBlok'
+import { formatDatum } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Boekhouding' }
 
@@ -208,7 +209,7 @@ export default async function BoekhoudingPage() {
                   <div className="mono" style={{ fontWeight: 700, color: 'var(--tint-green)' }}>{formatEuro(inclBtw(f))}</div>
                   {f.bijgewerkt_op && (
                     <div style={{ fontSize: '.72rem', color: 'var(--text-soft)' }}>
-                      {new Date(f.bijgewerkt_op).toLocaleDateString('nl-NL')}
+                      {formatDatum(f.bijgewerkt_op)}
                     </div>
                   )}
                 </div>

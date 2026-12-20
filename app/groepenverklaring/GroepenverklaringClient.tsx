@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Icon from '@/components/Icon'
+import { vandaagSleutel } from '@/lib/tijd'
 
 type Groep = { nummer: number; naam: string; vermogen: string; ampere: string; type: string }
 
@@ -11,7 +12,7 @@ const GROEP_TYPEN = ['lichtnet', 'krachtnet', 'kookgroep', 'wasmachine', 'vaatwa
 export default function GroepenverklaringClient({ klanten, klussen }: { klanten: any[]; klussen: any[] }) {
   const [form, setForm] = useState({
     klant_id: '', klus_id: '', adres: '', postcode: '', plaats: '',
-    installatiedatum: new Date().toISOString().slice(0, 10),
+    installatiedatum: vandaagSleutel(),
     installateurNaam: 'Ahmed Öz', installateurCertificaat: 'NEN 1010 / NEN 3140 / VCA',
     aansluiting: '1-fase', hoofdzekering: '25', aardlekschakelaar: true,
     opmerkingen: '',

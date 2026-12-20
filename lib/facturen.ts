@@ -142,7 +142,7 @@ export async function maakFactuur(f: NieuweFactuur): Promise<{ id: number; factu
       const rows = await sql`
         INSERT INTO facturen (factuurnummer, klant_id, klus_id, offerte_id, status, factuurdatum, betalingstermijn,
                               regels, btw_pct, notities, soort, gekoppelde_factuur_id)
-        VALUES (${nummer}, ${f.klant_id}, ${f.klus_id}, ${f.offerte_id ?? null}, 'concept', CURRENT_DATE,
+        VALUES (${nummer}, ${f.klant_id}, ${f.klus_id}, ${f.offerte_id ?? null}, 'concept', (NOW() AT TIME ZONE 'Europe/Amsterdam')::date,
                 ${termijn}, ${JSON.stringify(f.regels)}::jsonb, ${f.btw_pct}, ${f.notities ?? null},
                 ${f.soort ?? 'normaal'}, ${f.gekoppelde_factuur_id ?? null})
         RETURNING id, factuurnummer
@@ -446,7 +446,7 @@ export async function zetBetaaltermijnen(t: { standaard: unknown; eind: unknown 
  */
 export async function zetEindfactuurMeeOpen(factuurId: number): Promise<void> {
   await sql`
-    UPDATE facturen e SET status = 'verstuurd', factuurdatum = CURRENT_DATE, bijgewerkt_op = NOW()
+    UPDATE facturen e SET status = 'verstuurd', factuurdatum = (NOW() AT TIME ZONE 'Europe/Amsterdam')::date, bijgewerkt_op = NOW()
     FROM facturen v
     WHERE v.soort = 'voorschot' AND e.soort = 'eind' AND v.gekoppelde_factuur_id = e.id
       AND (v.id = ${factuurId} OR e.id = ${factuurId})
