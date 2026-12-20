@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { jwtVerify } from 'jose'
+import { STRENG_AFDWINGEN, maakNonce, strengeCsp } from '@/lib/csp'
 
 // Routes volledig publiek toegankelijk (geen sessie vereist)
 const PUBLIC_PATHS = [
@@ -19,6 +20,7 @@ const PUBLIC_PATHS = [
   '/klant/geen-toegang',
   '/api/moneybird/webhook', // Moneybird betaal-status webhook (geen sessie)
   '/api/bot',               // Alleen-lezen bot-API; de route controleert zelf de BOT_API_KEY
+  '/api/csp-report',        // CSP-overtredingsmeldingen van de browser (geen sessie; rate-limited)
   // Openbare bedrijfspagina's (vereist door o.a. Rabo Smart Pay op het verkooppunt)
   '/voorwaarden',
   '/privacy',
@@ -61,8 +63,24 @@ export async function middleware(req: NextRequest) {
   const isStaticFile = /\.(png|jpg|jpeg|gif|svg|webp|ico|woff|woff2|ttf)$/i.test(pathname)
   const isPublic = isStaticFile || PUBLIC_PATHS.some(p => matchPad(pathname, p))
 
-  const res = NextResponse.next()
+  // Nonce per verzoek: Next.js leest hem uit de CSP-requestheader en zet hem op zijn eigen <script>-tags;
+  // app/layout.tsx leest x-nonce voor het inline themascript.
+  const nonce = maakNonce()
+  const streng = strengeCsp(nonce, pathname)
+  const reqHeaders = new Headers(req.headers)
+  reqHeaders.set('x-nonce', nonce)
+  // Alleen een kanaal naar Next.js (requestheader, gaat niet naar de browser); wat de browser afdwingt staat hieronder
+  reqHeaders.set('content-security-policy', streng)
+
+  const res = NextResponse.next({ request: { headers: reqHeaders } })
   res.headers.set('x-pathname', pathname)
+  // Let op: Next.js 14 neemt CSP-responseheaders uit middleware ook over in de request (en leest daar de
+  // nonce uit). Zet hier dus alleen beleid mét deze nonce; de vaste basisregels staan in next.config.mjs.
+  if (STRENG_AFDWINGEN) {
+    res.headers.set('Content-Security-Policy', `${streng}; upgrade-insecure-requests; report-uri /api/csp-report`)
+  } else {
+    res.headers.set('Content-Security-Policy-Report-Only', `${streng}; report-uri /api/csp-report`)
+  }
 
   if (isPublic) return res
 

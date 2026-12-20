@@ -100,7 +100,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="nl" className={`${inter.variable} ${outfit.variable} ${mono.variable}${pathname.startsWith('/login') ? '' : ' crm'}`} suppressHydrationWarning>
       <head>
         {/* Gekozen thema toepassen vóór het tekenen (geen witte flits in donkere modus) */}
-        <script dangerouslySetInnerHTML={{ __html: THEMA_SCRIPT }} />
+        <script nonce={headersList.get('x-nonce') ?? undefined} dangerouslySetInnerHTML={{ __html: THEMA_SCRIPT }} />
       </head>
       <body>
         {showSidebar && <Sidebar nieuwCount={nieuwCount} notifCount={notifCount} rol={rol} />}
