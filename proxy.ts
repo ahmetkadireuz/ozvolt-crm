@@ -13,8 +13,8 @@ const PUBLIC_PATHS = [
   '/api/offertes/accepteren',
   '/sw.js',                  // service worker voor pushmeldingen
   '/robots.txt',             // zoekmachine-instructies (zie app/robots.ts)
-  // PWA-manifest (alleen naam, iconen, snelkoppelingen). Next 16 zet geen crossorigin="use-credentials"
-  // meer op de manifest-link, dus de browser haalt hem zonder sessiecookie op.
+  // PWA-manifest (alleen naam, iconen, snelkoppelingen). Next 16 zet crossorigin="use-credentials" niet in
+  // elke omgeving op de manifest-link (lokaal `next start` niet); zonder cookie mag het manifest dus niet naar /login.
   '/manifest.webmanifest',
   '/api/offertes/geopend',  // offertepagina meldt eerste opening (alleen token)
   '/api/afspraken/accepteren',
