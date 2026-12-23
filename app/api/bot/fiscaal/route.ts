@@ -1,9 +1,10 @@
 import { NextRequest } from 'next/server'
-import { sql, berekenTotalen } from '@/lib/db'
+import { sql } from '@/lib/db'
+import { omzetFacturen, factuurBedragen, kwartaalVan } from '@/lib/omzet'
 import { standaardProfiel, type FiscaalProfiel } from '@/lib/fiscaal/profiel'
 import { tarievenVoor, tarievenBekend } from '@/lib/fiscaal/tarieven'
 import { urenEis } from '@/lib/fiscaal/analyse'
-import { botAuth, botJson, botAlleenLezen, parseRegels, rond, leeg } from '@/lib/bot-auth'
+import { botAuth, botJson, botAlleenLezen, rond, leeg } from '@/lib/bot-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,13 +48,8 @@ export async function GET(req: NextRequest) {
         FROM project_uren WHERE EXTRACT(YEAR FROM datum) = ${jaar}
         GROUP BY 1
       `.catch(leeg),
-      sql`
-        SELECT EXTRACT(QUARTER FROM factuurdatum)::int AS kwartaal, regels, btw_pct
-        FROM facturen
-        -- Vervallen telt niet mee; creditnota's (negatief) wel, ook op 'terug_te_betalen'
-        WHERE EXTRACT(YEAR FROM factuurdatum) = ${jaar} AND status NOT IN ('concept', 'vervallen')
-          AND NOT COALESCE((to_jsonb(facturen) ->> 'is_demo')::boolean, false)
-      `,
+      // Zelfde definitie als Vandaag (Geld deze maand) en /fiscaal: lib/omzet.ts
+      omzetFacturen(`${jaar}-01-01`, `${jaar + 1}-01-01`),
     ])
 
     const t = tarievenVoor(jaar)
@@ -61,12 +57,12 @@ export async function GET(req: NextRequest) {
 
     const kwartalen = [1, 2, 3, 4].map(q => {
       const uren = Number(urenRows.find((r: any) => r.kwartaal === q)?.uren ?? 0)
-      const facturen = factuurRows.filter((f: any) => f.kwartaal === q)
+      const facturen = factuurRows.filter(f => kwartaalVan(f.factuurdatum) === q)
       let omzet = 0, btw = 0
       const perTarief = new Map<number, { omzet_ex_btw: number; btw: number }>()
       for (const f of facturen) {
         const pct = Number(f.btw_pct ?? 21)
-        const tot = berekenTotalen(parseRegels(f.regels), 0, pct)
+        const tot = factuurBedragen(f)
         omzet += tot.naTotaal
         btw += tot.btw
         const cur = perTarief.get(pct) ?? { omzet_ex_btw: 0, btw: 0 }
@@ -105,7 +101,7 @@ export async function GET(req: NextRequest) {
         starter: profiel.starter,
       },
       btw_per_kwartaal: kwartalen,
-      btw_toelichting: 'Af te dragen btw over CRM-facturen (geen concepten), op factuurdatum. Voorbelasting op inkoop staat in Moneybird: zie /api/bot/moneybird/btw.',
+      btw_toelichting: 'Af te dragen btw over definitieve CRM-facturen (geen concepten, vervallen of TEST-/demo-facturen; creditnota\'s negatief), op factuurdatum. Zelfde cijfers als Vandaag en /fiscaal. Voorbelasting op inkoop staat in Moneybird: zie /api/bot/moneybird/btw.',
     })
   } catch (err) {
     console.error('[bot/fiscaal] ophalen mislukt:', err)
