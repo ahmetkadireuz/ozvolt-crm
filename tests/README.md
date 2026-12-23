@@ -19,6 +19,17 @@ TSX_TSCONFIG_PATH=tests/tsconfig.json NODE_PATH=/tmp/testdeps/node_modules \
 `tests/tsconfig.json` vervangt `@/lib/db` (pg i.p.v. Neon), `@/lib/session` (altijd ingelogd) en
 `@/lib/mail` (geen echte mail). De test wist het `public`-schema van de testdatabase.
 
+## Vandaag, Geld deze maand, Opvolgen en projectbord
+
+```bash
+TEST_DATABASE_URL=postgres://postgres@localhost:54329/postgres \
+TSX_TSCONFIG_PATH=tests/tsconfig.json NODE_PATH=/tmp/testdeps/node_modules \
+/tmp/testdeps/node_modules/.bin/tsx --test tests/vandaag.test.ts
+```
+
+Bewijst onder meer dat de maandcijfers van Vandaag per kwartaal exact gelijk zijn aan de CRM-omzet
+van /fiscaal (kwartaalcontrole) en van `/api/bot/fiscaal` (één gedeelde functie: `lib/omzet.ts`).
+
 ## Schouwing → offerte
 
 ```bash

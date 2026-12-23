@@ -26,13 +26,22 @@ export default async function FacturenPage({ searchParams }: { searchParams: Pro
   const validStatuses = ['concept','verstuurd','betaald','te_laat','vervallen']
   const filter = validStatuses.includes(status) ? status : null
 
-  const facturen = filter
+  // "Te laat" = status te_laat óf verstuurd en over de vervaldatum (NL-datum), zoals de tegel en
+  // lib/factuur-cijfers.ts tellen; de link "te laat" op Vandaag komt hier uit.
+  const facturen = filter === 'te_laat'
+    ? await sql`SELECT f.*, kt.naam AS klant_naam, ks.type_werk AS klus_type_werk FROM facturen f JOIN klanten kt ON kt.id = f.klant_id LEFT JOIN klussen ks ON ks.id = f.klus_id
+        WHERE f.status = 'te_laat' OR (f.status = 'verstuurd' AND f.factuurdatum + COALESCE(f.betalingstermijn, 14) < (NOW() AT TIME ZONE 'Europe/Amsterdam')::date)
+        ORDER BY f.factuurdatum DESC, f.id DESC`
+    : filter
     ? await sql`SELECT f.*, kt.naam AS klant_naam, ks.type_werk AS klus_type_werk FROM facturen f JOIN klanten kt ON kt.id = f.klant_id LEFT JOIN klussen ks ON ks.id = f.klus_id WHERE f.status = ${filter} ORDER BY f.factuurdatum DESC, f.id DESC`
     : await sql`SELECT f.*, kt.naam AS klant_naam, ks.type_werk AS klus_type_werk FROM facturen f JOIN klanten kt ON kt.id = f.klant_id LEFT JOIN klussen ks ON ks.id = f.klus_id ORDER BY f.factuurdatum DESC, f.id DESC`
 
   const counts = await sql`SELECT status, COUNT(*)::int AS n FROM facturen GROUP BY status`
   const cm: Record<string, number> = { alles: 0 }
   counts.forEach((r: any) => { cm[r.status] = r.n; cm['alles'] = (cm['alles'] || 0) + r.n })
+  const teLaatN = await sql`SELECT COUNT(*)::int AS n FROM facturen
+    WHERE status = 'te_laat' OR (status = 'verstuurd' AND factuurdatum + COALESCE(betalingstermijn, 14) < (NOW() AT TIME ZONE 'Europe/Amsterdam')::date)`
+  cm['te_laat'] = Number(teLaatN[0]?.n) || 0
 
   // Tegels: altijd over alle facturen, los van het filter. Zelfde definitie als Cijfers en
   // Boekhouding (lib/factuur-cijfers.ts): demo-facturen tellen niet mee.
