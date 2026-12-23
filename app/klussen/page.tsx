@@ -54,7 +54,11 @@ export default async function KlussenPage({
     <div>
       <div className="topbar">
         <h1 className="page-title">Projecten</h1>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link href="/projecten/bord" className="btn btn-ghost">
+            <Icon name="dashboard" size={16} />
+            Projectbord
+          </Link>
           <Link href="/klussen/nieuw" className="btn btn-primary">
             <Icon name="plus" size={16} />
             Nieuw project
