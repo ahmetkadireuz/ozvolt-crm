@@ -35,6 +35,7 @@ import { projectbordData } from '@/lib/projectbord'
 import { ensureDossierTabellen } from '@/lib/project-dossier'
 import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
 import { PATCH as patchKlus } from '@/app/api/klussen/[id]/route'
+import { PATCH as patchDossier } from '@/app/api/klussen/[id]/dossier/route'
 import { POST as uitstellenRoute } from '@/app/api/vandaag/uitstellen/route'
 
 const jaar = huidigeMaandNL().jaar
@@ -173,6 +174,7 @@ test('Opvolgen: offerte zonder reactie, offerte verloopt, factuur te laat; Later
   assert.equal(f.link, 'https://portaal.example.invalid/betalen/betaaltok')
   const o = per.get(`offerte-${oud}`)!
   assert.equal(o.dagen, 10)
+  assert.equal(o.plaats, 'Culemborg')
   assert.ok(o.geopendOp, 'geopend door klant')
   assert.equal(per.get(`verloopt-${verloopt}`)!.dagen, 2)
   // Volgorde: te laat, verloopt, offerte
@@ -271,15 +273,26 @@ test('Projectbord: stap per project, loopt vast, nazorg 30 dagen, Volgende stap 
   assert.equal(kaart(H).looptVast, false, 'nazorg loopt niet vast')
   assert.deepEqual(bord.perStap.map(s => s.aantal), [1, 1, 1, 1, 1, 1, 1, 1])
 
-  // Alleen bij schouwing een "Volgende stap"-knop; de rest linkt
-  assert.equal(kaart(B).actie.soort, 'volgende')
-  for (const id of [A, C, D, E, F, G, H]) assert.equal(kaart(id).actie.soort, 'link')
+  // Handmatig doorzetten alleen bij Schouwing ("Volgende stap") en Installatie ("Naar oplevering →"); de rest linkt
+  const soorten = (id: number) => kaart(id).acties.map(a => a.soort)
+  assert.deepEqual(soorten(B), ['link', 'status'])
+  assert.deepEqual(soorten(F), ['stap'])
+  for (const id of [A, C, D, E, G]) assert.deepEqual(soorten(id), ['link'])
+  assert.deepEqual(soorten(H), [], 'nazorg: geen knop')
+  assert.equal(kaart(A).acties[0].label, 'Schouwing plannen')
+  assert.equal(kaart(E).acties[0].label, 'Inkoop openen')
   const res = await patchKlus(new NextRequest(`http://localhost/api/klussen/${B}`, {
     method: 'PATCH', body: JSON.stringify({ status: 'in_behandeling' }), headers: { 'Content-Type': 'application/json' },
   }), { params: Promise.resolve({ id: String(B) }) })
   assert.equal(res.status, 200)
+  const res2 = await patchDossier(new NextRequest(`http://localhost/api/klussen/${F}/dossier`, {
+    method: 'PATCH', body: JSON.stringify({ stap: 'installatie', gedaan: true }), headers: { 'Content-Type': 'application/json' },
+  }), { params: Promise.resolve({ id: String(F) }) })
+  assert.equal(res2.status, 200)
   bord = await projectbordData()
   assert.equal(bord.kaarten.find(k => k.id === B)?.stapSleutel, 'offerte')
+  assert.equal(bord.kaarten.find(k => k.id === F)?.stapSleutel, 'oplevering')
+  assert.equal((await pool.query(`SELECT status FROM klussen WHERE id = $1`, [F])).rows[0].status, 'gepland', 'status ongewijzigd')
   // Geen facturen aangemaakt
   assert.equal((await pool.query(`SELECT COUNT(*)::int AS n FROM facturen`)).rows[0].n, 0)
 })

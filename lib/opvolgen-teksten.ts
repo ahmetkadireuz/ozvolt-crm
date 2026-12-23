@@ -17,6 +17,7 @@ export type OpvolgItem = {
   doc: 'offerte' | 'factuur'
   nummer: string
   klantNaam: string
+  plaats: string | null
   telefoon: string | null
   email: string | null
   project: string | null

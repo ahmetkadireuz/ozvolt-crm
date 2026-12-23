@@ -55,7 +55,7 @@ export default function Sidebar({ nieuwCount = 0, notifCount = 0, rol = 'eigenaa
     const n = teller(item)
     const actief = isActief(item, pathname)
     return (
-      <Link key={item.href} href={item.href} className={`nav-item ${actief ? 'active' : ''}`}
+      <Link key={item.href} href={item.href} className={`nav-item${item.sub ? ' nav-sub' : ''} ${actief ? 'active' : ''}`}
         aria-current={actief ? 'page' : undefined} onClick={closeSidebar}>
         <span className="nav-ico"><MenuIcoon naam={item.icoon} /></span>
         <span>{item.label}</span>

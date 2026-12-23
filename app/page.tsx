@@ -63,41 +63,49 @@ async function veiligOf<T>(naam: string, p: Promise<T>, terugval: T): Promise<T>
   try { return await p } catch (err) { console.error(`[vandaag] ${naam}`, err); return terugval }
 }
 
+/** Geld — <maand>: 2×2 zoals het ontwerp. Marge staat er bewust niet bij (niet betrouwbaar te berekenen). */
 function GeldKaart({ g }: { g: GeldMaand }) {
   const vorige = maandNaam(g.maand.maand === 1 ? 12 : g.maand.maand - 1)
   const v = g.gefactureerd.verschil
+  const meervoud = (n: number, een: string, veel: string) => `${n} ${n === 1 ? een : veel}`
   return (
-    <dl className="vd-geld">
-      <div className="vd-geld-rij">
-        <dt>Gefactureerd <span className="vd-geld-klein">ex btw</span></dt>
-        <dd>
-          <span className="vd-bedrag vd-geld-groot">{euro(g.gefactureerd.bedrag)}</span>
-          <span className={`vd-geld-klein ${v > 0 ? 'vd-plus' : v < 0 ? 'vd-min' : ''}`}>
-            {v === 0 ? `gelijk aan ${vorige}` : `${v > 0 ? '+' : '−'}${euro(Math.abs(v))} t.o.v. ${vorige}`}
-          </span>
-        </dd>
-      </div>
-      <div className="vd-geld-rij">
-        <dt>Ontvangen</dt>
-        <dd><span className="vd-bedrag">{euro(g.ontvangen.bedrag)}</span>
-          <span className="vd-geld-klein">{g.ontvangen.aantal === 1 ? '1 betaling' : `${g.ontvangen.aantal} betalingen`}</span></dd>
-      </div>
-      <div className="vd-geld-rij">
-        <dt><Link href="/facturen?status=verstuurd" className="vd-link">Openstaand</Link> <span className="vd-geld-klein">incl. btw</span></dt>
-        <dd><span className="vd-bedrag">{euro(g.openstaand.bedrag)}</span>
-          <span className="vd-geld-klein">{g.openstaand.aantal === 1 ? '1 factuur' : `${g.openstaand.aantal} facturen`}</span></dd>
-      </div>
-      <div className="vd-geld-rij">
-        <dt><Link href="/facturen?status=te_laat" className={`vd-link${g.teLaat.aantal > 0 ? ' vd-rood' : ''}`}>Te laat</Link></dt>
-        <dd><span className={`vd-bedrag${g.teLaat.aantal > 0 ? ' vd-rood' : ''}`}>{euro(g.teLaat.bedrag)}</span>
-          <span className="vd-geld-klein">{g.teLaat.aantal === 1 ? '1 factuur' : `${g.teLaat.aantal} facturen`}</span></dd>
-      </div>
-      <div className="vd-geld-rij">
-        <dt><Link href="/offertes?status=gestuurd" className="vd-link">Offertes wachten op akkoord</Link></dt>
-        <dd><span className="vd-bedrag">{euro(g.offertes.bedrag)}</span>
-          <span className="vd-geld-klein">{g.offertes.aantal === 1 ? '1 offerte' : `${g.offertes.aantal} offertes`}</span></dd>
-      </div>
-    </dl>
+    <>
+      <dl className="vd-geld">
+        <div>
+          <dt>Gefactureerd (ex btw)</dt>
+          <dd>
+            <span className="vd-bedrag vd-geld-groot">{euroRond(g.gefactureerd.bedrag)}</span>
+            <span className={`vd-geld-klein ${v > 0 ? 'vd-plus' : v < 0 ? 'vd-min' : ''}`}>
+              {v === 0 ? `gelijk aan ${vorige}` : `${v > 0 ? '▲' : '▼'} ${euroRond(Math.abs(v))} t.o.v. ${vorige}`}
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>Ontvangen</dt>
+          <dd>
+            <span className="vd-bedrag vd-geld-groot">{euroRond(g.ontvangen.bedrag)}</span>
+            <span className="vd-geld-klein">{meervoud(g.ontvangen.aantal, 'betaling', 'betalingen')}</span>
+          </dd>
+        </div>
+        <div>
+          <dt><Link href="/facturen?status=verstuurd" className="vd-link">Openstaand (incl. btw)</Link></dt>
+          <dd>
+            <span className="vd-bedrag vd-geld-groot">{euroRond(g.openstaand.bedrag)}</span>
+            {g.teLaat.aantal > 0
+              ? <Link href="/facturen?status=te_laat" className="vd-geld-klein vd-rood vd-link">{euroRond(g.teLaat.bedrag)} te laat · {meervoud(g.teLaat.aantal, 'factuur', 'facturen')}</Link>
+              : <span className="vd-geld-klein">{meervoud(g.openstaand.aantal, 'factuur', 'facturen')}, niets te laat</span>}
+          </dd>
+        </div>
+        <div>
+          <dt><Link href="/offertes?status=gestuurd" className="vd-link">Wacht op akkoord</Link></dt>
+          <dd>
+            <span className="vd-bedrag vd-geld-groot">{euroRond(g.offertes.bedrag)}</span>
+            <span className="vd-geld-klein">{meervoud(g.offertes.aantal, 'offerte', 'offertes')}</span>
+          </dd>
+        </div>
+      </dl>
+      <p className="vd-geld-voet">Zelfde cijfers als <Link href="/fiscaal">Boekhouding &amp; cijfers</Link>.</p>
+    </>
   )
 }
 
@@ -116,15 +124,20 @@ export default async function Vandaag() {
   const datum = nu.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ })
   const datumKop = datum.charAt(0).toUpperCase() + datum.slice(1)
 
-  const tegels = [
-    { label: 'Afspraken vandaag', waarde: String(tellers.afspraken), href: '#agenda', rood: false },
-    { label: 'Te doen', waarde: String(tellers.teDoen), href: '#te-doen', rood: false },
-    { label: 'Opvolgen', waarde: String(opvolgen.totaal), href: '#opvolgen', rood: false },
+  const tegels: { label: string; waarde: string; href: string; sub?: string }[] = [
+    { label: 'Afspraken vandaag', waarde: String(tellers.afspraken), href: '#agenda' },
+    { label: 'Te doen', waarde: String(tellers.teDoen), href: '#te-doen' },
+    { label: 'Opvolgen', waarde: String(opvolgen.totaal), href: '#opvolgen' },
     eigenaar && geld
-      ? { label: `Openstaand (${geld.openstaand.aantal})`, waarde: euroRond(geld.openstaand.bedrag), href: geld.teLaat.aantal > 0 ? '/facturen?status=te_laat' : '/facturen?status=verstuurd', rood: geld.teLaat.aantal > 0 }
-      : { label: 'Lopende projecten', waarde: String(tellers.lopend), href: '/projecten/bord', rood: false },
+      ? {
+          label: 'Openstaand', waarde: euroRond(geld.openstaand.bedrag),
+          href: geld.teLaat.aantal > 0 ? '/facturen?status=te_laat' : '/facturen?status=verstuurd',
+          sub: geld.teLaat.aantal > 0 ? `${euroRond(geld.teLaat.bedrag)} te laat` : undefined,
+        }
+      : { label: 'Lopende projecten', waarde: String(tellers.lopend), href: '/projecten/bord' },
   ]
-  const maandTitel = geld ? `Geld in ${maandNaam(geld.maand.maand)}` : 'Geld deze maand'
+  const maandTitel = geld ? `Geld — ${maandNaam(geld.maand.maand)}` : 'Geld deze maand'
+  const opvolgTotaal = opvolgen.totaal
 
   return (
     <div className="vandaag">
@@ -138,9 +151,10 @@ export default async function Vandaag() {
 
       <section aria-label="Kort overzicht" className="vd-tegels">
         {tegels.map(t => (
-          <Link key={t.label} href={t.href} className={`vd-tegel${t.rood ? ' tegel-rood' : ''}`}>
+          <Link key={t.label} href={t.href} className="vd-tegel">
             <span className="vd-tegel-label">{t.label}</span>
             <span className="vd-tegel-waarde">{t.waarde}</span>
+            {t.sub && <span className="vd-tegel-sub">{t.sub}</span>}
           </Link>
         ))}
       </section>
@@ -179,7 +193,20 @@ export default async function Vandaag() {
 
       <div className="vd-kolommen">
         <div className="vd-links">
-          <InklapKaart id="te-doen" kaart="te-doen" gebruiker={gebruiker} className="vd-te-doen vd-o1" titel="Te doen">
+          <section id="opvolgen" aria-labelledby="opvolgen-kop" className="vd-kaart vd-o1">
+            <div className="vd-kaart-kopregel">
+              <h2 id="opvolgen-kop" className="vd-kaart-kop">Opvolgen</h2>
+              <span className="vd-actie-uitleg vd-alleen-laptop">WhatsApp en mail openen met een kant-en-klare tekst — jij drukt op verzenden</span>
+              {opvolgTotaal > 0 && <span className="vd-actie-uitleg vd-alleen-telefoon">{opvolgTotaal}</span>}
+            </div>
+            <OpvolgenLijst items={opvolgen.items} toonBedrag={eigenaar} meer={Math.max(0, opvolgen.totaal - opvolgen.items.length)} />
+          </section>
+
+          <section id="te-doen" aria-labelledby="te-doen-kop" className="vd-kaart vd-te-doen vd-o2">
+            <div className="vd-kaart-kopregel">
+              <h2 id="te-doen-kop" className="vd-kaart-kop">Te doen</h2>
+              {teDoen.length > 0 && <span className="vd-actie-uitleg vd-alleen-telefoon">{tellers.teDoen}</span>}
+            </div>
             {teDoen.length === 0 ? (
               <p className="vd-leeg">
                 <Icon name="check-circle" size={18} /> Niets dringends. Alles is bij.
@@ -198,17 +225,22 @@ export default async function Vandaag() {
                 ))}
               </ul>
             )}
-          </InklapKaart>
-
-          <InklapKaart id="opvolgen" kaart="opvolgen" gebruiker={gebruiker} className="vd-o2" titel="Opvolgen"
-            rechts={<span className="vd-actie-uitleg">WhatsApp of mail opent alleen, jij verstuurt</span>}>
-            <OpvolgenLijst items={opvolgen.items} toonBedrag={eigenaar} meer={Math.max(0, opvolgen.totaal - opvolgen.items.length)} />
-          </InklapKaart>
+          </section>
         </div>
 
         <div className="vd-zij">
-          <InklapKaart id="agenda" kaart="agenda" gebruiker={gebruiker} className="vd-o3" titel="Agenda"
-            rechts={<Link href="/agenda" className="vd-meer">Hele agenda</Link>}>
+          {eigenaar && (
+            <InklapKaart id="geld" kaart="geld" gebruiker={gebruiker} className="vd-o4" titel={maandTitel}
+              rechts={<span className="vd-pil">alleen jij</span>}>
+              {geld ? <GeldKaart g={geld} /> : <p className="vd-leeg">De geldcijfers konden niet worden geladen.</p>}
+            </InklapKaart>
+          )}
+
+          <section id="agenda" aria-labelledby="agenda-kop" className="vd-kaart vd-o3">
+            <div className="vd-kaart-kopregel">
+              <h2 id="agenda-kop" className="vd-kaart-kop">Agenda</h2>
+              <Link href="/agenda" className="vd-meer">Hele agenda</Link>
+            </div>
             {agenda.length === 0 ? (
               <p className="vd-leeg">Geen afspraken vandaag.</p>
             ) : (
@@ -228,17 +260,13 @@ export default async function Vandaag() {
                 ))}
               </ul>
             )}
-          </InklapKaart>
+          </section>
 
-          {eigenaar && (
-            <InklapKaart id="geld" kaart="geld" gebruiker={gebruiker} className="vd-o4" titel={maandTitel}
-              rechts={<Link href="/fiscaal" className="vd-meer">Fiscaal</Link>}>
-              {geld ? <GeldKaart g={geld} /> : <p className="vd-leeg">De geldcijfers konden niet worden geladen.</p>}
-            </InklapKaart>
-          )}
-
-          <InklapKaart id="aanvragen" kaart="aanvragen" gebruiker={gebruiker} className="vd-o6" titel="Nieuwe aanvragen"
-            rechts={<Link href="/klussen?status=nieuw" className="vd-meer">Alle</Link>}>
+          <section aria-labelledby="aanvragen-kop" className="vd-kaart vd-o6">
+            <div className="vd-kaart-kopregel">
+              <h2 id="aanvragen-kop" className="vd-kaart-kop">Nieuwe aanvragen</h2>
+              <Link href="/klussen?status=nieuw" className="vd-meer">Alle</Link>
+            </div>
             {aanvragen.length === 0 ? (
               <p className="vd-leeg">Geen nieuwe aanvragen.</p>
             ) : (
@@ -256,27 +284,30 @@ export default async function Vandaag() {
                 ))}
               </ul>
             )}
-          </InklapKaart>
+          </section>
         </div>
 
-        <InklapKaart id="projectbord" kaart="projectbord" gebruiker={gebruiker} className="vd-o5 vd-strook-kaart" titel="Projectbord"
-          rechts={<Link href="/projecten/bord" className="vd-meer">Hele bord</Link>}>
+        <section id="projecten-per-fase" aria-labelledby="fase-kop" className="vd-kaart vd-fase-kaart vd-o5">
+          <div className="vd-kaart-kopregel">
+            <h2 id="fase-kop" className="vd-kaart-kop">Projecten per fase</h2>
+            <Link href="/projecten/bord" className="vd-meer"><span className="vd-alleen-laptop">Projectbord openen →</span><span className="vd-alleen-telefoon">Bord →</span></Link>
+          </div>
           {bord.kaarten.length === 0 ? (
             <p className="vd-leeg">Geen lopende projecten.</p>
           ) : (
-            <ol className="vd-strook" aria-label="Lopende projecten per stap">
+            <ol className="vd-fasen" aria-label="Lopende projecten per fase">
               {bord.perStap.map(st => (
                 <li key={st.sleutel}>
-                  <Link href={`/projecten/bord?stap=${st.sleutel}`} className={`vd-strook-stap${st.aantal === 0 ? ' leeg' : ''}`}>
-                    <span className="vd-strook-aantal">{st.aantal}</span>
-                    <span className="vd-strook-label">{st.label}</span>
-                    {st.vast > 0 && <span className="vd-strook-vast" title="Loopt vast: langer dan 14 dagen in deze stap">{st.vast} vast</span>}
+                  <Link href={`/projecten/bord?stap=${st.sleutel}`} className={`vd-fase${st.vast > 0 ? ' vast' : ''}`}>
+                    <span className="vd-fase-label">{st.sleutel === 'akkoord' ? 'Akkoord' : st.label}</span>
+                    <span className="vd-fase-aantal">{st.aantal}</span>
+                    {st.vast > 0 && <span className="vd-fase-vast">{st.vast} loopt vast</span>}
                   </Link>
                 </li>
               ))}
             </ol>
           )}
-        </InklapKaart>
+        </section>
       </div>
     </div>
   )
