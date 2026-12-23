@@ -13,7 +13,7 @@ import { bedragInvoerTekst, leesBedrag } from '@/lib/bedrag'
 export default function BedragInput({
   value, onChange, name, min, max, negatiefToegestaan = false, naam = 'Bedrag', extraFout,
   placeholder = '0,00', className = 'form-ctrl', style, id, required, disabled, autoFocus, 'aria-label': ariaLabel,
-  formatteerBijVerlaten = true, foutStijl,
+  formatteerBijVerlaten = true, foutStijl, foutVerbergen = false, 'aria-describedby': beschrijving,
 }: {
   value: string
   onChange: (tekst: string, waarde: number | null, geldig: boolean) => void
@@ -35,6 +35,10 @@ export default function BedragInput({
   'aria-label'?: string
   formatteerBijVerlaten?: boolean
   foutStijl?: React.CSSProperties
+  /** Foutmelding niet zelf tonen (de omhullende BedragVeld toont hem, in de stijl van de bouwstenen) */
+  foutVerbergen?: boolean
+  /** Extra beschrijving (bv. hulptekst van BedragVeld) */
+  'aria-describedby'?: string
 }) {
   const ref = useRef<HTMLInputElement>(null)
   const foutId = useId()
@@ -68,7 +72,7 @@ export default function BedragInput({
         autoFocus={autoFocus}
         aria-label={ariaLabel}
         aria-invalid={toonFout || undefined}
-        aria-describedby={toonFout ? foutId : undefined}
+        aria-describedby={[beschrijving, toonFout && !foutVerbergen ? foutId : null].filter(Boolean).join(' ') || undefined}
         onChange={e => wijzig(e.target.value)}
         onFocus={e => e.target.select()}
         onBlur={() => {
@@ -79,10 +83,10 @@ export default function BedragInput({
             if (netjes !== value) onChange(netjes, waarde, true)
           }
         }}
-        style={{ ...style, ...(toonFout ? { borderColor: '#dc2626', outlineColor: '#dc2626' } : {}) }}
+        style={{ ...style, ...(toonFout && !foutVerbergen ? { borderColor: '#dc2626', outlineColor: '#dc2626' } : {}) }}
       />
       {name && <input type="hidden" name={name} value={waarde === null ? '' : String(waarde)} />}
-      {toonFout && (
+      {toonFout && !foutVerbergen && (
         <span id={foutId} role="alert" style={{ display: 'block', color: '#dc2626', fontSize: '.72rem', marginTop: 3, lineHeight: 1.3, ...foutStijl }}>
           {fout}
         </span>
