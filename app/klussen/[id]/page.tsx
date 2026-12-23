@@ -254,6 +254,8 @@ export default async function KlusDetailPage({
         <div className="doc-hoofd">
           <SchouwingKaart
             klusId={klusId}
+            soort={soort}
+            vast={dossier.schouwing_vast}
             velden={SCHOUWING_VELDEN[soort]}
             waarden={dossier.schouwing}
             schouwingOp={dossier.schouwing_op}

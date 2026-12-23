@@ -9,6 +9,7 @@ import { meerprijsInclBtw, parseUoItems, tekstBlokken, type UoItem } from '@/lib
 import { escapeHtml as esc } from '@/lib/tekst'
 import { BEDRIJF_INFO, VERSIE_TEKSTEN } from '@/lib/bedrijf'
 import { formatDatumLang, formatDatumTijd } from '@/lib/tijd'
+import { regelVoorKlant } from '@/lib/producten-shared'
 
 // Alle door gebruikers ingevoerde tekst gaat door esc() (één gedeelde helper, lib/tekst.ts):
 // een "<b>" in een offerteregel werd eerder als HTML uitgevoerd.
@@ -106,6 +107,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let regels: any[] = []
   if (Array.isArray(o.regels)) regels = o.regels
   else if (typeof o.regels === 'string') { try { regels = JSON.parse(o.regels) } catch {} }
+  // Interne velden (product, inkoop, bron 'schouwing') nooit in de klant-PDF
+  regels = regels.map(regelVoorKlant)
 
   // Klant-PDF bevat alleen waar de klant voor betaalt: geen opties/uitgangspunten.
   // ?klant=1 (knop in het klantportaal) geeft de klantversie, ook als de beheerder meekijkt.

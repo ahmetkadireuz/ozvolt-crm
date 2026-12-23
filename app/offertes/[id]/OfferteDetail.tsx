@@ -34,8 +34,10 @@ export default function OfferteDetail(props: {
   verzendFouten: { fout: string | null; op: string; ontvanger: string | null }[]
   /** Server-blok "Kosten & marge" (alleen intern), komt onder de inhoud / in de tab Betaling */
   kostenBlok?: ReactNode
+  /** Server-blok "Schouwingsfoto's" (alleen intern, geheugensteun), onder de regels */
+  fotoBlok?: ReactNode
 }) {
-  const { offerte, offerteId, eigenaar, totalen, kostenBlok, ...rest } = props
+  const { offerte, offerteId, eigenaar, totalen, kostenBlok, fotoBlok, ...rest } = props
   const [live, setLive] = useState<{ regels: RegelItem[]; korting: number; btw: number } | null>(null)
   const onLive = useCallback((regels: RegelItem[], korting: number, btw: number) => setLive({ regels, korting, btw }), [])
   const [tab, setTab] = useState<EditorTab>('regels')
@@ -58,6 +60,7 @@ export default function OfferteDetail(props: {
       <div className={s.kolommen}>
         <div className={s.hoofd}>
           <OfferteForm offerte={offerte} offerteId={offerteId} eigenaar={eigenaar} onLive={onLive} onOpslaan={setOpslaan} />
+          {fotoBlok && <div data-paneel="regels">{fotoBlok}</div>}
           {kostenBlok && <div data-paneel="betaling">{kostenBlok}</div>}
         </div>
         <OfferteActions

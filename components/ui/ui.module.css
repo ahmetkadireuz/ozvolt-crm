@@ -134,6 +134,7 @@ input[type="date"].invoer::-webkit-date-and-time-value { text-align: left; }
 }
 .segmentOptie input:focus-visible + span { outline: 3px solid var(--kleur-focus); outline-offset: 1px; }
 .segmentOptie input:disabled + span { opacity: .65; }
+.segmentHoog .segmentOptie span { min-height: 44px; }
 
 /* ── Lijst: tabel op laptop, kaarten op telefoon ─────── */
 .lijst { width: 100%; border-collapse: collapse; font-size: .9375rem; table-layout: fixed; }

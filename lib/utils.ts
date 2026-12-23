@@ -10,6 +10,8 @@ export type RegelItem = {
   product_id?: number
   /** Intern (offertes): inkoopprijs ex btw op het moment van toevoegen — alleen voor de eigenaar */
   inkoop_ex?: number
+  /** Intern (offertes): regel is gemaakt uit de schouwing — alleen het label "uit schouwing" in de editor, nooit naar klant, PDF, portaal of mail */
+  bron?: 'schouwing'
 }
 
 /** Correctieregel van "Bedrag aanpassen (meer-/minderwerk)" op een gesplitste factuur. */

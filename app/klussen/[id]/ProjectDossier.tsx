@@ -4,6 +4,9 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Icon from '@/components/Icon'
 import { formatDagMaand, formatDagMaandTijd } from '@/lib/tijd'
+import type { ProjectSoort } from '@/lib/project-dossier'
+import type { Vast } from '@/lib/schouwing-offerte'
+import SchouwingVast from './SchouwingVast'
 
 /* ============================================================
    Projectdossier (intern): stappenbalk, schouwing met foto's en
@@ -76,8 +79,8 @@ type Veld = { sleutel: string; label: string; placeholder?: string }
 type Foto = { url: string; titel: string; op: string }
 type Aantekening = { id: number; tekst: string; aangemaakt_op: string }
 
-export function SchouwingKaart({ klusId, velden, waarden, schouwingOp, fotos, aantekeningen, oudeNotities }: {
-  klusId: number; velden: Veld[]; waarden: Record<string, string>; schouwingOp: string | null
+export function SchouwingKaart({ klusId, soort, vast, velden, waarden, schouwingOp, fotos, aantekeningen, oudeNotities }: {
+  klusId: number; soort: ProjectSoort; vast: Vast; velden: Veld[]; waarden: Record<string, string>; schouwingOp: string | null
   fotos: Foto[]; aantekeningen: Aantekening[]; oudeNotities: string | null
 }) {
   const router = useRouter()
@@ -119,6 +122,10 @@ export function SchouwingKaart({ klusId, velden, waarden, schouwingOp, fotos, aa
         )}
       </div>
       {fout && <div className="alert alert-err" style={{ fontSize: '.8rem', padding: '6px 10px' }}>{fout}</div>}
+      <SchouwingVast klusId={klusId} soort={soort} begin={vast} />
+
+      <hr className="zk-scheiding" />
+      <div className="pd-subkop"><span>Toelichting <small>· vrije tekst</small></span></div>
       <div className="pd-velden">
         {velden.map(v => (
           <label key={v.sleutel} className="pd-veld">
