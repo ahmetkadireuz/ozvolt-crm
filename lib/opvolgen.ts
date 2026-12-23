@@ -110,7 +110,7 @@ export async function opvolgItems(): Promise<{ items: OpvolgItem[]; totaal: numb
       SELECT o.id, o.offertenummer, o.regels, o.korting_pct, o.btw_pct, o.accept_token,
              to_char(o.geldig_tot, 'YYYY-MM-DD') AS geldig_tot,
              to_jsonb(o) ->> 'geopend_op' AS geopend_op,
-             o.klus_id, k.type_werk, kt.naam AS klant_naam, kt.telefoon, kt.email,
+             o.klus_id, k.type_werk, kt.naam AS klant_naam, kt.locatie, kt.telefoon, kt.email,
              ((NOW() AT TIME ZONE 'Europe/Amsterdam')::date - (COALESCE(o.sent_at, o.datum::timestamptz) AT TIME ZONE 'Europe/Amsterdam')::date)::int AS dagen_sinds,
              (o.geldig_tot - (NOW() AT TIME ZONE 'Europe/Amsterdam')::date)::int AS dagen_over
       FROM offertes o
@@ -130,7 +130,7 @@ export async function opvolgItems(): Promise<{ items: OpvolgItem[]; totaal: numb
     veilig<any>('facturen', sql`
       SELECT f.id, f.factuurnummer, f.regels, f.btw_pct, to_jsonb(f) ->> 'betaal_token' AS betaal_token, f.klus_id,
              to_char(f.factuurdatum + COALESCE(f.betalingstermijn, 14), 'YYYY-MM-DD') AS vervaldatum,
-             k.type_werk, kt.naam AS klant_naam, kt.telefoon, kt.email,
+             k.type_werk, kt.naam AS klant_naam, kt.locatie, kt.telefoon, kt.email,
              ((NOW() AT TIME ZONE 'Europe/Amsterdam')::date - (f.factuurdatum + COALESCE(f.betalingstermijn, 14)))::int AS dagen_te_laat
       FROM facturen f
       JOIN klanten kt ON kt.id = f.klant_id
@@ -168,7 +168,7 @@ export async function opvolgItems(): Promise<{ items: OpvolgItem[]; totaal: numb
     const id = Number(f.id)
     items.push({
       sleutel: `factuur-${id}`, soort: 'factuur', refId: id, doc: 'factuur',
-      nummer: f.factuurnummer ?? '', klantNaam: f.klant_naam ?? '', telefoon: f.telefoon ?? null, email: f.email ?? null,
+      nummer: f.factuurnummer ?? '', klantNaam: f.klant_naam ?? '', plaats: f.locatie ?? null, telefoon: f.telefoon ?? null, email: f.email ?? null,
       project: projectLabel(f), klusId: f.klus_id ?? null,
       bedrag: berekenTotalen(parseRegels(f.regels), 0, Number(f.btw_pct ?? 21)).inclBtw,
       dagen: Math.max(0, Number(f.dagen_te_laat) || 0),
@@ -183,7 +183,7 @@ export async function opvolgItems(): Promise<{ items: OpvolgItem[]; totaal: numb
     const verloopt = over !== null && over <= OFFERTE_VERLOOPT_BINNEN_DAGEN
     items.push({
       sleutel: `${verloopt ? 'verloopt' : 'offerte'}-${id}`, soort: verloopt ? 'verloopt' : 'offerte', refId: id, doc: 'offerte',
-      nummer: offerteNummer(o.offertenummer), klantNaam: o.klant_naam ?? '', telefoon: o.telefoon ?? null, email: o.email ?? null,
+      nummer: offerteNummer(o.offertenummer), klantNaam: o.klant_naam ?? '', plaats: o.locatie ?? null, telefoon: o.telefoon ?? null, email: o.email ?? null,
       project: projectLabel(o), klusId: o.klus_id ?? null,
       bedrag: berekenTotalen(parseRegels(o.regels), Number(o.korting_pct ?? 0), Number(o.btw_pct ?? 21)).inclBtw,
       dagen: verloopt ? Math.max(0, over!) : Math.max(0, Number(o.dagen_sinds) || 0),

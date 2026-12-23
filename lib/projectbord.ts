@@ -15,9 +15,15 @@ import {
    Afgeronde projecten staan er niet op, behalve nazorg in de laatste 30 dagen.
    ============================================================ */
 
+/**
+ * Actie op een kaart. 'status' en 'stap' zetten het project handmatig door via de bestaande routes
+ * (PATCH /api/klussen/[id] met een status, of PATCH /api/klussen/[id]/dossier met een handmatige stap).
+ * Er worden nooit facturen gemaakt of berichten verstuurd; al het andere is een link.
+ */
 export type BordActie =
-  | { soort: 'volgende'; label: string; status: 'in_behandeling' }
-  | { soort: 'link'; label: string; href: string }
+  | { soort: 'status'; label: string; status: 'in_behandeling'; uitleg: string }
+  | { soort: 'stap'; label: string; stap: 'installatie'; uitleg: string }
+  | { soort: 'link'; label: string; href: string; primair?: boolean }
 
 export type BordKaart = {
   id: number
@@ -30,7 +36,9 @@ export type BordKaart = {
   bedrag: number | null
   dagen: number | null
   looptVast: boolean
-  actie: BordActie
+  /** Eerstvolgende geplande afspraak (ISO), of null */
+  afspraak: string | null
+  acties: BordActie[]
 }
 
 export type Projectbord = {
@@ -41,24 +49,29 @@ export type Projectbord = {
 const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, any> : {})
 const iso = (v: unknown) => (v ? (v instanceof Date ? v.toISOString() : String(v)) : null)
 
-/** Wat kan Ahmet vanaf het bord doen? Alleen de status ophogen waar dat zonder gevolgen kan; de rest linkt. */
-function actieVoor(stap: StapSleutel, r: any): BordActie {
+/** Wat kan Ahmet vanaf het bord doen? Eén actie per kaart, passend bij de fase (ontwerp Projectbord). */
+function actiesVoor(stap: StapSleutel, r: any): BordActie[] {
   const project = `/klussen/${r.id}`
   switch (stap) {
-    case 'aanvraag': return { soort: 'link', label: 'Oppakken', href: project }
-    // Schouwing gedaan → status 'in_behandeling' via de bestaande statusroute (PATCH /api/klussen/[id])
-    case 'schouwing': return { soort: 'volgende', label: 'Volgende stap', status: 'in_behandeling' }
-    case 'offerte': return r.concept_offerte_id
+    case 'aanvraag': return [{ soort: 'link', label: 'Schouwing plannen', href: project }]
+    case 'schouwing': return [
+      { soort: 'link', label: 'Offerte maken', href: r.concept_offerte_id ? `/offertes/${r.concept_offerte_id}` : `/offertes/nieuw?klus=${r.id}` },
+      // Volgende stap: schouwing gedaan → status 'in_behandeling'
+      { soort: 'status', label: 'Volgende stap', status: 'in_behandeling', uitleg: 'Schouwing gedaan: zet het project op In behandeling' },
+    ]
+    case 'offerte': return [r.concept_offerte_id
       ? { soort: 'link', label: 'Offerte versturen', href: `/offertes/${r.concept_offerte_id}` }
-      : { soort: 'link', label: 'Offerte maken', href: `/offertes/nieuw?klus=${r.id}` }
-    case 'akkoord': return r.leidend_id
-      ? { soort: 'link', label: 'Offerte openen', href: `/offertes/${r.leidend_id}` }
-      : { soort: 'link', label: 'Project openen', href: project }
-    case 'inkoop': return { soort: 'link', label: 'Inkoop', href: '/inkoop' }
-    case 'oplevering': return r.eind_concept_id
-      ? { soort: 'link', label: 'Eindfactuur', href: `/facturen/${r.eind_concept_id}` }
-      : { soort: 'link', label: 'Opleverlijst', href: project }
-    default: return { soort: 'link', label: 'Project openen', href: project }
+      : { soort: 'link', label: 'Offerte maken', href: `/offertes/nieuw?klus=${r.id}` }]
+    case 'akkoord':
+      // Getekend maar voorschot nog open → naar de voorschotfactuur (betaallink sturen doe je daar zelf)
+      if (r.getekend && r.voorschot_id) return [{ soort: 'link', label: 'Betaallink sturen', href: `/facturen/${r.voorschot_id}` }]
+      return [{ soort: 'link', label: 'Opvolgen', href: r.leidend_id ? `/offertes/${r.leidend_id}` : project }]
+    case 'inkoop': return [{ soort: 'link', label: 'Inkoop openen', href: '/inkoop' }]
+    case 'installatie': return [{ soort: 'stap', label: 'Naar oplevering →', stap: 'installatie', uitleg: 'Installatie afvinken: het project gaat naar Oplevering' }]
+    case 'oplevering': return [r.eind_concept_id
+      ? { soort: 'link', label: 'Eindfactuur versturen', href: `/facturen/${r.eind_concept_id}`, primair: true }
+      : { soort: 'link', label: 'Opleverlijst', href: project }]
+    default: return []
   }
 }
 
@@ -71,12 +84,13 @@ export async function projectbordData(nu: Date = new Date()): Promise<Projectbor
              to_char(d.schouwing_op, 'YYYY-MM-DD') AS schouwing_op, d.stappen, d.oplevering,
              os.verstuurd AS offerte_verstuurd, os.laatst_verstuurd,
              og.accepted_at AS getekend_op, og.getekend, og.betaling_50_50,
-             vs.status AS voorschot_status, vs.betaald_op AS voorschot_betaald_op, vs.tikkie_betaald_op AS voorschot_tikkie_op,
+             vs.id AS voorschot_id, vs.status AS voorschot_status, vs.betaald_op AS voorschot_betaald_op, vs.tikkie_betaald_op AS voorschot_tikkie_op,
              rap.getekend_op AS rapport_getekend_op,
              eb.betaald_op AS eind_betaald_op,
              ec.id AS eind_concept_id,
              lo.id AS leidend_id, lo.regels AS leidend_regels, lo.korting_pct AS leidend_korting, lo.btw_pct AS leidend_btw,
-             co.id AS concept_offerte_id
+             co.id AS concept_offerte_id,
+             ag.datum_start AS volgende_afspraak
       FROM klussen k
       JOIN klanten kt ON kt.id = k.klant_id
       LEFT JOIN project_dossier d ON d.klus_id = k.id
@@ -90,7 +104,7 @@ export async function projectbordData(nu: Date = new Date()): Promise<Projectbor
         ORDER BY o.datum DESC, o.id DESC LIMIT 1
       ) og ON TRUE
       LEFT JOIN LATERAL (
-        SELECT f.status, f.betaald_op, to_jsonb(f) ->> 'tikkie_betaald_op' AS tikkie_betaald_op
+        SELECT f.id, f.status, f.betaald_op, to_jsonb(f) ->> 'tikkie_betaald_op' AS tikkie_betaald_op
         FROM facturen f WHERE f.klus_id = k.id AND f.soort = 'voorschot'
         ORDER BY f.factuurdatum ASC, f.id ASC LIMIT 1
       ) vs ON TRUE
@@ -114,6 +128,10 @@ export async function projectbordData(nu: Date = new Date()): Promise<Projectbor
       LEFT JOIN LATERAL (
         SELECT o.id FROM offertes o WHERE o.klus_id = k.id AND o.status = 'concept' ORDER BY o.id DESC LIMIT 1
       ) co ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT MIN(a.datum_start) AS datum_start FROM agenda_items a
+        WHERE a.klus_id = k.id AND a.status = 'gepland' AND a.datum_start >= DATE_TRUNC('day', NOW())
+      ) ag ON TRUE
       WHERE NOT COALESCE(kt.is_demo, FALSE)
         AND k.status IN ('nieuw', 'in_behandeling', 'offerte_gestuurd', 'gepland', 'afgerond')
         AND NOT (k.status = 'afgerond' AND COALESCE(d.stappen ? 'nazorg', FALSE))
@@ -174,7 +192,9 @@ export async function projectbordData(nu: Date = new Date()): Promise<Projectbor
       bedrag, dagen,
       // Nazorg is wachten op de klant; daar geen "loopt vast"
       looptVast: sleutel !== 'nazorg' && dagen !== null && dagen > LOOPT_VAST_DAGEN,
-      actie: actieVoor(sleutel, r),
+      afspraak: iso(r.volgende_afspraak),
+      // Voorschot nog open: de voorschotfactuur bestaat en is niet betaald
+      acties: actiesVoor(sleutel, { ...r, voorschot_id: r.voorschot_id && !voorschotBetaald ? r.voorschot_id : null }),
     })
   }
 

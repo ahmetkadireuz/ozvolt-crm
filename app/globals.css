@@ -301,6 +301,8 @@ a { color: inherit; }
   scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent;
 }
 .sb-groep { display: flex; flex-direction: column; gap: 2px; }
+/* Subitem in het menu (Projectbord onder Projecten) */
+.nav-item.nav-sub { padding-left: 24px; min-height: 36px; font-size: .86rem; }
 .nav-item {
   display: flex; align-items: center; gap: 12px;
   padding: 9px 12px; border-radius: 10px; min-height: 40px;
@@ -937,94 +939,127 @@ html.crm[data-theme="dark"] .chip-groen { background: var(--tint-green-bg); colo
   .vd-actie-knop { order: 2; }
 }
 
-/* ── Vandaag: indeling, inklappen, Opvolgen, Geld, projectbord-strook ── */
+/* ── Vandaag: indeling, Opvolgen, Geld, Projecten per fase (ontwerp VandaagPlus / VandaagMobiel) ── */
 .vd-links { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
-.vd-links > .vd-te-doen { flex: none; }
-.vd-strook-kaart { flex: 1 1 100%; min-width: 0; }
-.vd-inklap {
-  display: inline-flex; align-items: center; gap: 6px; padding: 0; margin: 0; border: 0; background: none;
-  font: inherit; color: inherit; cursor: pointer; text-align: left; min-height: 32px;
-}
-.vd-inklap:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
-.vd-inklap-pijl { display: inline-flex; color: var(--text-mute); transform: rotate(90deg); transition: transform .15s; }
-[data-ingeklapt] .vd-inklap-pijl { transform: rotate(0deg); }
-[data-ingeklapt] > .vd-kaart-kopregel { margin-bottom: 0; }
+.vd-fase-kaart { flex: 1 1 100%; min-width: 0; }
 .vd-bedrag { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .vd-link { color: inherit; text-decoration: none; }
 .vd-link:hover { color: var(--accent); text-decoration: underline; }
-.vd-rood, .vd-link.vd-rood { color: var(--red); }
+.vd-tegel-sub { font-size: .8rem; color: var(--oz-red, var(--red)); font-variant-numeric: tabular-nums; }
+.vd-tegel-waarde { font-variant-numeric: tabular-nums; }
+.vd-pil { font-size: .74rem; color: var(--text-mute); background: var(--bg); padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.chip-oranje { background: var(--oz-amber-bg, var(--tint-amber-bg)); color: var(--oz-amber, var(--tint-amber)); }
+html.crm[data-theme="dark"] .chip-oranje { background: var(--tint-amber-bg); color: var(--tint-amber); }
 
-.vd-opvolg { padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
-.vd-opvolg-kop { display: flex; align-items: flex-start; gap: 12px; }
-.vd-opvolg-kop .vd-chip { margin-top: 2px; }
-.vd-opvolg-knoppen { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 0; }
-.vd-opvolg-knoppen .vd-actie-knop { gap: 6px; cursor: pointer; font-family: inherit; }
-.vd-opvolg-knoppen .vd-actie-knop:disabled { color: var(--text-mute); cursor: not-allowed; opacity: .6; background: var(--surface); border-color: var(--line); }
-.vd-knop-wa { color: var(--green); }
-.vd-knop-later { color: var(--text-2, var(--text-mute)); }
-.vd-opvolg-hulp { margin: 0; font-size: .78rem; color: var(--text-mute); }
+/* Alleen laptop / alleen telefoon */
+.vd-alleen-telefoon { display: none; }
+@media (max-width: 768px) { .vd-alleen-laptop { display: none; } .vd-alleen-telefoon { display: inline; } }
 
-.vd-geld { margin: 4px 0 0; display: flex; flex-direction: column; }
-.vd-geld-rij { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; }
-.vd-geld-rij + .vd-geld-rij { border-top: 1px solid var(--line-soft); }
-.vd-geld dt { font-size: .9rem; color: var(--text); min-width: 0; }
-.vd-geld dd { margin: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-weight: 600; }
-.vd-geld-groot { font-size: 1.2rem; font-weight: 700; color: var(--navy); }
-.vd-geld-klein { font-size: .76rem; font-weight: 400; color: var(--text-mute); font-variant-numeric: tabular-nums; }
-.vd-plus { color: var(--green); }
-.vd-min { color: var(--red); }
-
-.vd-strook { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
-.vd-strook-stap {
-  display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; min-height: 64px;
-  border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--text);
-  transition: border-color .12s, background .12s;
+/* Opvolgen: één rij met label, tekst en knoppen rechts (laptop); knoppen eronder (telefoon) */
+.vd-opvolg { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+.vd-opvolg-knoppen { flex: none; display: flex; align-items: center; gap: 6px; }
+.vd-ok {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font: inherit; font-size: .82rem; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-.vd-strook-stap:hover { border-color: var(--accent); background: var(--accent-soft); }
-.vd-strook-stap.leeg { color: var(--text-mute); }
-.vd-strook-aantal { font-size: 1.35rem; font-weight: 700; line-height: 1.1; color: var(--navy); font-variant-numeric: tabular-nums; }
-.vd-strook-stap.leeg .vd-strook-aantal { color: var(--text-mute); font-weight: 600; }
-.vd-strook-label { font-size: .78rem; line-height: 1.2; }
-.vd-strook-vast { font-size: .7rem; font-weight: 600; color: var(--red); }
+.vd-ok:hover { border-color: var(--accent); }
+.vd-ok-wa { background: var(--oz-green, var(--green)); border-color: var(--oz-green, var(--green)); color: #fff; }
+.vd-ok-wa:hover { filter: brightness(1.08); border-color: var(--oz-green, var(--green)); }
+.vd-ok-tekst { border: 0; background: none; color: var(--text-mute); padding: 0 10px; }
+.vd-ok-tekst:hover { color: var(--accent); }
+.vd-ok:disabled { opacity: .5; cursor: not-allowed; filter: none; }
+.vd-opvolg-hulp { margin: 2px 0 0; font-size: .76rem; color: var(--text-mute); }
+.vd-nog { display: none; }
 
-@media (max-width: 1100px) {
-  .vd-strook { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-/* Mobiel: één kolom in de volgorde Te doen, Opvolgen, Agenda, Geld, projectbord, aanvragen */
+/* Geld: 2×2 */
+.vd-geld { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; margin: 4px 0 0; }
+.vd-geld dt { font-size: .82rem; color: var(--text-mute); }
+.vd-geld dd { margin: 2px 0 0; }
+.vd-geld-groot { display: block; font-size: 1.5rem; font-weight: 700; color: var(--navy); line-height: 1.15; }
+.vd-geld-klein { display: block; font-size: .8rem; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.vd-plus { color: var(--oz-green, var(--green)); }
+.vd-min, .vd-rood { color: var(--oz-red, var(--red)); }
+.vd-geld-voet { margin: 14px 0 0; font-size: .8rem; color: var(--text-mute); }
+.vd-geld-voet a { color: var(--accent); text-decoration: none; }
+
+/* Inklappen (alleen Geld, alleen op de telefoon) */
+.vd-inklap { display: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -10px -10px 0;
+  border: 0; background: none; color: var(--text-mute); cursor: pointer; border-radius: 999px; }
+.vd-inklap svg { transform: rotate(90deg); transition: transform .15s; }
+.vd-inklap[aria-expanded="false"] svg { transform: rotate(0deg); }
+
+/* Projecten per fase */
+.vd-fasen { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.vd-fase { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 12px; background: var(--bg); color: var(--text); text-decoration: none; min-height: 100%; box-sizing: border-box; }
+.vd-fase:hover { outline: 1px solid var(--accent); }
+.vd-fase-label { font-size: .8rem; color: var(--text-mute); }
+.vd-fase-aantal { font-size: 1.35rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.vd-fase.vast { background: var(--oz-amber-bg, var(--tint-amber-bg)); }
+.vd-fase.vast .vd-fase-label, .vd-fase-vast { color: var(--oz-amber, var(--tint-amber)); }
+.vd-fase-vast { font-size: .74rem; }
+
 @media (max-width: 768px) {
-  .vd-kolommen { flex-direction: column; flex-wrap: nowrap; gap: 18px; align-items: stretch; }
+  /* Telefoon: Opvolgen, Te doen, Agenda, Geld, Projecten per fase (dan Nieuwe aanvragen) */
+  .vd-kolommen { flex-direction: column; flex-wrap: nowrap; gap: 12px; align-items: stretch; }
   .vd-links, .vd-zij { display: contents; }
   .vd-o1 { order: 1; } .vd-o2 { order: 2; } .vd-o3 { order: 3; } .vd-o4 { order: 4; } .vd-o5 { order: 5; } .vd-o6 { order: 6; }
   .vd-kaart-kopregel { flex-wrap: wrap; }
-  .vd-strook { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .vd-strook-stap { padding: 8px; min-height: 58px; }
-  .vd-opvolg-knoppen .vd-actie-knop { margin-left: 0; flex: 1 1 auto; justify-content: center; }
+  .vd-opvolg { flex-direction: column; align-items: stretch; gap: 8px; }
+  .vd-opvolg .vd-chip { align-self: flex-start; order: 0; }
+  .vd-opvolg .vd-actie-tekst { order: 1; flex-basis: auto; }
+  .vd-opvolg .vd-opvolg-knoppen { order: 2; }
+  .vd-opvolg-knoppen { display: grid; grid-template-columns: 1.3fr 1fr auto; gap: 8px; }
+  .vd-ok { min-height: 44px; font-size: .9rem; }
+  /* Maximaal 2 items, de rest achter "Nog N tonen" */
+  .vd-opvolg-lijst:not(.open) > li:nth-child(n+3) { display: none; }
+  .vd-nog { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 0; background: none; color: var(--accent); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+  .vd-opvolg-lijst.open + .vd-nog { display: none; }
+  .vd-geld { gap: 12px; }
+  .vd-geld-groot { font-size: 1.2rem; }
+  .vd-inklap { display: inline-flex; }
+  .vd-inklapbaar[data-ingeklapt] .vd-inklap-inhoud { display: none; }
+  .vd-fasen { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .vd-fase { padding: 8px; border-radius: 10px; }
+  .vd-fase-label { font-size: .7rem; }
+  .vd-fase-aantal { font-size: 1.1rem; }
 }
 
-/* ── Projectbord (/projecten/bord) ── */
-.bord { display: flex; flex-direction: column; gap: 16px; }
-.bord-kolommen { display: grid; grid-template-columns: repeat(8, minmax(124px, 1fr)); gap: 8px; align-items: start; overflow-x: auto; padding-bottom: 4px; }
-.bord-kolommen.bord-een { grid-template-columns: minmax(0, 1fr); }
-.bord-kolommen.bord-een .bord-lijst { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
-.bord-kolom { background: var(--surface-mute, var(--surface)); border: 1px solid var(--line); border-radius: 14px; padding: 8px; min-width: 0; }
-.bord-kolom-kop { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 0 0 8px; font-size: .86rem; font-weight: 700; color: var(--navy); }
-.bord-kolom-kop a { color: inherit; text-decoration: none; }
-.bord-kolom-kop a:hover { color: var(--accent); }
-.bord-teller { font-size: .74rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-variant-numeric: tabular-nums; }
-.bord-lijst { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.bord-kaart { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.bord-kaart.bord-vast { border-left: 3px solid var(--red); }
-.bord-kaart-link { display: flex; flex-direction: column; gap: 1px; text-decoration: none; color: inherit; min-width: 0; }
-.bord-kaart-link:hover .bord-klant { color: var(--accent); }
-.bord-klant { font-weight: 600; font-size: .9rem; color: var(--text); overflow-wrap: anywhere; }
-.bord-sub { font-size: .78rem; color: var(--text-mute); overflow-wrap: anywhere; }
-.bord-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: .78rem; color: var(--text-mute); }
-.bord-meta .vd-bedrag { color: var(--text); font-weight: 600; }
-.bord-meta .vd-chip { font-size: .68rem; padding: 2px 8px; }
-.bord-actie { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.bord-knop { min-height: 32px; padding: 0 12px; font-size: .8rem; cursor: pointer; font-family: inherit; max-width: 100%; white-space: normal; text-align: center; line-height: 1.2; }
-.bord-fout { font-size: .74rem; color: var(--red); }
-.bord-leeg { margin: 4px 2px; font-size: .8rem; color: var(--text-mute); }
+/* ── Projectbord (/projecten/bord, ontwerp Projectbord) ── */
+.bord { display: flex; flex-direction: column; gap: 18px; }
+.bord-kop { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.bord-kop .page-sub { margin: 2px 0 0; }
+.bord-filters { display: flex; gap: 8px; }
+.bord-filter { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); font-size: .82rem; font-weight: 500; text-decoration: none; }
+.bord-filter.actief { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 600; }
+.bord-kolommen { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.bord-kolom { background: var(--line-soft); border-radius: 16px; padding: 10px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.bord-kolom.gekozen { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bord-kolom-kop { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin: 0; padding: 2px 4px; font-size: .86rem; font-weight: 600; color: var(--text); }
+.bord-tel { font-size: .8rem; font-weight: 500; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.bord-lijst { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.bord-kaart { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.bord-kaart.bord-vast { border-color: #E8C98F; }
+.bord-vast-label { align-self: flex-start; font-size: .7rem; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  background: var(--oz-amber-bg, var(--tint-amber-bg)); color: var(--oz-amber, var(--tint-amber)); }
+.bord-kaart-link { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: inherit; min-width: 0; }
+.bord-kaart-link:hover .bord-werk { color: var(--accent); }
+.bord-werk { font-weight: 600; font-size: .88rem; line-height: 1.25; color: var(--text); overflow-wrap: break-word; hyphens: auto; }
+.bord-sub { font-size: .76rem; color: var(--text-mute); overflow-wrap: anywhere; }
+.bord-bedrag { font-size: .82rem; font-weight: 600; color: var(--text); }
+.bord-actie { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.bord-knop {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 4px 10px; box-sizing: border-box;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font: inherit; font-size: .76rem; font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; max-width: 100%;
+}
+.bord-knop:hover { border-color: var(--accent); color: var(--accent); }
+.bord-knop-primair { background: var(--navy); border-color: var(--navy); color: #fff; }
+.bord-knop-primair:hover { color: #fff; background: var(--primary-hover); }
+.bord-tekstknop { border: 0; background: none; padding: 4px; font: inherit; font-size: .74rem; font-weight: 600; color: var(--text-mute); cursor: pointer; }
+.bord-tekstknop:hover { color: var(--accent); }
+.bord-fout { font-size: .72rem; color: var(--oz-red, var(--red)); }
 .bord-voet { margin: 0; font-size: .78rem; color: var(--text-mute); max-width: 860px; }
 .bord-stapkeuze, .bord-mobiel { display: none; }
 .bord-stapkeuze { flex-wrap: wrap; gap: 6px; }
@@ -1035,12 +1070,17 @@ html.crm[data-theme="dark"] .chip-groen { background: var(--tint-green-bg); colo
 }
 .bord-stap-tab.leeg { color: var(--text-mute); }
 .bord-stap-tab.actief { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.bord-teller { font-size: .74rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) and (min-width: 769px) {
+  .bord-kolommen { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 768px) {
   .bord-kolommen { display: none; }
   .bord-stapkeuze { display: flex; }
   .bord-mobiel { display: block; }
-  .bord-mobiel .bord-kaart { padding: 12px; }
-  .bord-mobiel .bord-knop { min-height: 40px; }
+  .bord-mobiel .bord-kaart { padding: 14px; }
+  .bord-mobiel .bord-knop { min-height: 44px; font-size: .88rem; }
+  .bord-mobiel .bord-tekstknop { min-height: 44px; font-size: .86rem; }
 }
 
 /* ── Tabs binnen een menu-onderdeel (Inkoop & kosten, Boekhouding & cijfers) ── */

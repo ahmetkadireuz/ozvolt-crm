@@ -3,18 +3,19 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import Icon from '@/components/Icon'
 
-/* Kaart op Vandaag die in- en uitklapt. De keuze wordt per gebruiker onthouden in localStorage
-   (met try/catch: privémodus of een volle opslag mag de pagina niet breken). */
+/* Kaart op Vandaag die op de telefoon in- en uitklapt (ontwerp: Geld). Op de laptop altijd open.
+   De keuze wordt per gebruiker onthouden in localStorage, met try/catch: privémodus of een
+   volle opslag mag de pagina niet breken. */
 
 const sleutelVoor = (gebruiker: string, kaart: string) => `ozvolt:vandaag:ingeklapt:${gebruiker || 'eigenaar'}:${kaart}`
 
 export default function InklapKaart({ id, kaart, gebruiker, titel, rechts, className = '', children }: {
   id?: string
-  /** Vaste naam van de kaart, bv. 'opvolgen' */
+  /** Vaste naam van de kaart, bv. 'geld' */
   kaart: string
   gebruiker: string
   titel: ReactNode
-  /** Rechts in de kopregel, bv. een link "Alle" */
+  /** Rechts in de kopregel, bv. het label "alleen jij" */
   rechts?: ReactNode
   className?: string
   children: ReactNode
@@ -37,17 +38,18 @@ export default function InklapKaart({ id, kaart, gebruiker, titel, rechts, class
   }
 
   return (
-    <section id={id} aria-labelledby={kopId} className={`vd-kaart ${className}`.trim()} data-ingeklapt={ingeklapt ? '' : undefined}>
+    <section id={id} aria-labelledby={kopId} className={`vd-kaart vd-inklapbaar ${className}`.trim()} data-ingeklapt={ingeklapt ? '' : undefined}>
       <div className="vd-kaart-kopregel">
-        <h2 id={kopId} className="vd-kaart-kop">
-          <button type="button" className="vd-inklap" onClick={wissel} aria-expanded={!ingeklapt} aria-controls={inhoudId}>
-            <span className="vd-inklap-pijl" aria-hidden="true"><Icon name="chevron-right" size={16} /></span>
-            {titel}
+        <h2 id={kopId} className="vd-kaart-kop">{titel}</h2>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          {rechts}
+          <button type="button" className="vd-inklap" onClick={wissel} aria-expanded={!ingeklapt} aria-controls={inhoudId}
+            aria-label={ingeklapt ? 'Uitklappen' : 'Inklappen'}>
+            <Icon name="chevron-right" size={18} />
           </button>
-        </h2>
-        {rechts}
+        </span>
       </div>
-      <div id={inhoudId} hidden={ingeklapt}>{children}</div>
+      <div id={inhoudId} className="vd-inklap-inhoud">{children}</div>
     </section>
   )
 }
