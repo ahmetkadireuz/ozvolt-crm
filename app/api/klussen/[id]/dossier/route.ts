@@ -5,12 +5,14 @@ import { HANDMATIGE_STAPPEN, OPLEVER_PUNTEN, zorgVoorDossier } from '@/lib/proje
 import { werkProjectstatusBijVeilig } from '@/lib/projectstatus'
 import { vandaagSleutel } from '@/lib/tijd'
 import { leesJson } from '@/lib/validatie'
+import { normaliseerVast } from '@/lib/schouwing-offerte'
 
 const sleutelOk = (k: unknown): k is string => typeof k === 'string' && /^[a-z_]{1,40}$/.test(k)
 
 /*
  * PATCH /api/klussen/[id]/dossier — één wijziging per aanvraag:
- *   { schouwing: { sleutel: waarde, ... } }      velden samenvoegen
+ *   { schouwing: { sleutel: waarde, ... } }      velden samenvoegen (vrije tekst)
+ *   { schouwing_vast: { sleutel: waarde, ... } } vaste velden samenvoegen in schouwing.vast (null = wissen)
  *   { schouwing_gedaan: true | false }           schouwingsdatum (vandaag) zetten of wissen
  *   { stap: 'inkoop', gedaan: true | false }     handmatige stap afvinken
  *   { oplevering: { sleutel, gedaan?, waarde? } } opleverpunt bijwerken
@@ -30,9 +32,25 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (body.schouwing && typeof body.schouwing === 'object') {
     const schoon: Record<string, string> = {}
     for (const [k, v] of Object.entries(body.schouwing)) {
-      if (sleutelOk(k)) schoon[k] = String(v ?? '').slice(0, 300)
+      // 'vast' is gereserveerd voor de vaste velden (object), nooit overschrijven met tekst
+      if (sleutelOk(k) && k !== 'vast') schoon[k] = String(v ?? '').slice(0, 300)
     }
     await sql`UPDATE project_dossier SET schouwing = schouwing || ${JSON.stringify(schoon)}::jsonb, bijgewerkt_op = NOW() WHERE klus_id = ${klusId}`
+  } else if (body.schouwing_vast && typeof body.schouwing_vast === 'object') {
+    const n = normaliseerVast(body.schouwing_vast)
+    const zet = Object.fromEntries(Object.entries(n).filter(([, v]) => v !== null))
+    const wis = Object.keys(n).filter(k => n[k] === null)
+    if (Object.keys(n).length === 0) return NextResponse.json({ error: 'Onbekend schouwingsveld' }, { status: 400 })
+    // Oude schouwingen hebben geen 'vast' (of iets anders dan een object): dan beginnen met een leeg object
+    await sql`
+      UPDATE project_dossier SET schouwing = jsonb_set(
+        schouwing,
+        '{vast}',
+        ((CASE WHEN jsonb_typeof(schouwing->'vast') = 'object' THEN schouwing->'vast' ELSE '{}'::jsonb END)
+          || ${JSON.stringify(zet)}::jsonb) - ${wis}::text[],
+        true),
+        bijgewerkt_op = NOW()
+      WHERE klus_id = ${klusId}`
   } else if (typeof body.schouwing_gedaan === 'boolean') {
     await sql`UPDATE project_dossier SET schouwing_op = ${body.schouwing_gedaan ? vandaagSleutel() : null}, bijgewerkt_op = NOW() WHERE klus_id = ${klusId}`
   } else if (typeof body.stap === 'string' && typeof body.gedaan === 'boolean') {

@@ -19,6 +19,8 @@ import { getSession } from '@/lib/session'
 import { regelVoorRol, rolUitSessie } from '@/lib/producten'
 import { magMargesZien } from '@/lib/producten-shared'
 import { formatDatum } from '@/lib/tijd'
+import { haalDossier, type Foto } from '@/lib/project-dossier'
+import SchouwingsFotos from './SchouwingsFotos'
 
 export const metadata: Metadata = { title: 'Offerte' }
 
@@ -80,6 +82,9 @@ export default async function OfferteDetailPage({
   const facturen2 = JSON.parse(JSON.stringify(factuurRows))
   const kosten = JSON.parse(JSON.stringify(kostenRows))
   const afspraken2 = JSON.parse(JSON.stringify(Array.isArray(afspraakRows) ? afspraakRows : []))
+
+  // Schouwingsfoto's van het project: alleen voor Ahmet als geheugensteun, nooit automatisch naar de klant
+  const schouwingFotos: Foto[] = offerte.klus_id ? (await haalDossier(Number(offerte.klus_id)).catch(() => null))?.fotos ?? [] : []
 
   const verzendFouten = (await mislukteVerzendingen('offerte', [offerteId])).map(f => ({ fout: f.fout, op: f.op, ontvanger: f.ontvanger }))
 
@@ -222,6 +227,7 @@ export default async function OfferteDetailPage({
         idealAan={idealAan()}
         verzendFouten={verzendFouten}
         kostenBlok={kostenBlok}
+        fotoBlok={schouwingFotos.length > 0 ? <SchouwingsFotos fotos={schouwingFotos} klusId={Number(offerte.klus_id)} /> : undefined}
       />
     </div>
   )

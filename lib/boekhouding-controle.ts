@@ -2,6 +2,7 @@ import { sql, berekenTotalen } from '@/lib/db'
 import { mbLijst } from '@/lib/moneybird'
 import { crmStatusVoor, num } from '@/lib/bot-moneybird'
 import { ensureFactuurKolommen } from '@/lib/facturen'
+import { omzetFacturen, factuurBedragen, kwartaalVan } from '@/lib/omzet'
 
 /* ============================================================
    Sluit de boekhouding aan? CRM-facturen tegen Moneybird.
@@ -45,19 +46,10 @@ function contactNaam(c: any): string {
   return c?.company_name || [c?.firstname, c?.lastname].filter(Boolean).join(' ') || 'Onbekend'
 }
 
-/** CRM-facturen die in Moneybird horen: definitief, niet vervallen, geen test/demo */
+/** CRM-facturen die in Moneybird horen: definitief, niet vervallen, geen test/demo (zelfde definitie als de omzet, lib/omzet.ts) */
 async function crmFacturenVoorJaar(jaar: number) {
   await ensureFactuurKolommen()
-  return sql`
-    SELECT f.id, f.factuurnummer, f.status, f.soort, f.factuurdatum, f.regels, f.btw_pct, f.moneybird_id,
-           f.moneybird_sync_fout, k.naam AS klant_naam
-    FROM facturen f JOIN klanten k ON k.id = f.klant_id
-    WHERE EXTRACT(YEAR FROM f.factuurdatum) = ${jaar}
-      AND NOT f.is_demo AND NOT COALESCE(k.is_demo, FALSE)
-      AND f.factuurnummer IS NOT NULL AND f.factuurnummer !~ '^(TEST|DEMO)-'
-      AND f.status NOT IN ('concept', 'vervallen')
-    ORDER BY f.factuurdatum DESC, f.id DESC
-  `
+  return omzetFacturen(`${jaar}-01-01`, `${jaar + 1}-01-01`)
 }
 
 export async function syncStatus(jaar: number): Promise<SyncVerschillen> {
@@ -232,23 +224,32 @@ export type KwartaalRij = {
   sluit: boolean
 }
 
-export async function kwartaalControle(jaar: number): Promise<KwartaalRij[]> {
+/** CRM-kant van de kwartaalcontrole: omzet (ex btw), btw en aantal per kwartaal (lib/omzet.ts). */
+export async function crmKwartalen(jaar: number): Promise<KwartaalRij['crm'][]> {
   const crmRows = await crmFacturenVoorJaar(jaar)
-  const mb = await mbLijst<any>(`/sales_invoices?filter=period:${jaar}0101..${jaar}1231`, 10)
+  const kw: KwartaalRij['crm'][] = [1, 2, 3, 4].map(() => ({ omzet: 0, btw: 0, aantal: 0 }))
+  for (const f of crmRows) {
+    const q = kwartaalVan(f.factuurdatum) - 1
+    if (q < 0) continue
+    const t = factuurBedragen(f)
+    kw[q].omzet += t.naTotaal
+    kw[q].btw += t.btw
+    kw[q].aantal++
+  }
+  return kw
+}
+
+export async function kwartaalControle(jaar: number): Promise<KwartaalRij[]> {
+  const [crm, mb] = await Promise.all([
+    crmKwartalen(jaar),
+    mbLijst<any>(`/sales_invoices?filter=period:${jaar}0101..${jaar}1231`, 10),
+  ])
   const rijen: KwartaalRij[] = [1, 2, 3, 4].map(q => ({
-    kwartaal: q, crm: { omzet: 0, btw: 0, aantal: 0 }, moneybird: { omzet: 0, btw: 0, aantal: 0 }, sluit: true,
+    kwartaal: q, crm: crm[q - 1], moneybird: { omzet: 0, btw: 0, aantal: 0 }, sluit: true,
   }))
   const kw = (d: unknown) => {
     const s = datumStr(d)
     return s ? Math.floor((Number(s.slice(5, 7)) - 1) / 3) : -1
-  }
-  for (const f of crmRows as any[]) {
-    const q = kw(f.factuurdatum)
-    if (q < 0) continue
-    const t = berekenTotalen(parseRegels(f.regels), 0, Number(f.btw_pct ?? 21))
-    rijen[q].crm.omzet += t.naTotaal
-    rijen[q].crm.btw += t.btw
-    rijen[q].crm.aantal++
   }
   for (const m of mb) {
     if (m.state === 'draft') continue

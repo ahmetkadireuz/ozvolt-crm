@@ -1,4 +1,5 @@
 import { sql } from '@/lib/db'
+import { leesVast } from '@/lib/schouwing-offerte'
 
 /* ============================================================
    Projectdossier: schouwing, foto's, aantekeningen, handmatige
@@ -97,7 +98,10 @@ export type OpleverStand = Record<string, { gedaan: boolean; op?: string; waarde
 
 export type Dossier = {
   klus_id: number
+  /** Vrije tekst van de schouwing (sleutel → tekst). De vaste velden staan in schouwing_vast. */
   schouwing: Record<string, string>
+  /** Vaste schouwingsvelden (project_dossier.schouwing.vast); oude schouwingen: leeg. Zie lib/schouwing-offerte.ts */
+  schouwing_vast: Record<string, string | number>
   schouwing_op: string | null
   fotos: Foto[]
   stappen: Record<string, string>   // sleutel → datum afgevinkt (alleen handmatige stappen)
@@ -145,7 +149,8 @@ export async function haalDossier(klusId: number): Promise<Dossier> {
   const r: any = rows[0] ?? {}
   return {
     klus_id: klusId,
-    schouwing: obj(r.schouwing),
+    schouwing: Object.fromEntries(Object.entries(obj(r.schouwing)).filter(([, v]) => typeof v === 'string')) as Record<string, string>,
+    schouwing_vast: leesVast(r.schouwing),
     schouwing_op: r.schouwing_op ? String(r.schouwing_op instanceof Date ? r.schouwing_op.toISOString() : r.schouwing_op).slice(0, 10) : null,
     fotos: lijst(r.fotos),
     stappen: obj(r.stappen),

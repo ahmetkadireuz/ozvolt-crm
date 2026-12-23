@@ -19,6 +19,8 @@ export type MenuItem = {
   teller?: 'nieuw'
   /** Kort label voor de mobiele tabbalk. */
   kort?: string
+  /** Subitem (ingesprongen onder het item erboven), bv. Projectbord onder Projecten. */
+  sub?: boolean
 }
 
 export type MenuGroep = { titel?: string; items: MenuItem[] }
@@ -38,6 +40,7 @@ export const MENU: MenuGroep[] = [
     titel: 'Werk',
     items: [
       { href: '/klussen', label: 'Projecten', icoon: 'briefcase', rollen: IEDEREEN, actiefOp: ['/projecten'], teller: 'nieuw' },
+      { href: '/projecten/bord', label: 'Projectbord', icoon: 'dashboard', rollen: IEDEREEN, sub: true },
       { href: '/agenda', label: 'Agenda', icoon: 'calendar', rollen: IEDEREEN, actiefOp: ['/afspraken'] },
       { href: '/klanten', label: 'Klanten', icoon: 'users', rollen: LEZEN },
     ],
@@ -85,6 +88,8 @@ export function isActief(item: MenuItem, pathname: string): boolean {
     if (pathname === p || pathname.startsWith(p + '/')) {
       // "/instellingen" niet actief op "/instellingen/boekhouding" (dat hoort bij Cijfers)
       if (item.href === '/instellingen' && pathname.startsWith('/instellingen/boekhouding')) return false
+      // "Projecten" niet actief op het projectbord (dat heeft een eigen subitem)
+      if (item.href === '/klussen' && pathname.startsWith('/projecten/bord')) return false
       return true
     }
     return false

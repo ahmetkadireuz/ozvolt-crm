@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RegelItem } from '@/lib/utils'
 import { berekenTotalen, formatEuro } from '@/lib/utils'
 import { margeOverRegels, type Product } from '@/lib/producten-shared'
+import { isUitSchouwing } from '@/lib/schouwing-offerte'
 import Icon from '@/components/Icon'
 import BedragInput, { bedragFout } from '@/components/BedragInput'
 import { bedragInvoerTekst, rondCenten } from '@/lib/bedrag'
@@ -212,6 +213,7 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
                 </select>
               </label>
               {regel.product_id != null && <StatusLabel toon="accent" klein>product</StatusLabel>}
+              {isUitSchouwing(regel) && <StatusLabel toon="accent" klein title="Intern: deze regel komt uit de schouwing. De klant ziet dit niet.">uit schouwing</StatusLabel>}
               {toonMarge && typeof regel.inkoop_ex === 'number' && <span>inkoop {formatEuro(regel.inkoop_ex)} p/st.</span>}
             </div>
           </div>
@@ -316,6 +318,7 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
                 <span className={s.samTitel}>
                   {regel.omschrijving || <em>Nieuwe regel</em>}
                   {regel.product_id != null && <StatusLabel toon="accent" klein>product</StatusLabel>}
+                  {isUitSchouwing(regel) && <StatusLabel toon="accent" klein>uit schouwing</StatusLabel>}
                 </span>
                 {regel.beschrijving && <span className={s.samSub}>{regel.beschrijving.split('\n')[0]}</span>}
                 <span className={s.samRij}>

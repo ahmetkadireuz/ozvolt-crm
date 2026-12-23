@@ -26,7 +26,7 @@ import {
   OPLEVER_PUNTEN, RAPPORT_GETEKEND, SCHOUWING_VELDEN, SOORT_LABEL, STAPPEN,
   haalAantekeningen, haalDossier, projectSoort,
 } from '@/lib/project-dossier'
-import { STAP_VOOR_STATUS, type ProjectStatus } from '@/lib/projectstatus'
+import { stapStand, type StapKlaar } from '@/lib/projectbord-stappen'
 import { formatDagMaand } from '@/lib/tijd'
 import { EindfactuurVersturen, type EindfactuurInfo } from '@/app/facturen/[id]/DefinitiefKnoppen'
 import { eindfactuurVersturenGeblokkeerd, factuurLabel, leesBetaaltermijnen } from '@/lib/facturen'
@@ -157,10 +157,11 @@ export default async function KlusDetailPage({
   // De stappen lopen alleen vooruit: staat het project al verder (een latere stap is klaar, of de
   // projectstatus zegt het, bv. 'gepland' = akkoord, 'afgerond' = oplevering), dan tellen de stappen
   // daarvoor als gepasseerd. Zo blijft de balk gelijk met de status (lib/projectstatus.ts).
-  let verste = Math.max(0, STAP_VOOR_STATUS[klus.status as ProjectStatus] ?? 0)
-  STAPPEN.forEach((s, i) => { if (gedaan[s.sleutel].klaar) verste = Math.max(verste, i) })
+  // Zelfde afleiding als het projectbord (lib/projectbord-stappen.ts)
+  const { verste, eersteOpen } = stapStand(
+    Object.fromEntries(STAPPEN.map(s => [s.sleutel, gedaan[s.sleutel].klaar])) as StapKlaar, klus.status,
+  )
   const isKlaar = (i: number) => gedaan[STAPPEN[i].sleutel].klaar || i <= verste
-  const eersteOpen = STAPPEN.findIndex((_, i) => !isKlaar(i))
   const stappen = STAPPEN.map((s, i) => {
     const echt = gedaan[s.sleutel].klaar
     const gepasseerd = !echt && i <= verste
@@ -255,6 +256,8 @@ export default async function KlusDetailPage({
         <div className="doc-hoofd">
           <SchouwingKaart
             klusId={klusId}
+            soort={soort}
+            vast={dossier.schouwing_vast}
             velden={SCHOUWING_VELDEN[soort]}
             waarden={dossier.schouwing}
             schouwingOp={dossier.schouwing_op}

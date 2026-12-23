@@ -9,6 +9,7 @@ import OzvoltLogo from '@/components/OzvoltLogo'
 import { BEDRIJF, ibanLeesbaar } from '@/lib/betalen'
 import UitgangspuntenOptiesWeergave from '@/components/UitgangspuntenOptiesWeergave'
 import { parseUoItems } from '@/lib/uitgangspunten'
+import { regelVoorKlant } from '@/lib/producten-shared'
 import ToelichtingTekst from '@/components/ToelichtingTekst'
 import { BATTERIJ_INBEGREPEN, BatterijStappen, Hoofdstuk, Punt } from '@/components/OfferteDelen'
 import {
@@ -460,7 +461,8 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
   tekenen: ReactNode
   onderaan?: ReactNode
 }) {
-  const regels = leesJson(o.regels)
+  // Interne velden (product, inkoop, bron 'schouwing') nooit in het portaal
+  const regels = leesJson(o.regels).map(regelVoorKlant)
   // Werkafspraken zonder tekst en bijlagen zonder link tonen we niet (geen lege rijen voor de klant)
   const waItems = leesJson(o.wa_items).filter((i: any) => tekst(i?.omschrijving) || tekst(i?.toelichting))
   const bijlagen = leesJson(o.bijlagen).filter((b: any) => tekst(b?.url))

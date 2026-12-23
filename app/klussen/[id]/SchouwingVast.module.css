@@ -1,0 +1,12 @@
+/* Vaste schouwingsvelden: op de telefoon één kolom, zonder horizontaal scrollen */
+.blok { margin-bottom: 4px; }
+.raster {
+  display: grid; gap: 14px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+.getal { position: relative; display: flex; align-items: center; }
+.getal input { padding-right: 40px; font-variant-numeric: tabular-nums; }
+.eenheid { position: absolute; right: 14px; color: var(--kleur-gedempt); pointer-events: none; font-size: .9375rem; }
+.ok { color: var(--kleur-groen); font-style: normal; font-weight: 500; }
+.fout { color: var(--kleur-rood); font-size: .8125rem; margin-bottom: 8px; }
+.knop { margin-top: 16px; }

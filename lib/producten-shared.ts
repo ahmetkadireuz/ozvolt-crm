@@ -122,13 +122,13 @@ export function productVoorRol(product: any, rol: Rol): Product {
 
 /* ---------- Offerteregels ---------- */
 
-/** Interne velden in een offerteregel (regel-JSON) die nooit naar de klant mogen. */
-export const INTERNE_REGELVELDEN = ['product_id', 'inkoop_ex'] as const
+/** Interne velden in een offerteregel (regel-JSON) die nooit naar de klant mogen. bron = 'schouwing' (label in de editor). */
+export const INTERNE_REGELVELDEN = ['product_id', 'inkoop_ex', 'bron'] as const
 
-/** Offerteregel zonder interne velden (product_id, inkoop_ex). */
-export function regelVoorKlant<T extends Record<string, any>>(r: T): Omit<T, 'product_id' | 'inkoop_ex'> {
+/** Offerteregel zonder interne velden (product_id, inkoop_ex, bron). */
+export function regelVoorKlant<T extends Record<string, any>>(r: T): Omit<T, 'product_id' | 'inkoop_ex' | 'bron'> {
   if (!r || typeof r !== 'object') return r
-  const { product_id: _p, inkoop_ex: _i, ...rest } = r as any
+  const { product_id: _p, inkoop_ex: _i, bron: _b, ...rest } = r as any
   return rest
 }
 
@@ -154,7 +154,9 @@ export function bewaarInkoopInRegels(nieuw: any[], oud: any[], rol: Rol): any[] 
   return nieuw.map(r => {
     if (!r || typeof r !== 'object') return r
     const pid = r.product_id != null && r.product_id !== '' ? Number(r.product_id) : null
-    const { product_id: _p, inkoop_ex: _i, ...rest } = r
+    const { product_id: _p, inkoop_ex: _i, bron, ...ruw } = r
+    // bron: alleen de bekende interne markering bewaren (label "uit schouwing" in de editor)
+    const rest = bron === 'schouwing' ? { ...ruw, bron } : ruw
     if (pid === null || !Number.isFinite(pid)) return rest
     const inkoop = isEigenaar(rol) ? getal(r.inkoop_ex) : (oudeInkoop.get(String(pid)) ?? null)
     return { ...rest, product_id: pid, ...(inkoop !== null ? { inkoop_ex: inkoop } : {}) }
