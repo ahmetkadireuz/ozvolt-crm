@@ -8,8 +8,10 @@ import UitgangspuntenOptiesEditor from '@/components/UitgangspuntenOptiesEditor'
 import ThuisbatterijEditor, { naarRuw, type BatterijStandaard } from '@/components/ThuisbatterijEditor'
 import { berekenTotalen } from '@/lib/utils'
 import { batterijIngevuld, leesBatterij } from '@/lib/thuisbatterij'
-import { Melding, Tekstvak } from '@/components/ui'
-import { parseUoItems, type UoItem, type UoSoort } from '@/lib/uitgangspunten'
+import { Knop, Melding, Tekstvak } from '@/components/ui'
+import PakketInvoegen from '@/components/PakketInvoegen'
+import { invoegSamenvatting, leesPakketIds, pakketInvoegen, type Pakket } from '@/lib/pakketten-shared'
+import { parseUoItems, vervangSoort, type UoItem } from '@/lib/uitgangspunten'
 import type { RegelItem } from '@/lib/utils'
 import { formatTijd } from '@/lib/tijd'
 import s from './editor.module.css'
@@ -18,21 +20,6 @@ import s from './editor.module.css'
 export const OFFERTE_FORM_ID = 'offerte-form'
 
 export type OpslaanStatus = { bezig: boolean; om: string | null; fout: string | null }
-
-/**
- * Vervangt de items van één soort door `nieuw`, op hun oude plekken in de lijst
- * (zo verandert de opgeslagen volgorde niet als je in één sectie werkt).
- */
-function vervangSoort(alles: UoItem[], soort: UoSoort, nieuw: UoItem[]): UoItem[] {
-  const isSoort = (i: UoItem) => (soort === 'optie' ? i.soort === 'optie' : i.soort !== 'optie')
-  const rest = [...nieuw]
-  const uit: UoItem[] = []
-  for (const item of alles) {
-    if (!isSoort(item)) uit.push(item)
-    else if (rest.length) uit.push(rest.shift()!)
-  }
-  return [...uit, ...rest]
-}
 
 export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLive, onOpslaan }: {
   offerte: any; offerteId: number; eigenaar?: boolean
@@ -52,21 +39,26 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLi
   const [bijlagen, setBijlagen] = useState<Bijlage[]>(offerte.bijlagen ?? [])
   // Alleen meesturen als het blok Thuisbatterij is aangeraakt
   const [batterij, setBatterij] = useState<Record<string, any> | undefined>(undefined)
-  const batterijGevuld = batterijIngevuld(leesBatterij(offerte.batterij))
   // Bij "Standaard invullen" worden regels en blok opnieuw neergezet (nieuwe key = verse editor)
   const [versie, setVersie] = useState(0)
   const [regelVersie, setRegelVersie] = useState(0)
   const [batterijBegin, setBatterijBegin] = useState<unknown>(offerte.batterij)
   const [regelsBegin, setRegelsBegin] = useState<RegelItem[]>(offerte.regels ?? [])
 
-  function standaardToepassen(st: BatterijStandaard) {
-    const nieuweRegels: RegelItem[] = (st.regels ?? []).map(r => ({ ...r }))
+  /** Blok Thuisbatterij uit de standaard; btw-teruggaaf aan zonder bedrag = de btw van deze regels als indicatie */
+  function batterijUitStandaard(st: BatterijStandaard, metRegels: RegelItem[]) {
     const ruw = naarRuw(st.batterij)
-    // Btw-teruggaaf aan zonder bedrag: de btw van deze regels als indicatie
     if (ruw.btw?.aan && !ruw.btw.teruggaaf) {
-      const btw = berekenTotalen(nieuweRegels, kortingPct, btwPct).btw
+      const btw = berekenTotalen(metRegels, kortingPct, btwPct).btw
       if (btw > 0) ruw.btw.teruggaaf = String(Math.round(btw * 100) / 100).replace('.', ',')
     }
+    return ruw
+  }
+
+  function standaardToepassen(st: BatterijStandaard) {
+    const nieuweRegels: RegelItem[] = (st.regels ?? []).map(r => ({ ...r }))
+    const ruw = batterijUitStandaard(st, nieuweRegels)
+    wijziging()
     setRegels(nieuweRegels); setRegelsBegin(nieuweRegels)
     setBatterij(ruw); setBatterijBegin(ruw)
     setVersie(v => v + 1)
@@ -74,6 +66,7 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLi
 
   // Aantal modules gewijzigd: de regel van die batterijmodule krijgt hetzelfde aantal
   function batterijGewijzigd(ruw: Record<string, any>) {
+    wijziging()
     setBatterij(ruw)
     const moduleId = Number(ruw.module_id)
     const aantal = parseInt(String(ruw.modules ?? ''))
@@ -83,6 +76,67 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLi
     const nieuw = regels.map((r, j) => (j === i ? { ...r, aantal } : r))
     setRegels(nieuw); setRegelsBegin(nieuw)
     setRegelVersie(v => v + 1)
+  }
+
+  // ── Uit pakket… ──
+  // Regels, uitgangspunten/opties en werkafspraken worden toegevoegd (nooit vervangen); het blok Thuisbatterij
+  // alleen als het nog leeg is. pakket_ids is intern (statistiek) en komt nooit bij de klant of in de PDF.
+  type PakketStand = {
+    regels: RegelItem[]; uoItems: UoItem[]; waItems: WaItem[]
+    batterij: Record<string, any> | undefined; batterijBegin: unknown; pakketIds: number[]; pakketIdsGewijzigd: boolean
+  }
+  const [pakketOpen, setPakketOpen] = useState(false)
+  const [pakketIds, setPakketIds] = useState<number[]>(() => leesPakketIds(offerte.pakket_ids))
+  const [pakketIdsGewijzigd, setPakketIdsGewijzigd] = useState(false)
+  const [pakketMelding, setPakketMelding] = useState<string | null>(null)
+  const [pakketFout, setPakketFout] = useState<string | null>(null)
+  // Ongedaan maken werkt tot de volgende wijziging
+  const [vorigeStand, setVorigeStand] = useState<PakketStand | null>(null)
+  const [tekstVersie, setTekstVersie] = useState(0)
+  function wijziging() { setVorigeStand(null) }
+
+  async function pakketToevoegen(pakket: Pakket, aantallen: Record<number, number>) {
+    setPakketFout(null)
+    const res = pakketInvoegen({ pakket, aantallen, regels, uoItems, waItems })
+    const vorig: PakketStand = { regels, uoItems, waItems, batterij, batterijBegin, pakketIds, pakketIdsGewijzigd }
+    // Thuisbatterij-blok alleen aanzetten als het nog leeg is (bestaande invulling nooit overschrijven)
+    let nieuweBatterij: Record<string, any> | null = null
+    if (pakket.blok === 'thuisbatterij' && !batterijIngevuld(leesBatterij(batterij ?? batterijBegin))) {
+      try {
+        const r = await fetch('/api/instellingen/batterij-standaard', { cache: 'no-store' })
+        const data = await r.json().catch(() => ({}))
+        if (r.ok && data?.standaard?.batterij) {
+          nieuweBatterij = batterijUitStandaard(data.standaard, res.regels)
+          // Aantal modules = aantal van de moduleregel uit het pakket
+          const moduleRegel = res.nieuweRegels.find(x => x.product_id != null && Number(x.product_id) === Number(nieuweBatterij!.module_id))
+          if (moduleRegel && Number(moduleRegel.aantal) >= 1) nieuweBatterij.modules = String(moduleRegel.aantal)
+        }
+      } catch { /* blok blijft uit; regels en teksten komen er wel in */ }
+      if (!nieuweBatterij) setPakketFout('Het blok Thuisbatterij kon niet worden ingevuld (geen batterijstandaard). De regels en teksten zijn wel toegevoegd.')
+    }
+    setRegels(res.regels); setRegelsBegin(res.regels)
+    setUoItems(res.uoItems)
+    setWaItems(res.waItems)
+    // Ook bij een ongewijzigd blok: de editor wordt opnieuw opgebouwd, dus de huidige invulling als begin
+    if (nieuweBatterij) { setBatterij(nieuweBatterij); setBatterijBegin(nieuweBatterij) }
+    else if (batterij !== undefined) setBatterijBegin(batterij)
+    setPakketIds([...pakketIds, pakket.id]); setPakketIdsGewijzigd(true)
+    setVersie(v => v + 1); setTekstVersie(v => v + 1)
+    setPakketMelding(`Pakket '${pakket.naam}' toegevoegd: ${invoegSamenvatting(res)}.`)
+    setVorigeStand(vorig)
+    setPakketOpen(false)
+  }
+
+  function pakketOngedaan() {
+    const v = vorigeStand
+    if (!v) return
+    setRegels(v.regels); setRegelsBegin(v.regels)
+    setUoItems(v.uoItems); setWaItems(v.waItems)
+    setBatterij(v.batterij); setBatterijBegin(v.batterij ?? v.batterijBegin)
+    setPakketIds(v.pakketIds); setPakketIdsGewijzigd(v.pakketIdsGewijzigd)
+    setVersie(x => x + 1); setTekstVersie(x => x + 1)
+    setVorigeStand(null); setPakketFout(null)
+    setPakketMelding('Pakket ongedaan gemaakt.')
   }
 
   const vergrendeld = !!offerte.accepted_at
@@ -110,6 +164,8 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLi
         wa_items: waItems,
         uo_items: uoItems,
         batterij,
+        // Intern (statistiek), alleen als er een pakket is ingevoegd of ongedaan gemaakt
+        ...(pakketIdsGewijzigd ? { pakket_ids: pakketIds } : {}),
       }),
     })
     if (!res.ok) {
@@ -146,7 +202,10 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLi
   const opties = uoItems.filter(i => i.soort === 'optie')
   const uitgangspunten = uoItems.filter(i => i.soort !== 'optie')
 
+  const batterijOpen = batterijIngevuld(leesBatterij(batterij ?? batterijBegin))
+
   return (
+    <>
     <form id={OFFERTE_FORM_ID} onSubmit={handleSubmit} ref={formRef} className={s.formulier} aria-label="Offerte bewerken">
       {vergrendeld && (
         <Melding soort="succes" titel="Getekend — vergrendeld.">
@@ -161,21 +220,29 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLi
       {melding && !vergrendeld && <Melding soort="fout" onSluit={() => setMelding(null)}>{melding}</Melding>}
 
       <section className={s.kaart} data-paneel="regels" aria-label="Regels">
+        {pakketMelding && (
+          <Melding soort="succes" onSluit={() => setPakketMelding(null)} style={{ marginBottom: 12 }}>
+            {pakketMelding}
+            {vorigeStand && <>{' '}<Knop soort="tekst" onClick={pakketOngedaan}>Ongedaan maken</Knop></>}
+          </Melding>
+        )}
+        {pakketFout && <Melding soort="waarschuwing" onSluit={() => setPakketFout(null)} style={{ marginBottom: 12 }}>{pakketFout}</Melding>}
         <RegelEditor
           key={`regels-${versie}-${regelVersie}`}
           initialRegels={regelsBegin}
           kortingBedrag={kortingPct}
           btwPct={btwPct}
-          onChange={(r, k, b) => { setRegels(r); setKortingPct(k); setBtwPct(b) }}
+          onChange={(r, k, b) => { wijziging(); setRegels(r); setKortingPct(k); setBtwPct(b) }}
           onFout={setRegelFout}
           productKiezer
           toonMarge={eigenaar}
           weergave="offerte"
+          onUitPakket={vergrendeld || vervangen ? undefined : () => setPakketOpen(true)}
         />
       </section>
 
-      <details className={`${s.kaart} ${s.inklap}`} data-paneel="regels" open={batterijGevuld}>
-        <summary>Thuisbatterij{batterijGevuld && <small>uitgewerkt</small>}</summary>
+      <details className={`${s.kaart} ${s.inklap}`} data-paneel="regels" open={batterijOpen}>
+        <summary>Thuisbatterij{batterijOpen && <small>uitgewerkt</small>}</summary>
         <ThuisbatterijEditor
           key={`batterij-${versie}`}
           begin={batterijBegin}
@@ -193,11 +260,12 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLi
         <h2 id="kop-opties" className={s.kaartKop}>Opties voor de klant</h2>
         <p className={s.kaartUitleg}>Opties tellen niet mee in het totaal; de klant ziet ze wel en kan ze aanvinken.</p>
         <UitgangspuntenOptiesEditor
+          key={`opties-${tekstVersie}`}
           soort="optie"
           initialItems={opties}
           btwPct={btwPct}
           disabled={vergrendeld}
-          onChange={lijst => setUoItems(alles => vervangSoort(alles, 'optie', lijst))}
+          onChange={lijst => { wijziging(); setUoItems(alles => vervangSoort(alles, 'optie', lijst)) }}
         />
       </section>
 
@@ -205,21 +273,23 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLi
         <h2 id="kop-afspraken" className={s.kaartKop}>Werkafspraken</h2>
         <p className={s.kaartUitleg}>Wat doet Ozvolt, wat doet de klant?</p>
         <WerkafsprakenEditor
+          key={`wa-${tekstVersie}`}
           initialItems={waItems}
           initialBijlagen={bijlagen}
           offerteId={offerteId}
           showBijlagen={false}
-          onChange={(items, bijen) => { setWaItems(items); setBijlagen(bijen) }}
+          onChange={(items, bijen) => { wijziging(); setWaItems(items); setBijlagen(bijen) }}
         />
         <hr className={s.scheiding} />
         <h2 className={s.kaartKop}>Uitgangspunten</h2>
         <p className={s.kaartUitleg}>Waar de prijs van uitgaat, zoals de klant het leest.</p>
         <UitgangspuntenOptiesEditor
+          key={`uitgangspunten-${tekstVersie}`}
           soort="uitgangspunt"
           initialItems={uitgangspunten}
           btwPct={btwPct}
           disabled={vergrendeld}
-          onChange={lijst => setUoItems(alles => vervangSoort(alles, 'uitgangspunt', lijst))}
+          onChange={lijst => { wijziging(); setUoItems(alles => vervangSoort(alles, 'uitgangspunt', lijst)) }}
         />
       </section>
 
@@ -228,5 +298,9 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLi
         <Tekstvak name="notities" aria-label="Interne notitie (alleen voor Ozvolt)" defaultValue={offerte.notities ?? ''} rows={3} />
       </details>
     </form>
+    {!vergrendeld && !vervangen && (
+      <PakketInvoegen open={pakketOpen} onSluit={() => setPakketOpen(false)} onInvoegen={pakketToevoegen} toonMarge={eigenaar} />
+    )}
+    </>
   )
 }

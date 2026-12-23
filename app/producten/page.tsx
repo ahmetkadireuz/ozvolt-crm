@@ -5,6 +5,7 @@ import type { Metadata } from 'next'
 import { getSession } from '@/lib/session'
 import { alleProducten, isEigenaar, productVoorRol, rolUitSessie } from '@/lib/producten'
 import ProductenClient from './ProductenClient'
+import SubTabs, { PRODUCTEN_TABS } from '@/components/SubTabs'
 
 export const metadata: Metadata = { title: 'Producten & prijzen' }
 
@@ -12,5 +13,10 @@ export default async function ProductenPage() {
   const rol = rolUitSessie(await getSession())
   const rows = await alleProducten()
   const producten = rows.map(r => productVoorRol(r, rol))
-  return <ProductenClient producten={producten} eigenaar={isEigenaar(rol)} />
+  return (
+    <>
+      <SubTabs tabs={PRODUCTEN_TABS} label="Producten & prijzen" />
+      <ProductenClient producten={producten} eigenaar={isEigenaar(rol)} />
+    </>
+  )
 }

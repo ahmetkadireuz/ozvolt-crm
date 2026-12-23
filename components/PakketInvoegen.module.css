@@ -1,0 +1,26 @@
+/* Venster "Uit pakket…" in de offerte-editor. Alleen ontwerp-tokens. */
+.lijst { display: flex; flex-direction: column; gap: 8px; }
+.gedempt { font-size: .8125rem; color: var(--kleur-gedempt); margin: 0; }
+.keuze {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; width: 100%; text-align: left;
+  min-height: 56px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--kleur-lijn);
+  background: var(--kleur-oppervlak); color: var(--kleur-tekst); font: inherit; cursor: pointer;
+}
+.keuze:hover { border-color: var(--kleur-accent); background: var(--kleur-accent-zacht); }
+.keuze:focus-visible { outline: 3px solid var(--kleur-focus); outline-offset: 1px; }
+.keuzeTekst { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.naam { font-family: var(--font-kop); font-weight: 600; font-size: 1rem; }
+.labels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
+.prijs { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; font-weight: 600; }
+
+.stap { display: flex; flex-direction: column; gap: 14px; }
+.aantallen { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.legenda { padding: 0; margin-bottom: 4px; font-family: var(--font-kop); font-size: .9375rem; font-weight: 600; }
+.aantalRij { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.aantalLabel { display: flex; flex-direction: column; gap: 2px; font-weight: 500; min-width: 0; }
+.aantalInvoer { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.aantalInvoer input { width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
+.eenheid { min-width: 40px; color: var(--kleur-gedempt); font-size: .875rem; }
+.overzicht { margin: 0; padding-left: 18px; font-size: .875rem; color: var(--kleur-gedempt); line-height: 1.6; }
+.totaal { display: flex; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--kleur-lijn); font-size: 1rem; }
+.totaalKlein { display: flex; justify-content: space-between; gap: 12px; font-size: .8125rem; color: var(--kleur-gedempt); }

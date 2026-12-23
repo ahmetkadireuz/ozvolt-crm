@@ -29,11 +29,13 @@ interface Props {
    * 'standaard': zoals altijd (facturen).
    */
   weergave?: 'standaard' | 'offerte'
+  /** Knop "Uit pakket…" (offerte-weergave): de ouder opent het pakketvenster en voegt de regels toe */
+  onUitPakket?: () => void
 }
 
 const productNaam = (p: Product) => [p.merk, p.model, p.variant].filter(Boolean).join(' ')
 
-export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btwPct = 21, onChange, productKiezer = false, toonMarge = false, onFout, metKorting = true, weergave = 'standaard' }: Props) {
+export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btwPct = 21, onChange, productKiezer = false, toonMarge = false, onFout, metKorting = true, weergave = 'standaard', onUitPakket }: Props) {
   const [regels, setRegels] = useState<RegelItem[]>(
     initialRegels.length > 0 ? initialRegels : [{ omschrijving: '', beschrijving: '', aantal: 1, prijs: 0, btw: 21 }]
   )
@@ -292,12 +294,13 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
             {productKiezer && (
               <Knop soort="rustig" onClick={openKiezer} aria-haspopup="dialog" icoon={<Icon name="plus" size={16} />}>Product</Knop>
             )}
-            <Knop soort="zacht" disabled uitReden="binnenkort" redenAlleenTitel aria-describedby="uit-pakket-hulp">
-              <span className={s.alleenLaptop}>Uit pakket…</span><span className={s.alleenMobiel}>Pakket</span>
-            </Knop>
+            {onUitPakket && (
+              <Knop soort="zacht" onClick={onUitPakket} aria-haspopup="dialog">
+                <span className={s.alleenLaptop}>Uit pakket…</span><span className={s.alleenMobiel}>Pakket</span>
+              </Knop>
+            )}
           </div>
         </div>
-        <p id="uit-pakket-hulp" className={s.pakketHulp}>Uit pakket: binnenkort</p>
 
         <Lijst
           label="Offerteregels"

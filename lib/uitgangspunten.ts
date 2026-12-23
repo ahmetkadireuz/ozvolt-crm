@@ -46,3 +46,18 @@ export { tekstBlokken, type TekstBlok } from './tekst'
 export function meerprijsInclBtw(exclBtw: number, btwPct: number): number {
   return Math.round(exclBtw * (1 + Number(btwPct) / 100) * 100) / 100
 }
+
+/**
+ * Vervangt de items van één soort door `nieuw`, op hun oude plekken in de lijst
+ * (zo verandert de opgeslagen volgorde niet als je in één sectie werkt).
+ */
+export function vervangSoort(alles: UoItem[], soort: UoSoort, nieuw: UoItem[]): UoItem[] {
+  const isSoort = (i: UoItem) => (soort === 'optie' ? i.soort === 'optie' : i.soort !== 'optie')
+  const rest = [...nieuw]
+  const uit: UoItem[] = []
+  for (const item of alles) {
+    if (!isSoort(item)) uit.push(item)
+    else if (rest.length) uit.push(rest.shift()!)
+  }
+  return [...uit, ...rest]
+}

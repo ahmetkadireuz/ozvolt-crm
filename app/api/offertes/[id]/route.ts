@@ -9,6 +9,7 @@ import { batterijVoorOpslaan, ensureBatterijKolom } from '@/lib/thuisbatterij-se
 import { legLaadpaalVast } from '@/lib/laadpaal-server'
 import { leesBedrag, rondCenten } from '@/lib/bedrag'
 import { berekenTotalen } from '@/lib/utils'
+import { ensurePakketIdsKolom, leesPakketIds } from '@/lib/pakketten'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireSession()
@@ -154,6 +155,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     await ensureBatterijKolom()
     const batterij = await batterijVoorOpslaan(body.batterij)
     await sql`UPDATE offertes SET batterij = ${batterij ? JSON.stringify(batterij) : null}::jsonb WHERE id = ${offerteId}`
+  }
+
+  // Intern (statistiek): uit welke offertepakketten deze offerte is opgebouwd. Nooit naar klant, PDF of mail.
+  if (body.pakket_ids !== undefined) {
+    await ensurePakketIdsKolom()
+    const ids = leesPakketIds(body.pakket_ids)
+    await sql`UPDATE offertes SET pakket_ids = ${ids.length ? JSON.stringify(ids) : null}::jsonb WHERE id = ${offerteId}`
   }
 
   // Opslaan verandert de status niet: alleen echt versturen (mail/WhatsApp) of "Markeer als verstuurd"
