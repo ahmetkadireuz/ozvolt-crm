@@ -12,6 +12,7 @@ export default function FactuurForm({ factuur, factuurId, vast = false }: { fact
   const [regels, setRegels] = useState<RegelItem[]>(factuur.regels ?? [])
   const [btwPct, setBtwPct] = useState(Number(factuur.btw_pct))
   const [melding, setMelding] = useState<string | null>(null)
+  const [regelFout, setRegelFout] = useState<string | null>(null)
   // Voorschot-/eindfactuur: regels en btw liggen vast (ook server-side); die sturen we dan niet mee
   const gesplitst = factuur.soort === 'voorschot' || factuur.soort === 'eind'
   // Definitief en vast (in Moneybird, betaald, creditnota of vervallen): regels, btw en datum liggen vast
@@ -20,6 +21,7 @@ export default function FactuurForm({ factuur, factuurId, vast = false }: { fact
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (regelFout && !gesplitst) { setMelding(`Niet opgeslagen — ${regelFout}`); return }
     setSaving(true)
     const fd = new FormData(e.currentTarget)
     const res = await fetch(`/api/facturen/${factuurId}`, {
@@ -108,19 +110,22 @@ export default function FactuurForm({ factuur, factuurId, vast = false }: { fact
           kortingBedrag={0}
           btwPct={Number(factuur.btw_pct)}
           onChange={(r, _k, b) => { setRegels(r); setBtwPct(b) }}
+          onFout={setRegelFout}
+          metKorting={false}
         />
         )}
       </section>
 
       {opslaanKan && (
         <>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
+          <button type="submit" className="btn btn-primary" disabled={saving || (!!regelFout && !alleenLezen)} title={regelFout ?? undefined}>
             <Icon name="check" size={18} />
             {saving ? 'Opslaan…' : 'Factuur opslaan'}
           </button>
-          {factuur.status === 'concept' && !alleenLezen && (
+          {factuur.status === 'concept' && (
             <div style={{ fontSize: '.74rem', color: 'var(--text-soft)', marginTop: 6 }}>
-              Opslaan met een bedrag maakt de factuur definitief: hij krijgt een factuurnummer, staat in het klantportaal en gaat naar Moneybird.
+              Opslaan laat de factuur een concept: nog geen nummer, niet zichtbaar voor de klant en niet in Moneybird.
+              Het nummer komt bij versturen, een betaallink of “Definitief maken”.
             </div>
           )}
         </>

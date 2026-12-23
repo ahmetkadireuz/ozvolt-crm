@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import RegelEditor from '@/components/RegelEditor'
 import WerkafsprakenEditor, { type WaItem, type Bijlage } from '@/components/WerkafsprakenEditor'
@@ -8,13 +8,42 @@ import UitgangspuntenOptiesEditor from '@/components/UitgangspuntenOptiesEditor'
 import ThuisbatterijEditor, { naarRuw, type BatterijStandaard } from '@/components/ThuisbatterijEditor'
 import { berekenTotalen } from '@/lib/utils'
 import { batterijIngevuld, leesBatterij } from '@/lib/thuisbatterij'
-import Icon from '@/components/Icon'
-import { parseUoItems, type UoItem } from '@/lib/uitgangspunten'
+import { Melding, Tekstvak } from '@/components/ui'
+import { parseUoItems, type UoItem, type UoSoort } from '@/lib/uitgangspunten'
 import type { RegelItem } from '@/lib/utils'
+import { formatTijd } from '@/lib/tijd'
+import s from './editor.module.css'
 
-export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { offerte: any; offerteId: number; eigenaar?: boolean }) {
+/** Id van het formulier: knoppen en velden in de zijbalk/onderbalk horen er via form="…" bij. */
+export const OFFERTE_FORM_ID = 'offerte-form'
+
+export type OpslaanStatus = { bezig: boolean; om: string | null; fout: string | null }
+
+/**
+ * Vervangt de items van één soort door `nieuw`, op hun oude plekken in de lijst
+ * (zo verandert de opgeslagen volgorde niet als je in één sectie werkt).
+ */
+function vervangSoort(alles: UoItem[], soort: UoSoort, nieuw: UoItem[]): UoItem[] {
+  const isSoort = (i: UoItem) => (soort === 'optie' ? i.soort === 'optie' : i.soort !== 'optie')
+  const rest = [...nieuw]
+  const uit: UoItem[] = []
+  for (const item of alles) {
+    if (!isSoort(item)) uit.push(item)
+    else if (rest.length) uit.push(rest.shift()!)
+  }
+  return [...uit, ...rest]
+}
+
+export default function OfferteForm({ offerte, offerteId, eigenaar = false, onLive, onOpslaan }: {
+  offerte: any; offerteId: number; eigenaar?: boolean
+  /** Live meerekenen: regels/korting/btw zoals ze nu in de editor staan (nog niet opgeslagen) */
+  onLive?: (regels: RegelItem[], korting: number, btw: number) => void
+  /** Opslaan-status voor de knoppen in de zijbalk/onderbalk */
+  onOpslaan?: (status: OpslaanStatus) => void
+}) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
+  const [opgeslagenOm, setOpgeslagenOm] = useState<string | null>(null)
   const [regels, setRegels] = useState<RegelItem[]>(offerte.regels ?? [])
   const [kortingPct, setKortingPct] = useState(Number(offerte.korting_pct))
   const [btwPct, setBtwPct] = useState(Number(offerte.btw_pct))
@@ -59,8 +88,15 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
   const vergrendeld = !!offerte.accepted_at
   const vervangen = offerte.status === 'vervangen'
   const [melding, setMelding] = useState<string | null>(null)
+  const [regelFout, setRegelFout] = useState<string | null>(null)
 
-  async function saveForm(fd: FormData) {
+  useEffect(() => { onLive?.(regels, kortingPct, btwPct) }, [regels, kortingPct, btwPct, onLive])
+  useEffect(() => { onOpslaan?.({ bezig: saving, om: opgeslagenOm, fout: vergrendeld ? null : regelFout }) }, [saving, opgeslagenOm, regelFout, vergrendeld, onOpslaan])
+
+  /** true = opgeslagen */
+  async function saveForm(fd: FormData): Promise<boolean> {
+    // Ongeldig bedrag of korting: niet opslaan (niets stil omzetten naar 0 of € 1,23)
+    if (regelFout && !vergrendeld) { setMelding(`Niet opgeslagen — ${regelFout}`); return false }
     const res = await fetch(`/api/offertes/${offerteId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -79,92 +115,67 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
     if (!res.ok) {
       const data = await res.json().catch(() => ({}))
       setMelding(data?.error ?? 'Opslaan mislukt')
-    } else {
-      setMelding(null)
+      return false
     }
+    setMelding(null)
+    setOpgeslagenOm(formatTijd(new Date()))
+    return true
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    // "Voorbeeld" (zijbalk/onderbalk) is ook een submit-knop van dit formulier: eerst opslaan, dan de PDF.
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
+    const voorbeeld = submitter?.value === 'voorbeeld'
+    // Venster meteen openen (Safari op iPhone blokkeert vensters die pas na een netwerkverzoek openen)
+    const venster = voorbeeld ? window.open('', '_blank') : null
     setSaving(true)
-    const fd = new FormData(e.currentTarget)
-    await saveForm(fd)
+    const ok = await saveForm(new FormData(e.currentTarget))
     setSaving(false)
+    if (voorbeeld) {
+      const pdf = `/api/offertes/${offerteId}/pdf`
+      if (ok || vergrendeld) {
+        if (venster) venster.location.href = pdf
+        else window.open(pdf, '_blank')
+      } else venster?.close()
+    }
     router.refresh()
   }
 
   const formRef = useRef<HTMLFormElement>(null)
-
-  async function handlePdf() {
-    if (!formRef.current) return
-    setSaving(true)
-    await saveForm(new FormData(formRef.current))
-    setSaving(false)
-    window.open(`/api/offertes/${offerteId}/pdf`, '_blank')
-    router.refresh()
-  }
+  const opties = uoItems.filter(i => i.soort === 'optie')
+  const uitgangspunten = uoItems.filter(i => i.soort !== 'optie')
 
   return (
-    <form onSubmit={handleSubmit} ref={formRef}>
+    <form id={OFFERTE_FORM_ID} onSubmit={handleSubmit} ref={formRef} className={s.formulier} aria-label="Offerte bewerken">
       {vergrendeld && (
-        <div className="card" style={{ marginBottom: 16, borderLeft: '4px solid #16a34a', fontSize: '.84rem', color: 'var(--text-2)' }}>
-          <strong style={{ color: 'var(--tint-green)' }}>Getekend — vergrendeld.</strong> Regels, prijzen en korting liggen vast.
-          Alleen de werkafspraken kun je nog bijwerken. Voor andere wijzigingen maak je een nieuwe offerte.
-        </div>
+        <Melding soort="succes" titel="Getekend — vergrendeld.">
+          Regels, prijzen en korting liggen vast. Alleen de werkafspraken kun je nog bijwerken. Voor andere wijzigingen maak je een nieuwe offerte.
+        </Melding>
       )}
       {vervangen && (
-        <div className="card" style={{ marginBottom: 16, borderLeft: '4px solid var(--line-strong)', fontSize: '.84rem', color: 'var(--text-2)' }}>
-          <strong>Vervangen.</strong> Deze offerte is vervangen door een nieuwere versie en kan niet meer getekend of gewijzigd worden.
-        </div>
+        <Melding soort="waarschuwing" titel="Vervangen.">
+          Deze offerte is vervangen door een nieuwere versie en kan niet meer getekend of gewijzigd worden.
+        </Melding>
       )}
-      {melding && !vergrendeld && (
-        <div className="card" style={{ marginBottom: 16, borderLeft: '4px solid #dc2626', fontSize: '.84rem' }}>{melding}</div>
-      )}
-      <div className="zk" style={{ marginBottom: 12 }} aria-label="Gegevens">
-        <div className="doc-datums">
-          <div className="form-group">
-            <label className="form-label">Datum</label>
-            <input className="form-ctrl" type="date" name="datum" defaultValue={offerte.datum?.slice(0, 10)} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Geldig tot</label>
-            <input className="form-ctrl" type="date" name="geldig_tot" defaultValue={offerte.geldig_tot?.slice(0, 10)} />
-          </div>
-        </div>
-        <details className="mini-meer" open={!!offerte.notities} style={{ marginTop: 8 }}>
-          <summary>{offerte.notities ? 'Interne notities (alleen voor Ozvolt)' : '+ interne notitie'}</summary>
-          <textarea className="form-ctrl" name="notities" defaultValue={offerte.notities ?? ''} rows={2} />
-        </details>
-      </div>
+      {melding && !vergrendeld && <Melding soort="fout" onSluit={() => setMelding(null)}>{melding}</Melding>}
 
-      <div className="zk" style={{ marginBottom: 12 }}>
-        <h2 className="zk-kop">Regels</h2>
+      <section className={s.kaart} data-paneel="regels" aria-label="Regels">
         <RegelEditor
           key={`regels-${versie}-${regelVersie}`}
           initialRegels={regelsBegin}
           kortingBedrag={kortingPct}
           btwPct={btwPct}
           onChange={(r, k, b) => { setRegels(r); setKortingPct(k); setBtwPct(b) }}
+          onFout={setRegelFout}
           productKiezer
           toonMarge={eigenaar}
+          weergave="offerte"
         />
-      </div>
+      </section>
 
-      <details className="zk zk-meer" style={{ marginBottom: 12 }} open={uoItems.length > 0}>
-        <summary>Uitgangspunten &amp; opties{uoItems.length > 0 && <small style={{ fontWeight: 500, color: 'var(--text-soft)', marginLeft: 'auto' }}>{uoItems.length}</small>}</summary>
-        <div style={{ fontSize: '.76rem', color: 'var(--text-soft)', marginBottom: 10 }}>
-          Opties tellen niet mee in het totaal; de klant ziet ze wel.
-        </div>
-        <UitgangspuntenOptiesEditor
-          initialItems={uoItems}
-          btwPct={btwPct}
-          disabled={vergrendeld}
-          onChange={setUoItems}
-        />
-      </details>
-
-      <details className="zk zk-meer" style={{ marginBottom: 12 }} open={batterijGevuld}>
-        <summary>Thuisbatterij{batterijGevuld && <small style={{ fontWeight: 500, color: 'var(--text-soft)', marginLeft: 'auto' }}>uitgewerkt</small>}</summary>
+      <details className={`${s.kaart} ${s.inklap}`} data-paneel="regels" open={batterijGevuld}>
+        <summary>Thuisbatterij{batterijGevuld && <small>uitgewerkt</small>}</summary>
         <ThuisbatterijEditor
           key={`batterij-${versie}`}
           begin={batterijBegin}
@@ -178,11 +189,21 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
         />
       </details>
 
-      <details className="zk zk-meer" style={{ marginBottom: 12 }} open={waItems.length > 0}>
-        <summary>Werkafspraken{waItems.length > 0 && <small style={{ fontWeight: 500, color: 'var(--text-soft)', marginLeft: 'auto' }}>{waItems.length}</small>}</summary>
-        <div style={{ fontSize: '.76rem', color: 'var(--text-soft)', marginBottom: 10 }}>
-          Wat doet Ozvolt, wat doet de klant?
-        </div>
+      <section className={s.kaart} data-paneel="opties" aria-labelledby="kop-opties">
+        <h2 id="kop-opties" className={s.kaartKop}>Opties voor de klant</h2>
+        <p className={s.kaartUitleg}>Opties tellen niet mee in het totaal; de klant ziet ze wel en kan ze aanvinken.</p>
+        <UitgangspuntenOptiesEditor
+          soort="optie"
+          initialItems={opties}
+          btwPct={btwPct}
+          disabled={vergrendeld}
+          onChange={lijst => setUoItems(alles => vervangSoort(alles, 'optie', lijst))}
+        />
+      </section>
+
+      <section className={s.kaart} data-paneel="afspraken" aria-labelledby="kop-afspraken">
+        <h2 id="kop-afspraken" className={s.kaartKop}>Werkafspraken</h2>
+        <p className={s.kaartUitleg}>Wat doet Ozvolt, wat doet de klant?</p>
         <WerkafsprakenEditor
           initialItems={waItems}
           initialBijlagen={bijlagen}
@@ -190,18 +211,22 @@ export default function OfferteForm({ offerte, offerteId, eigenaar = false }: { 
           showBijlagen={false}
           onChange={(items, bijen) => { setWaItems(items); setBijlagen(bijen) }}
         />
-      </details>
+        <hr className={s.scheiding} />
+        <h2 className={s.kaartKop}>Uitgangspunten</h2>
+        <p className={s.kaartUitleg}>Waar de prijs van uitgaat, zoals de klant het leest.</p>
+        <UitgangspuntenOptiesEditor
+          soort="uitgangspunt"
+          initialItems={uitgangspunten}
+          btwPct={btwPct}
+          disabled={vergrendeld}
+          onChange={lijst => setUoItems(alles => vervangSoort(alles, 'uitgangspunt', lijst))}
+        />
+      </section>
 
-      <div style={{ display: 'flex', gap: 10 }}>
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          <Icon name="check" size={18} />
-          {saving ? 'Opslaan…' : 'Offerte opslaan'}
-        </button>
-        <button type="button" className="btn btn-ghost" disabled={saving} onClick={handlePdf}>
-          <Icon name="download" size={18} />
-          {saving ? 'Opslaan…' : 'PDF'}
-        </button>
-      </div>
+      <details className={`${s.kaart} ${s.inklap}`} data-paneel="afspraken" open={!!offerte.notities}>
+        <summary>Interne notitie<small>alleen voor Ozvolt</small></summary>
+        <Tekstvak name="notities" aria-label="Interne notitie (alleen voor Ozvolt)" defaultValue={offerte.notities ?? ''} rows={3} />
+      </details>
     </form>
   )
 }

@@ -11,7 +11,8 @@ import Icon from '@/components/Icon'
 import FactuurForm from './FactuurForm'
 import FactuurActions from './FactuurActions'
 import FactuurKoppelen from '@/app/klussen/[id]/FactuurKoppelen'
-import { bedragAanpassenGeblokkeerd, bedragAanpassenViaCreditnota, ensureFactuurKolommen, factuurLabel, factuurLogboek, isGesplitst, offertesVoorFactuur, splitsingControle, standaardOfferte, vullenGeblokkeerd } from '@/lib/facturen'
+import { aantalBetaalpogingen, bedragAanpassenGeblokkeerd, bedragAanpassenViaCreditnota, eindfactuurVersturenGeblokkeerd, ensureFactuurKolommen, factuurLabel, factuurLogboek, isGesplitst, offertesVoorFactuur, splitsingControle, standaardOfferte, vullenGeblokkeerd, verwijderenGeblokkeerd, zoekEindfactuur, leesBetaaltermijnen } from '@/lib/facturen'
+import type { EindfactuurInfo } from './DefinitiefKnoppen'
 import SplitsingHerstellen from './SplitsingHerstellen'
 import BedragAanpassen from './BedragAanpassen'
 import RegelsUitOfferte from './RegelsUitOfferte'
@@ -19,6 +20,7 @@ import { ensureTikkieKolommen, tikkieAan, tikkieGeldig } from '@/lib/tikkie'
 import { betaalProvider } from '@/lib/betalen'
 import { ensureBetaalpogingen, raboBetaalLink, nietTeBetalen } from '@/lib/betaalpogingen'
 import type { RaboInfo } from './FactuurActions'
+import { formatDatum, vandaagSleutel, vervalSleutel } from '@/lib/tijd'
 
 export const metadata: Metadata = { title: 'Factuur' }
 
@@ -49,11 +51,28 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
     ? (await sql`SELECT id, factuurnummer FROM facturen WHERE id = ${factuur.gecrediteerd_factuur_id}`)[0] ?? null : null
   const creditnota = (await sql`SELECT id, factuurnummer FROM facturen WHERE gecrediteerd_factuur_id = ${factuurId} AND soort = 'credit' ORDER BY id LIMIT 1`)[0] ?? null
   factuur.creditnota = creditnota ? { id: creditnota.id, factuurnummer: creditnota.factuurnummer } : null
-  const pogingen = await sql`
-    SELECT CASE WHEN to_regclass('betaalpogingen') IS NULL THEN 0
-      ELSE (SELECT COUNT(*)::int FROM betaalpogingen WHERE factuur_id = ${factuurId}) END AS n
-  `
-  factuur.heeft_betaalpoging = Number(pogingen[0]?.n ?? 0) > 0
+  const aantalPogingen = await aantalBetaalpogingen(factuurId)
+  factuur.heeft_betaalpoging = aantalPogingen > 0
+  // Verwijderen alleen bij een nooit verstuurd concept zonder nummer; anders de reden tonen
+  factuur.verwijder_blokkade = verwijderenGeblokkeerd(factuurRows[0], aantalPogingen)
+  // 50/50 (keuze b): de eindfactuur gaat pas bij oplevering de deur uit ("Eindfactuur versturen")
+  let eindfactuur: EindfactuurInfo | null = null
+  if (factuur.soort === 'voorschot' || factuur.soort === 'eind') {
+    const eind = await zoekEindfactuur(factuurId)
+    if (eind) {
+      const voorschot = eind.gekoppelde_factuur_id
+        ? (await sql`SELECT id, status FROM facturen WHERE id = ${eind.gekoppelde_factuur_id}`)[0] ?? null : null
+      const termijnen = await leesBetaaltermijnen()
+      eindfactuur = {
+        eindId: eind.id,
+        label: factuurLabel(eind),
+        concept: eind.status === 'concept',
+        blokkade: eindfactuurVersturenGeblokkeerd(eind, voorschot),
+        termijnDagen: termijnen.eind,
+        heeftEmail: !!factuur.klant_email,
+      }
+    }
+  }
   const logboek = JSON.parse(JSON.stringify(await factuurLogboek(factuurId)))
   // Definitief (nummer + niet meer concept), creditnota of vervallen: regels, btw en datum liggen vast,
   // ook als de Moneybird-sync mislukte
@@ -85,9 +104,9 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
       pogingen: JSON.parse(JSON.stringify(pogingen)),
     }
   }
-  const verval = new Date(factuur.factuurdatum)
-  verval.setDate(verval.getDate() + (factuur.betalingstermijn ?? 14))
-  const teLaat = factuur.status === 'verstuurd' && verval < new Date()
+  // Kalenderrekenen in Nederlandse dagen (zelfde regel als het dashboard: te laat vanaf de dag ná de vervaldatum)
+  const verval = vervalSleutel(factuur.factuurdatum, factuur.betalingstermijn ?? 14)
+  const teLaat = factuur.status === 'verstuurd' && verval < vandaagSleutel()
   const mbConfigured = !!(process.env.MONEYBIRD_API_TOKEN && process.env.MONEYBIRD_ADMIN_ID)
 
   return (
@@ -107,7 +126,7 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
             <Link href={`/klanten/${factuur.klant_id}`}>{factuur.klant_naam}</Link>
             {factuur.klus_id && <> · <Link href={`/klussen/${factuur.klus_id}`}>{factuur.klus_type_werk || `Project #${factuur.klus_id}`}</Link></>}
             {factuur.offerte_id && <> · <Link href={`/offertes/${factuur.offerte_id}`}>uit offerte</Link></>}
-            {' · '}{new Date(factuur.factuurdatum).toLocaleDateString('nl-NL')}
+            {' · '}{formatDatum(factuur.factuurdatum)}
           </div>
         </div>
         <div className="doc-kop-acties">
@@ -161,7 +180,7 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
       <div className="doc-grid">
         {/* key: na splitsen/terugdraaien/herstellen het formulier opnieuw opbouwen, zodat het nooit oude regels terugschrijft */}
         <FactuurForm key={`${factuur.soort}-${factuur.gekoppelde_factuur_id ?? 0}-${factuur.bijgewerkt_op ?? ''}`} factuur={factuur} factuurId={factuurId} vast={regelsVast} />
-        <FactuurActions factuur={factuur} factuurId={factuurId} totalen={totalen} mbConfigured={mbConfigured} tikkie={tikkie} rabo={rabo} />
+        <FactuurActions factuur={factuur} factuurId={factuurId} totalen={totalen} mbConfigured={mbConfigured} tikkie={tikkie} rabo={rabo} eindfactuur={eindfactuur} />
       </div>
 
       {logboek.length > 0 && (

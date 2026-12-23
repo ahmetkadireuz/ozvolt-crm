@@ -3,7 +3,8 @@ import { requireSession } from '@/lib/session'
 import { pasTermijnBedragAan } from '@/lib/facturen'
 import { vervangTikkieNaBedragwijziging } from '@/lib/tikkie'
 import { maakDefinitief } from '@/lib/factuur-definitief'
-import { syncNaarMoneybird, naCreditnota } from '@/lib/moneybird-sync'
+import { naCreditnota } from '@/lib/moneybird-sync'
+import { leesBedrag } from '@/lib/bedrag'
 
 // Meer-/minderwerk op een nog open voorschot- of eindfactuur: nieuw bedrag via één correctieregel.
 // Alleen deze factuur verandert; de andere helft van de splitsing blijft zoals hij is.
@@ -18,8 +19,11 @@ async function verwerk(req: NextRequest, params: Promise<{ id: string }>, verwij
     let invoer: { bedrag: number; inclBtw: boolean; omschrijving: string } | null = null
     if (!verwijderen) {
       const body = await req.json().catch(() => ({}))
-      const bedrag = typeof body?.bedrag === 'string' ? Number(body.bedrag.replace(',', '.')) : Number(body?.bedrag)
-      invoer = { bedrag, inclBtw: body?.inclBtw !== false, omschrijving: String(body?.omschrijving ?? '') }
+      // Nederlandse notatie: "1.234,56" is 1234,56 en niet 1,23 (zie lib/bedrag.ts)
+      const gelezen = leesBedrag(body?.bedrag, { naam: 'Bedrag' })
+      if (!gelezen.ok) return NextResponse.json({ error: gelezen.fout }, { status: 400 })
+      if (gelezen.leeg) return NextResponse.json({ error: 'Vul het nieuwe bedrag in' }, { status: 400 })
+      invoer = { bedrag: gelezen.waarde, inclBtw: body?.inclBtw !== false, omschrijving: String(body?.omschrijving ?? '') }
     }
     const r = await pasTermijnBedragAan(factuurId, invoer)
     if (r.creditnota) {

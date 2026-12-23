@@ -1,5 +1,6 @@
 import { sql } from '@/lib/db'
 import { berekenTotalen, isCorrectieRegel, termijnCorrectie } from '@/lib/utils'
+import { leesInstelling, zetInstelling } from '@/lib/instellingen'
 
 /* ============================================================
    Facturen: nummering, aanmaken vanuit offerte en 50/50-splitsing
@@ -11,7 +12,8 @@ import { berekenTotalen, isCorrectieRegel, termijnCorrectie } from '@/lib/utils'
    verstuurde concepten worden eenmalig omgenummerd (zie migreerFactuurnummers).
 
    Een concept heeft GEEN nummer (NULL, in de UI "Concept"). Het nummer komt pas
-   bij het definitief maken (versturen of opslaan met een bedrag), atomisch uit de
+   bij het definitief maken (versturen, statuswijziging, betaallink of "Definitief maken"; opslaan
+   laat een concept concept), met de factuurdatum van vandaag, atomisch uit de
    reeks van het lopende jaar (vanaf 2027: F27001). Een weggegooid concept laat
    dus geen gat achter. Demo-/testklanten krijgen "TEST-<id>" en nooit een nummer
    uit de echte reeks. Een definitieve factuur wordt nooit verwijderd: crediteren
@@ -48,12 +50,6 @@ export async function ensureFactuurKolommen(): Promise<void> {
   await sql`ALTER TABLE facturen ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT FALSE`
   await sql`ALTER TABLE klanten ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT FALSE`
   await sql`ALTER TABLE offertes ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT FALSE`
-  // Uniek factuurnummer (wettelijk verplicht). Faalt stil als er al dubbele nummers bestaan.
-  try {
-    await sql`CREATE UNIQUE INDEX IF NOT EXISTS ux_facturen_factuurnummer ON facturen(factuurnummer)`
-  } catch (err) {
-    console.error('[facturen] unieke index op factuurnummer niet aangemaakt (dubbele nummers aanwezig?):', err)
-  }
   await ensureNummeringKolommen()
   _ensured = true
   await migreerFactuurnummers()
@@ -76,7 +72,7 @@ async function ensureNummeringKolommen(): Promise<void> {
         (SELECT is_nullable FROM information_schema.columns WHERE table_name = 'facturen' AND column_name = 'factuurnummer') AS nullable,
         to_regclass('factuur_log') IS NOT NULL AS log
     `
-    if (r[0]?.kolommen === 8 && r[0]?.nullable === 'YES' && r[0]?.log) { _nummeringOk = true; return }
+    if (r[0]?.kolommen === 8 && r[0]?.nullable === 'YES' && r[0]?.log) { await zorgVoorUniekeNummerIndex(); _nummeringOk = true; return }
   } catch { /* val terug op de volledige migratie */ }
   // Concept = geen nummer. De unieke index blijft; NULL mag meerdere keren voorkomen.
   await sql`ALTER TABLE facturen ALTER COLUMN factuurnummer DROP NOT NULL`
@@ -105,7 +101,41 @@ async function ensureNummeringKolommen(): Promise<void> {
   `
   // Geen foreign key: het logboek blijft ook na het verwijderen van een concept bestaan
   await sql`CREATE INDEX IF NOT EXISTS idx_factuur_log_factuur ON factuur_log(factuur_id)`
+  await zorgVoorUniekeNummerIndex()
   _nummeringOk = true
+}
+
+/**
+ * Uniek factuurnummer (wettelijk verplicht); de retry op 23505 in kenFactuurnummerToe werkt alleen
+ * hiermee. Bestaat er al een unieke index op facturen(factuurnummer), dan niets. Anders alleen
+ * aanmaken als er geen dubbele nummers zijn; zijn die er wel, dan loggen en overslaan (nooit een
+ * bestaand nummer aanpassen). NULL (concept) mag meerdere keren voorkomen.
+ */
+export async function zorgVoorUniekeNummerIndex(): Promise<'bestaat' | 'aangemaakt' | 'dubbel' | 'fout'> {
+  try {
+    const idx = await sql`
+      SELECT 1 FROM pg_index i
+      JOIN pg_class t ON t.oid = i.indrelid
+      JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = i.indkey[0]
+      WHERE t.relname = 'facturen' AND i.indisunique AND i.indnatts = 1 AND a.attname = 'factuurnummer'
+      LIMIT 1
+    `
+    if (idx[0]) return 'bestaat'
+    const dubbel = await sql`
+      SELECT factuurnummer, COUNT(*)::int AS n FROM facturen
+      WHERE factuurnummer IS NOT NULL GROUP BY factuurnummer HAVING COUNT(*) > 1 LIMIT 20
+    `
+    if (dubbel.length > 0) {
+      console.error('[facturen] unieke index op factuurnummer NIET aangemaakt: dubbele nummers aanwezig',
+        JSON.stringify(dubbel.map((d: any) => `${d.factuurnummer} (${d.n}x)`)))
+      return 'dubbel'
+    }
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS ux_facturen_factuurnummer ON facturen(factuurnummer)`
+    return 'aangemaakt'
+  } catch (err) {
+    console.error('[facturen] unieke index op factuurnummer niet aangemaakt:', err)
+    return 'fout'
+  }
 }
 
 /** Logboek: aanmaken, nummer, status, verwijderen, crediteren, vervallen, Moneybird-sync. Faalt stil. */
@@ -211,8 +241,10 @@ export function isDefinitief(f: { factuurnummer?: string | null; status?: string
 }
 
 /**
- * Kent een conceptfactuur zonder nummer atomisch het volgende nummer toe (of TEST-<id> voor een testklant).
- * Eén UPDATE-statement met het volgnummer erin; bij een gelijktijdige botsing (unieke index) opnieuw.
+ * Kent een conceptfactuur zonder nummer atomisch het volgende nummer toe (of TEST-<id> voor een testklant),
+ * met de factuurdatum van vandaag (NL) in hetzelfde statement.
+ * Eén UPDATE-statement met het volgnummer erin; bij een gelijktijdige botsing (unieke index
+ * ux_facturen_factuurnummer, zie zorgVoorUniekeNummerIndex) opnieuw.
  * Idempotent: heeft de factuur al een nummer, dan blijft dat staan.
  */
 export async function kenFactuurnummerToe(factuurId: number): Promise<string> {
@@ -227,7 +259,12 @@ export async function kenFactuurnummerToe(factuurId: number): Promise<string> {
 
   if (isTestFactuur(f, { naam: f.klant_naam, is_demo: f.klant_demo })) {
     const nr = `TEST-${factuurId}`
-    const r = await sql`UPDATE facturen SET factuurnummer = ${nr}, is_demo = TRUE, bijgewerkt_op = NOW() WHERE id = ${factuurId} AND factuurnummer IS NULL RETURNING factuurnummer`
+    const r = await sql`
+      UPDATE facturen SET factuurnummer = ${nr}, is_demo = TRUE,
+        factuurdatum = CASE WHEN status = 'concept' THEN (NOW() AT TIME ZONE 'Europe/Amsterdam')::date ELSE factuurdatum END,
+        bijgewerkt_op = NOW()
+      WHERE id = ${factuurId} AND factuurnummer IS NULL RETURNING factuurnummer
+    `
     const nummer = r[0]?.factuurnummer ?? (await sql`SELECT factuurnummer FROM facturen WHERE id = ${factuurId}`)[0]?.factuurnummer
     if (r[0]) await logFactuur(factuurId, 'nummer', { nieuw: nummer, reden: 'testklant: nummer buiten de reeks' })
     return nummer
@@ -251,6 +288,8 @@ export async function kenFactuurnummerToe(factuurId: number): Promise<string> {
               WHERE factuurnummer ~ ${nieuw}
             ) t
           ), 3, '0'),
+          -- Keuze c: factuurdatum = de dag van definitief maken (NL), in hetzelfde statement als het nummer
+          factuurdatum = CASE WHEN status = 'concept' THEN (NOW() AT TIME ZONE 'Europe/Amsterdam')::date ELSE factuurdatum END,
           bijgewerkt_op = NOW()
         WHERE id = ${factuurId} AND factuurnummer IS NULL
         RETURNING factuurnummer
@@ -306,11 +345,12 @@ export type NieuweFactuur = {
  */
 export async function maakFactuur(f: NieuweFactuur): Promise<{ id: number; factuurnummer: string | null }> {
   await ensureFactuurKolommen()
+  const termijn = f.betalingstermijn ?? (await leesBetaaltermijnen()).standaard
   const rows = await sql`
     INSERT INTO facturen (factuurnummer, klant_id, klus_id, offerte_id, status, factuurdatum, betalingstermijn,
                           regels, btw_pct, notities, soort, gekoppelde_factuur_id, gecrediteerd_factuur_id, is_demo)
-    VALUES (NULL, ${f.klant_id}, ${f.klus_id}, ${f.offerte_id ?? null}, 'concept', CURRENT_DATE,
-            ${f.betalingstermijn ?? 14}, ${JSON.stringify(f.regels)}::jsonb, ${f.btw_pct}, ${f.notities ?? null},
+    VALUES (NULL, ${f.klant_id}, ${f.klus_id}, ${f.offerte_id ?? null}, 'concept', (NOW() AT TIME ZONE 'Europe/Amsterdam')::date,
+            ${termijn}, ${JSON.stringify(f.regels)}::jsonb, ${f.btw_pct}, ${f.notities ?? null},
             ${f.soort ?? 'normaal'}, ${f.gekoppelde_factuur_id ?? null}, ${f.gecrediteerd_factuur_id ?? null},
             COALESCE((SELECT is_demo FROM klanten WHERE id = ${f.klant_id}), FALSE))
     RETURNING id, factuurnummer
@@ -372,7 +412,7 @@ async function factuurUitOfferte(offerteId: number) {
 /**
  * Factuur op basis van een offerte; de offertekorting (bedrag in €) wordt een negatieve regel.
  * Staat de offerte op 50/50, dan wordt de factuur direct gesplitst in een voorschotfactuur
- * (het teruggegeven id) en een eindfactuur; die wordt zichtbaar zodra de voorschotfactuur verstuurd is.
+ * (het teruggegeven id) en een eindfactuur; die blijft concept tot "Eindfactuur versturen" (bij oplevering).
  */
 export async function maakFactuurVanOfferte(offerteId: number, opts: { autoSplits?: boolean } = {}) {
   const f = await factuurUitOfferte(offerteId)
@@ -462,24 +502,28 @@ async function voorschotRegel(f: any, eindNummer: string | null, voorschot: numb
 }
 
 /**
- * Vult de nummers van een splitsing in de regelteksten in ("Restant volgt op eindfactuur F27002",
- * "Af: voorschotfactuur F27001"), zodra beide helften een nummer hebben. Alleen bij een factuur die
- * nog niet in Moneybird staat en niet betaald is; bedragen veranderen nooit. Idempotent.
+ * Vult de nummers van een splitsing in de regelteksten in ("Af: voorschotfactuur F27001" op de
+ * eindfactuur, "Restant volgt op eindfactuur F27002" op het voorschot), zodra de andere helft een
+ * nummer heeft. Alleen op een helft die nog concept is en niet in Moneybird staat: een definitieve
+ * factuur heeft vaste regels. Bedragen veranderen nooit. Idempotent.
  */
 export async function vulSplitsingNummersIn(factuurId: number): Promise<void> {
   const paar = await splitsPaar(factuurId)
   if (!paar) return
   const { voorschot, eind } = paar
-  if (!voorschot.factuurnummer || !eind.factuurnummer) return
-  const vRegels = alsLijst(voorschot.regels)
-  const vNieuw = vRegels.map(r => isVoorschotRegel(r) ? { ...r, beschrijving: restantTekst(eind.factuurnummer) } : r)
-  if (JSON.stringify(vNieuw) !== JSON.stringify(vRegels)) {
-    await sql`UPDATE facturen SET regels = ${JSON.stringify(vNieuw)}::jsonb WHERE id = ${voorschot.id} AND moneybird_id IS NULL AND status <> 'betaald'`
+  if (eind.factuurnummer && voorschot.status === 'concept' && !voorschot.moneybird_id) {
+    const vRegels = alsLijst(voorschot.regels)
+    const vNieuw = vRegels.map(r => isVoorschotRegel(r) ? { ...r, beschrijving: restantTekst(eind.factuurnummer) } : r)
+    if (JSON.stringify(vNieuw) !== JSON.stringify(vRegels)) {
+      await sql`UPDATE facturen SET regels = ${JSON.stringify(vNieuw)}::jsonb WHERE id = ${voorschot.id} AND moneybird_id IS NULL AND status = 'concept'`
+    }
   }
-  const eRegels = alsLijst(eind.regels)
-  const eNieuw = eRegels.map(r => isAftrekRegel(r) ? { ...r, omschrijving: `${AFTREK_PREFIX} ${voorschot.factuurnummer}` } : r)
-  if (JSON.stringify(eNieuw) !== JSON.stringify(eRegels)) {
-    await sql`UPDATE facturen SET regels = ${JSON.stringify(eNieuw)}::jsonb WHERE id = ${eind.id} AND moneybird_id IS NULL AND status <> 'betaald'`
+  if (voorschot.factuurnummer && eind.status === 'concept' && !eind.moneybird_id) {
+    const eRegels = alsLijst(eind.regels)
+    const eNieuw = eRegels.map(r => isAftrekRegel(r) ? { ...r, omschrijving: `${AFTREK_PREFIX} ${voorschot.factuurnummer}` } : r)
+    if (JSON.stringify(eNieuw) !== JSON.stringify(eRegels)) {
+      await sql`UPDATE facturen SET regels = ${JSON.stringify(eNieuw)}::jsonb WHERE id = ${eind.id} AND moneybird_id IS NULL AND status = 'concept'`
+    }
   }
 }
 
@@ -605,37 +649,82 @@ function berekenControle(voorschot: any, eind: any, voorschotVast: string | null
   }
 }
 
-/** Standaard betalingstermijn (dagen) van een eindfactuur: ruimer, want hij staat al vóór oplevering klaar. */
-export const EIND_BETALINGSTERMIJN = 30
+/* ── Betalingstermijn ──────────────────────────────────────────────────────
+   Twee instellingen (Instellingen → Boekhouding):
+   - factuur_betalingstermijn  standaard 14 dagen (algemene voorwaarden): nieuwe facturen,
+                               ook de voorschotfactuur van een 50/50-splitsing.
+   - betaaltermijn_eindfactuur standaard 7 dagen: de eindfactuur bij een 50/50-betaalplan.
+   Bestaande facturen houden hun eigen termijn. */
+
+export const BETAALTERMIJN_SLEUTEL = 'factuur_betalingstermijn'
+export const BETAALTERMIJN_EIND_SLEUTEL = 'betaaltermijn_eindfactuur'
+export const STANDAARD_BETAALTERMIJN = 14
+export const STANDAARD_BETAALTERMIJN_EIND = 7
+export type Betaaltermijnen = { standaard: number; eind: number }
+
+const termijnOk = (n: unknown) => {
+  if (n === null || n === undefined || n === '') return null
+  const v = Math.round(Number(n))
+  return Number.isFinite(v) && v >= 1 && v <= 90 ? v : null
+}
+
+export async function leesBetaaltermijnen(): Promise<Betaaltermijnen> {
+  try {
+    const [std, eind] = await Promise.all([
+      leesInstelling<unknown>(BETAALTERMIJN_SLEUTEL),
+      leesInstelling<unknown>(BETAALTERMIJN_EIND_SLEUTEL),
+    ])
+    // Oudere vorm { standaard } wordt ook gelezen
+    const stdWaarde = std && typeof std === 'object' ? (std as any).standaard : std
+    return {
+      standaard: termijnOk(stdWaarde) ?? STANDAARD_BETAALTERMIJN,
+      eind: termijnOk(eind) ?? STANDAARD_BETAALTERMIJN_EIND,
+    }
+  } catch (err) {
+    console.error('[facturen] betalingstermijn lezen mislukt, standaardwaarden', err)
+    return { standaard: STANDAARD_BETAALTERMIJN, eind: STANDAARD_BETAALTERMIJN_EIND }
+  }
+}
+
+export async function zetBetaaltermijnen(t: { standaard: unknown; eind: unknown }): Promise<Betaaltermijnen> {
+  const standaard = termijnOk(t.standaard)
+  if (!standaard) throw new Error('Kies een betalingstermijn tussen 1 en 90 dagen')
+  const eind = termijnOk(t.eind)
+  if (!eind) throw new Error('Kies voor de eindfactuur (50/50) een termijn tussen 1 en 90 dagen')
+  await zetInstelling(BETAALTERMIJN_SLEUTEL, standaard)
+  await zetInstelling(BETAALTERMIJN_EIND_SLEUTEL, eind)
+  return { standaard, eind }
+}
 
 /**
- * Bij 50/50 zijn beide termijnen tegelijk zichtbaar en te betalen: zodra de voorschotfactuur
- * de deur uit is (niet meer concept), gaat de eindfactuur mee naar 'verstuurd' met de datum van vandaag.
- * factuurId mag de voorschot- of de eindfactuur zijn. Idempotent.
+ * 50/50 (keuze Ahmet): de eindfactuur gaat NIET meer automatisch mee als de voorschotfactuur de
+ * deur uit gaat. Hij blijft een concept zonder nummer tot de oplevering ("Eindfactuur versturen",
+ * zie verstuurEindfactuur in lib/factuur-definitief.ts). Hier worden alleen de nummers in de
+ * aftrek-/voorschotregels bijgewerkt zodra een helft een nummer heeft.
+ * factuurId mag de voorschot- of de eindfactuur zijn. Idempotent; faalt nooit naar buiten.
  */
-export async function zetEindfactuurMeeOpen(factuurId: number): Promise<number[]> {
-  // De eindfactuur wordt daarmee ook definitief: eerst een nummer, dan pas 'verstuurd'
-  const kandidaten = await sql`
-    SELECT e.id FROM facturen e JOIN facturen v ON v.gekoppelde_factuur_id = e.id
-    WHERE v.soort = 'voorschot' AND e.soort = 'eind'
-      AND (v.id = ${factuurId} OR e.id = ${factuurId})
-      AND v.status NOT IN ('concept', 'vervallen') AND e.status = 'concept'
-  `
-  const geopend: number[] = []
-  for (const k of kandidaten) {
-    await kenFactuurnummerToe(k.id)
-    const r = await sql`
-      UPDATE facturen SET status = 'verstuurd', factuurdatum = CURRENT_DATE, bijgewerkt_op = NOW()
-      WHERE id = ${k.id} AND status = 'concept' AND factuurnummer IS NOT NULL
-      RETURNING id
-    `
-    if (r[0]) {
-      geopend.push(k.id)
-      await logFactuur(k.id, 'status', { oud: 'concept', nieuw: 'verstuurd', reden: 'gaat mee open met de voorschotfactuur' })
-    }
-  }
+export async function werkSplitsingNummersBij(factuurId: number): Promise<void> {
   await vulSplitsingNummersIn(factuurId).catch(err => console.error('[facturen] nummers in splitsing', err))
-  return geopend
+}
+
+/** De eindfactuur (50/50) bij een voorschot- of eindfactuur, of null. */
+export async function zoekEindfactuur(factuurId: number): Promise<any | null> {
+  await ensureFactuurKolommen()
+  const f = (await sql`SELECT id, soort, gekoppelde_factuur_id FROM facturen WHERE id = ${factuurId}`)[0]
+  if (!f) return null
+  const eindId = f.soort === 'eind' ? f.id : f.soort === 'voorschot' ? f.gekoppelde_factuur_id : null
+  if (!eindId) return null
+  return (await sql`SELECT * FROM facturen WHERE id = ${eindId} AND soort = 'eind'`)[0] ?? null
+}
+
+/** Waarom "Eindfactuur versturen" (nog) niet kan, of null als het kan. `voorschot` mag ontbreken. */
+export function eindfactuurVersturenGeblokkeerd(eind: any, voorschot?: any | null): string | null {
+  if (!eind || eind.soort !== 'eind') return 'dit is geen eindfactuur van een 50/50-betaalplan'
+  if (eind.status !== 'concept') return 'de eindfactuur is al verstuurd'
+  if (eind.moneybird_id) return 'de eindfactuur staat al in Moneybird'
+  if (voorschot && voorschot.status === 'concept') return 'verstuur eerst de voorschotfactuur'
+  if (voorschot && voorschot.status === 'vervallen') return 'de voorschotfactuur is vervallen'
+  return null
 }
 
 async function splitsPaar(factuurId: number) {
@@ -736,7 +825,7 @@ export async function herstelSplitsing(factuurId: number) {
     `
     if (r[0]) bijgewerkt.add(eind.id)
   }
-  await zetEindfactuurMeeOpen(voorschot.id)
+  await werkSplitsingNummersBij(voorschot.id)
   return {
     voorschotId: voorschot.id as number,
     eindId: eind.id as number,
@@ -816,9 +905,9 @@ export async function pasTermijnBedragAan(
 
 /**
  * Splitst een conceptfactuur (nog niet definitief, niet in Moneybird, niet betaald) in een
- * voorschotfactuur (50%, deze factuur) en een nieuwe eindfactuur (alle regels minus het voorschot,
- * betalingstermijn minimaal 30 dagen). Beide termijnen zijn tegelijk te betalen: de eindfactuur
- * volgt de voorschotfactuur naar definitief. Elke factuur gaat apart naar Moneybird.
+ * voorschotfactuur (50%, deze factuur) en een nieuwe eindfactuur (alle regels minus het voorschot;
+ * betalingstermijn zie leesBetaaltermijnen). De eindfactuur blijft een concept zonder nummer tot
+ * de oplevering ("Eindfactuur versturen", zie verstuurEindfactuur). Elke factuur gaat apart naar Moneybird.
  */
 export async function splitsInVoorschot(factuurId: number) {
   await ensureFactuurKolommen()
@@ -836,12 +925,15 @@ export async function splitsInVoorschot(factuurId: number) {
   if (netto <= 0) throw new Error('Vul eerst de factuurregels in')
   const voorschot = r2(netto / 2)
   const btw = Number(f.btw_pct ?? 21)
+  const termijnen = await leesBetaaltermijnen()
 
   const eind = await maakFactuur({
     klant_id: f.klant_id,
     klus_id: f.klus_id,
     offerte_id: f.offerte_id,
-    betalingstermijn: Math.max(EIND_BETALINGSTERMIJN, Number(f.betalingstermijn ?? 14)),
+    // Eindfactuur bij 50/50: eigen instelling (standaard 7 dagen); de voorschotfactuur houdt zijn termijn.
+    // Bij "Eindfactuur versturen" wordt de termijn opnieuw op deze instelling gezet.
+    betalingstermijn: termijnen.eind,
     regels: [...regels, aftrekRegel(f.factuurnummer ?? null, voorschot, btw)],
     btw_pct: btw,
     notities: f.notities,
@@ -859,7 +951,7 @@ export async function splitsInVoorschot(factuurId: number) {
     WHERE id = ${factuurId} AND status = 'concept' AND moneybird_id IS NULL
   `
   await logFactuur(factuurId, 'splitsen', { nieuw: `voorschot + eindfactuur #${eind.id}` })
-  await zetEindfactuurMeeOpen(factuurId)
+  await werkSplitsingNummersBij(factuurId)
   return { voorschotId: factuurId, eindId: eind.id, eindNummer: eind.factuurnummer }
 }
 
@@ -903,33 +995,30 @@ export async function maakSplitsingOngedaan(factuurId: number) {
 
 export const VERWIJDEREN_GEWEIGERD = 'Verstuurde factuur kan niet verwijderd worden — crediteer hem of zet hem op vervallen'
 
+/** Aantal Tikkie-/Rabo-betaalpogingen (tabel betaalpogingen bestaat mogelijk nog niet). */
+export async function aantalBetaalpogingen(factuurId: number): Promise<number> {
+  const r = await sql`
+    SELECT CASE WHEN to_regclass('betaalpogingen') IS NULL THEN 0
+      ELSE (SELECT COUNT(*)::int FROM betaalpogingen WHERE factuur_id = ${factuurId}) END AS n
+  `.catch(() => [{ n: 0 }])
+  return Number(r[0]?.n ?? 0)
+}
+
 /**
- * Alleen een concept zonder nummer, zonder Moneybird-koppeling en zonder Tikkie- of Rabo-poging
- * mag weg. Geeft null bij succes, anders de reden (HTTP 409).
+ * Alleen een concept zonder nummer, zonder Moneybird-koppeling, zonder betaallink en zonder Tikkie-
+ * of Rabo-poging mag weg (zie verwijderenGeblokkeerd). Geeft null bij succes, anders de reden (HTTP 409).
  */
 export async function verwijderConcept(factuurId: number): Promise<string | null> {
   await ensureFactuurKolommen()
   const f = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]
   if (!f) return null
-  const pogingen = await sql`
-    SELECT CASE WHEN to_regclass('betaalpogingen') IS NULL THEN 0
-      ELSE (SELECT COUNT(*)::int FROM betaalpogingen WHERE factuur_id = ${factuurId}) END AS n
-  `.catch(() => [{ n: 0 }])
-  const tikkie = (f.tikkie_token ?? null) !== null || (f.tikkie_betaald_op ?? null) !== null
-  if (f.status !== 'concept' || f.factuurnummer || f.moneybird_id || tikkie || Number(pogingen[0]?.n ?? 0) > 0 || f.soort === 'credit') {
-    return VERWIJDEREN_GEWEIGERD
-  }
-  // Gesplitst concept: de andere helft wijst hierheen; die koppeling vervalt en wordt een gewone factuur
-  if (f.soort === 'voorschot' || f.soort === 'eind') {
-    if (f.soort === 'voorschot' && f.gekoppelde_factuur_id) {
-      // Voorschot weg = de eindfactuur (ook een concept) mist zijn voorschot: splitsing eerst terugdraaien
-      return 'Maak eerst de splitsing ongedaan; daarna kan het concept weg'
-    }
-    await sql`UPDATE facturen SET gekoppelde_factuur_id = NULL WHERE gekoppelde_factuur_id = ${factuurId}`
-  }
+  const blokkade = verwijderenGeblokkeerd(f, await aantalBetaalpogingen(factuurId))
+  if (blokkade) return blokkade
+  // De voorwaarden staan ook in de WHERE: intussen genummerd, verstuurd of naar Moneybird = blijft staan
   const r = await sql`
     DELETE FROM facturen
     WHERE id = ${factuurId} AND status = 'concept' AND factuurnummer IS NULL AND moneybird_id IS NULL
+      AND soort IN ('normaal')
     RETURNING id
   `
   if (!r[0]) return VERWIJDEREN_GEWEIGERD
@@ -1056,4 +1145,54 @@ async function vervangViaCreditnota(oud: any, regels: Regel[], reden: string): P
   await logFactuur(nieuw.id, 'vervangt', { oud: oud.factuurnummer, reden: `${reden}; ${oud.factuurnummer} gecrediteerd met ${creditNummer}` })
   await logFactuur(oud.id, 'vervangen', { nieuw: `#${nieuw.id}`, reden })
   return { creditId, creditNummer, nieuwId: nieuw.id }
+}
+
+/* ── Verwijderen ──────────────────────────────────────────────────────────
+   Een factuurnummer blijft altijd bestaan (doorlopende nummering is wettelijk verplicht en
+   Moneybird/klant kennen het nummer). Verwijderen mag alleen bij een concept dat nooit verstuurd
+   is: geen nummer, niet in Moneybird, niet betaald, geen betaallink of Tikkie-/Rabo-poging en geen
+   helft van een 50/50-splitsing. Anders: crediteren of op vervallen zetten. */
+
+const veld = (f: any, k: string) => (f && f[k] !== undefined && f[k] !== null && f[k] !== '' ? f[k] : null)
+
+/** Jaar + volgnummer uit F26012 of OZV-F-2026-0012; null bij andere (oude) vormen zoals OZVT-1010. */
+export function factuurnummerDelen(nummer: string | null | undefined): { jaar: number; nr: number } | null {
+  const n = String(nummer ?? '')
+  let m = n.match(/^F(\d{2})(\d{3,})$/)
+  if (m) return { jaar: 2000 + Number(m[1]), nr: Number(m[2]) }
+  m = n.match(/^OZV-F-(\d{4})-(\d+)$/)
+  if (m) return { jaar: Number(m[1]), nr: Number(m[2]) }
+  return null
+}
+
+/** Hoogste uitgegeven volgnummer per jaar, over beide nummervormen (zie volgendFactuurnummer). */
+export async function hoogsteFactuurnummers(): Promise<Map<number, number>> {
+  const rows = await sql`SELECT factuurnummer FROM facturen`
+  const max = new Map<number, number>()
+  for (const r of rows as any[]) {
+    const d = factuurnummerDelen(r.factuurnummer)
+    if (d && d.nr > (max.get(d.jaar) ?? 0)) max.set(d.jaar, d.nr)
+  }
+  return max
+}
+
+/**
+ * Waarom deze factuur niet verwijderd mag worden, of null als het mag. De strengste combinatie van
+ * fix B (laatste, nooit verstuurde concept) en de nummering pas bij definitief: een concept zonder
+ * nummer laat nooit een gat in de reeks achter, dus alleen dat mag weg.
+ * `f` is een facturen-rij (SELECT *); `betaalpogingen` uit aantalBetaalpogingen (0 als onbekend).
+ */
+export function verwijderenGeblokkeerd(f: any, betaalpogingen = 0): string | null {
+  const nr = factuurLabel(f)
+  const crediteren = 'Crediteer hem of zet hem op vervallen.'
+  if (f.status === 'betaald' || veld(f, 'tikkie_betaald_op') || veld(f, 'betaald_gemeld_op')) return `Factuur ${nr} is betaald en kan niet verwijderd worden. ${crediteren}`
+  if (veld(f, 'moneybird_id')) return `Factuur ${nr} staat al in Moneybird en kan niet verwijderd worden. ${crediteren}`
+  if (f.soort === 'credit') return `Creditnota ${nr} kan niet verwijderd worden.`
+  if (f.status !== 'concept') return VERWIJDEREN_GEWEIGERD
+  if (veld(f, 'factuurnummer')) return `Factuur ${nr} heeft al een vast nummer en kan niet verwijderd worden. ${crediteren}`
+  if (veld(f, 'tikkie_token') || veld(f, 'betaal_token') || betaalpogingen > 0) return `Voor deze factuur is al een betaallink gemaakt, dus de klant kan hem gezien hebben. ${crediteren}`
+  if (f.soort === 'voorschot' || f.soort === 'eind') {
+    return 'Deze factuur is de helft van een 50/50-splitsing. Draai eerst de splitsing terug (Meer opties → 50/50 betaalplan).'
+  }
+  return null
 }

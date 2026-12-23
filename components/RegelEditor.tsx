@@ -1,10 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RegelItem } from '@/lib/utils'
 import { berekenTotalen, formatEuro } from '@/lib/utils'
 import { margeOverRegels, type Product } from '@/lib/producten-shared'
 import Icon from '@/components/Icon'
+import BedragInput, { bedragFout } from '@/components/BedragInput'
+import { bedragInvoerTekst, rondCenten } from '@/lib/bedrag'
+import { Knop, BedragVeld, Invoer, Keuzelijst, Tekstvak, Lijst, Venster, StatusLabel, type LijstKolom } from '@/components/ui'
+import s from './RegelEditor.module.css'
 
 interface Props {
   initialRegels?: RegelItem[]
@@ -15,30 +19,50 @@ interface Props {
   productKiezer?: boolean
   /** Regel "Inkoop / marge" over de productregels (alleen eigenaar) */
   toonMarge?: boolean
+  /** Melding als een prijs of de korting ongeldig is (null = alles in orde); de ouder blokkeert dan opslaan */
+  onFout?: (fout: string | null) => void
+  /** Kortingsveld tonen (facturen rekenen zonder korting) */
+  metKorting?: boolean
+  /**
+   * 'offerte': bouwstenen-weergave voor de offerte-editor — tabel op laptop, kaarten op telefoon,
+   * productkiezer in een Venster, totalen en marge staan in de zijbalk (niet hier).
+   * 'standaard': zoals altijd (facturen).
+   */
+  weergave?: 'standaard' | 'offerte'
 }
 
 const productNaam = (p: Product) => [p.merk, p.model, p.variant].filter(Boolean).join(' ')
 
-export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btwPct = 21, onChange, productKiezer = false, toonMarge = false }: Props) {
+export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btwPct = 21, onChange, productKiezer = false, toonMarge = false, onFout, metKorting = true, weergave = 'standaard' }: Props) {
   const [regels, setRegels] = useState<RegelItem[]>(
     initialRegels.length > 0 ? initialRegels : [{ omschrijving: '', beschrijving: '', aantal: 1, prijs: 0, btw: 21 }]
   )
   const [korting, setKorting] = useState(kortingBedrag)
+  const [kortingInput, setKortingInput] = useState(() => Number(kortingBedrag) ? bedragInvoerTekst(Number(kortingBedrag), { kort: true }) : '')
   // Toelichting per regel alleen tonen als die gevuld is of als je erop klikt
   const [toelichtingOpen, setToelichtingOpen] = useState<Set<number>>(new Set())
   const [btw, setBtw] = useState(btwPct)
-  // Prijs als string bewaren zodat invoer niet vastloopt op leading zero
+  // Prijs als tekst bewaren (Nederlandse notatie, zie lib/bedrag.ts); het getal staat in regels[i].prijs
   const [prijsInput, setPrijsInput] = useState<string[]>(
-    (initialRegels.length > 0 ? initialRegels : [{ prijs: 0 }]).map(r => String(r.prijs === 0 ? '' : r.prijs))
+    (initialRegels.length > 0 ? initialRegels : [{ prijs: 0 }]).map(r => Number(r.prijs) ? bedragInvoerTekst(Number(r.prijs), { kort: true }) : '')
   )
 
-  function updatePrijsStr(index: number, raw: string) {
+  function updatePrijsStr(index: number, raw: string, waarde: number | null) {
     const newPrijsInputs = prijsInput.map((v, i) => i === index ? raw : v)
     setPrijsInput(newPrijsInputs)
-    const parsed = parseFloat(raw.replace(',', '.')) || 0
+    // Ongeldige invoer telt als 0 in de totalen; opslaan wordt geblokkeerd via onFout
+    const parsed = waarde === null ? 0 : rondCenten(waarde)
     const updated = regels.map((r, i) => i === index ? { ...r, prijs: parsed } : r)
     setRegels(updated)
     onChange?.(updated, korting, btw)
+  }
+
+  function updateKorting(raw: string, waarde: number | null) {
+    setKortingInput(raw)
+    // Negatief of ongeldig telt niet mee (melding staat onder het veld; opslaan wordt geblokkeerd)
+    const v = waarde === null || waarde < 0 ? 0 : rondCenten(waarde)
+    setKorting(v)
+    onChange?.(regels, v, btw)
   }
 
   function update(index: number, field: keyof RegelItem, value: string | number) {
@@ -56,7 +80,22 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
     setRegels(updated)
     setPrijsInput([...prijsInput, ''])
     onChange?.(updated, korting, btw)
+    if (weergave === 'offerte') {
+      setOpenRij(updated.length - 1)
+      focusNa.current = updated.length - 1
+    }
   }
+
+  // ── Offerte-weergave: welke kaart is open (telefoon) en welke regel krijgt focus ──
+  const [openRij, setOpenRij] = useState<number | null>(null)
+  const focusNa = useRef<number | null>(null)
+  const omsRefs = useRef<(HTMLInputElement | null)[]>([])
+  useEffect(() => {
+    if (focusNa.current === null) return
+    const el = omsRefs.current[focusNa.current]
+    focusNa.current = null
+    el?.focus()
+  })
 
   // ── Product toevoegen ──
   const [kiezerOpen, setKiezerOpen] = useState(false)
@@ -65,7 +104,7 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
   const [productFout, setProductFout] = useState('')
 
   async function openKiezer() {
-    setKiezerOpen(o => !o)
+    setKiezerOpen(o => weergave === 'offerte' ? true : !o)
     if (producten !== null) return
     setProductFout('')
     try {
@@ -91,7 +130,7 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
     // Eén lege startregel vervangen in plaats van eronder zetten
     const leegStart = regels.length === 1 && !regels[0].omschrijving.trim() && !regels[0].prijs
     const updated = leegStart ? [regel] : [...regels, regel]
-    const prijsStr = regel.prijs ? String(regel.prijs) : ''
+    const prijsStr = regel.prijs ? bedragInvoerTekst(regel.prijs, { kort: true }) : ''
     setRegels(updated)
     setPrijsInput(leegStart ? [prijsStr] : [...prijsInput, prijsStr])
     onChange?.(updated, korting, btw)
@@ -106,6 +145,7 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
   function removeRegel(index: number) {
     if (regels.length === 1) return
     setToelichtingOpen(new Set())
+    setOpenRij(null)
     const updated = regels.filter((_, i) => i !== index)
     setRegels(updated)
     setPrijsInput(prijsInput.filter((_, i) => i !== index))
@@ -114,6 +154,241 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
 
   const totalen = berekenTotalen(regels, korting, btw)
   const marge = toonMarge ? margeOverRegels(regels) : null
+
+  // Korting: niet negatief en niet hoger dan het subtotaal (een negatieve korting verhoogde het totaal)
+  const kortingFout = !metKorting ? null : bedragFout(kortingInput, { naam: 'Korting', min: 0 })
+    ?? (korting > rondCenten(totalen.subtotaal) ? `Korting (${formatEuro(korting)}) is hoger dan het subtotaal (${formatEuro(totalen.subtotaal)})` : null)
+  const prijsFouten = prijsInput.map(p => bedragFout(p, { naam: 'Prijs', negatiefToegestaan: true }))
+  const eersteFout = prijsFouten.map((f, i) => f ? `Regel ${i + 1}: ${f}` : null).find(Boolean) ?? kortingFout ?? null
+  useEffect(() => { onFout?.(eersteFout) }, [eersteFout, onFout])
+
+  if (weergave === 'offerte') {
+    const regelMarge = (r: RegelItem): number | null => {
+      if (!toonMarge || typeof r.inkoop_ex !== 'number' || !(Number(r.prijs) > 0)) return null
+      return Math.round(((Number(r.prijs) - r.inkoop_ex) / Number(r.prijs)) * 1000) / 10
+    }
+    const pct = (n: number) => `${String(n).replace('.', ',')}%`
+    const zonderPrijs = (r: RegelItem) => !Number(r.prijs)
+
+    const kolommen: LijstKolom<RegelItem>[] = [
+      {
+        sleutel: 'oms', kop: 'Omschrijving', mobielLabel: false,
+        cel: (regel, i) => (
+          <div className={s.omsCel}>
+            <label className={s.mobielLabel} htmlFor={`regel-oms-${i}`}>Omschrijving</label>
+            <Invoer
+              id={`regel-oms-${i}`}
+              ref={el => { omsRefs.current[i] = el }}
+              aria-label={`Omschrijving regel ${i + 1}`}
+              placeholder="Bijv. Montage thuisbatterij"
+              value={regel.omschrijving}
+              onChange={e => update(i, 'omschrijving', e.target.value)}
+              className={s.omsInvoer}
+            />
+            {(regel.beschrijving || toelichtingOpen.has(i)) ? (
+              <Tekstvak
+                aria-label={`Toelichting regel ${i + 1}`}
+                placeholder="Toelichting voor de klant — Shift+Enter voor een nieuwe regel"
+                value={regel.beschrijving ?? ''}
+                onChange={e => update(i, 'beschrijving', e.target.value)}
+                rows={2}
+                className={s.toelichting}
+              />
+            ) : null}
+            <div className={s.meta}>
+              {!(regel.beschrijving || toelichtingOpen.has(i)) && (
+                <button type="button" className={s.metaKnop} onClick={() => setToelichtingOpen(prev => new Set(prev).add(i))}>
+                  + toelichting
+                </button>
+              )}
+              <label className={s.btwKeuze}>
+                <span>Btw</span>
+                <select value={regel.btw} onChange={e => update(i, 'btw', e.target.value)} aria-label={`Btw regel ${i + 1}`}>
+                  <option value={0}>0%</option>
+                  <option value={9}>9%</option>
+                  <option value={21}>21%</option>
+                </select>
+              </label>
+              {regel.product_id != null && <StatusLabel toon="accent" klein>product</StatusLabel>}
+              {toonMarge && typeof regel.inkoop_ex === 'number' && <span>inkoop {formatEuro(regel.inkoop_ex)} p/st.</span>}
+            </div>
+          </div>
+        ),
+      },
+      {
+        sleutel: 'aantal', kop: 'Aantal', uitlijning: 'rechts', breedte: '84px', mobiel: 'half', mobielLabel: false,
+        cel: (regel, i) => (
+          <>
+            <label className={s.mobielLabel} htmlFor={`regel-aantal-${i}`}>Aantal</label>
+            <Invoer
+              id={`regel-aantal-${i}`}
+              aria-label={`Aantal regel ${i + 1}`}
+              type="number" min="0.1" step="0.1" inputMode="decimal"
+              value={regel.aantal}
+              onChange={e => update(i, 'aantal', e.target.value)}
+              onFocus={e => e.target.select()}
+              className={s.getalInvoer}
+            />
+          </>
+        ),
+      },
+      {
+        sleutel: 'prijs', kop: 'Prijs ex btw', uitlijning: 'rechts', breedte: '140px', mobiel: 'half', mobielLabel: false,
+        cel: (regel, i) => (
+          <div className={zonderPrijs(regel) && !(prijsInput[i] ?? '').trim() ? s.prijsLeeg : undefined}>
+            <BedragVeld
+              label="Prijs ex btw"
+              id={`regel-prijs-${i}`}
+              naam="Prijs"
+              negatiefToegestaan
+              waarde={prijsInput[i] ?? ''}
+              onWijzig={(t, n) => updatePrijsStr(i, t, n)}
+              placeholder="Vul in"
+              className={s.prijsVeld}
+            />
+          </div>
+        ),
+      },
+      {
+        sleutel: 'totaal', kop: 'Totaal', uitlijning: 'rechts', breedte: '112px', mobiel: 'half',
+        cel: regel => <span className={`${s.totaal} bedrag`}>{formatEuro(Number(regel.aantal) * Number(regel.prijs))}</span>,
+      },
+      ...(toonMarge ? [{
+        sleutel: 'marge', kop: 'Marge', uitlijning: 'rechts', breedte: '72px', mobiel: 'half',
+        cel: (regel: RegelItem) => {
+          const m = regelMarge(regel)
+          return m === null
+            ? <span className={s.gedempt} title={regel.product_id != null ? 'Geen inkoopprijs bekend' : 'Alleen bij productregels met inkoopprijs'}>—</span>
+            : <span className={`bedrag ${m >= 0 ? s.margePlus : s.margeMin}`}>{pct(m)}</span>
+        },
+      } satisfies LijstKolom<RegelItem>] : []),
+      {
+        sleutel: 'weg', kop: <span className={s.srOnly}>Verwijderen</span>, breedte: '48px', mobiel: 'verborgen', uitlijning: 'rechts',
+        cel: (_regel, i) => (
+          <button
+            type="button"
+            className={s.wegKnop}
+            onClick={() => removeRegel(i)}
+            disabled={regels.length === 1}
+            aria-label={`Regel ${i + 1} verwijderen`}
+            title={regels.length === 1 ? 'Een offerte heeft minstens één regel' : 'Regel verwijderen'}
+          >
+            <Icon name="trash" size={18} />
+          </button>
+        ),
+      },
+    ]
+
+    return (
+      <div className={s.regels}>
+        <input type="hidden" name="regels_json" value={JSON.stringify(regels)} />
+        <input type="hidden" name="korting_pct" value={korting} />
+        <input type="hidden" name="btw_pct" value={btw} />
+
+        <div className={s.kop}>
+          <h2 className={s.titel}>Regels</h2>
+          <div className={s.knoppen}>
+            <Knop soort="rustig" onClick={addRegel} icoon={<Icon name="plus" size={16} />}>Regel</Knop>
+            {productKiezer && (
+              <Knop soort="rustig" onClick={openKiezer} aria-haspopup="dialog" icoon={<Icon name="plus" size={16} />}>Product</Knop>
+            )}
+            <Knop soort="zacht" disabled uitReden="binnenkort" redenAlleenTitel aria-describedby="uit-pakket-hulp">
+              <span className={s.alleenLaptop}>Uit pakket…</span><span className={s.alleenMobiel}>Pakket</span>
+            </Knop>
+          </div>
+        </div>
+        <p id="uit-pakket-hulp" className={s.pakketHulp}>Uit pakket: binnenkort</p>
+
+        <Lijst
+          label="Offerteregels"
+          items={regels}
+          kolommen={kolommen}
+          rijSleutel={(_r, i) => i}
+          isOpen={(_r, i) => openRij === i}
+          samenvatting={(regel, i) => {
+            const m = regelMarge(regel)
+            return (
+              <button type="button" className={s.samenvatting} onClick={() => setOpenRij(i)} aria-expanded={false}
+                aria-label={`Regel ${i + 1} bewerken: ${regel.omschrijving || 'nieuwe regel'}`}>
+                <span className={s.samTitel}>
+                  {regel.omschrijving || <em>Nieuwe regel</em>}
+                  {regel.product_id != null && <StatusLabel toon="accent" klein>product</StatusLabel>}
+                </span>
+                {regel.beschrijving && <span className={s.samSub}>{regel.beschrijving.split('\n')[0]}</span>}
+                <span className={s.samRij}>
+                  <span className={zonderPrijs(regel) ? s.samOntbreekt : s.samMaal}>
+                    {String(regel.aantal).replace('.', ',')} × {zonderPrijs(regel) ? 'prijs invullen' : formatEuro(Number(regel.prijs))}
+                  </span>
+                  <span className={`${s.samTotaal} bedrag`}>{formatEuro(Number(regel.aantal) * Number(regel.prijs))}</span>
+                </span>
+                {m !== null && <span className={m >= 0 ? s.margePlus : s.margeMin}>Marge {pct(m)}</span>}
+              </button>
+            )
+          }}
+          mobielVoet={(_regel, i) => (
+            <div className={s.voet}>
+              <Knop soort="primair" onClick={() => setOpenRij(null)}>Klaar</Knop>
+              <Knop soort="gevaar" onClick={() => removeRegel(i)} disabled={regels.length === 1}
+                uitReden="Een offerte heeft minstens één regel" redenAlleenTitel>Verwijderen</Knop>
+            </div>
+          )}
+        />
+
+        <div className={s.onder}>
+          {metKorting && (
+            <BedragVeld
+              label="Korting (€)"
+              naam="Korting"
+              waarde={kortingInput}
+              onWijzig={updateKorting}
+              extraFout={kortingFout && !bedragFout(kortingInput, { naam: 'Korting' }) ? kortingFout : null}
+              className={s.kortingVeld}
+            />
+          )}
+          <div className={s.btwVeld}>
+            <label className={s.onderLabel} htmlFor="offerte-btw">Btw %</label>
+            <Keuzelijst id="offerte-btw" value={btw} onChange={e => { const v = Number(e.target.value); setBtw(v); onChange?.(regels, korting, v) }}>
+              <option value={0}>0%</option>
+              <option value={9}>9%</option>
+              <option value={21}>21%</option>
+            </Keuzelijst>
+          </div>
+        </div>
+        {toonMarge && <p className={s.prive}>Marge en inkoop ziet alleen jij — niet de klant.</p>}
+
+        {productKiezer && (
+          <Venster open={kiezerOpen} onSluit={() => { setKiezerOpen(false); setProductZoek('') }} titel="Product toevoegen">
+            <Invoer
+              type="search"
+              aria-label="Zoek een product"
+              placeholder="Zoek op merk of model"
+              value={productZoek}
+              onChange={e => setProductZoek(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }}
+            />
+            <div className={s.kiezerLijst} aria-live="polite">
+              {productFout && <p className={s.fout}>{productFout}</p>}
+              {producten === null && !productFout && <p className={s.gedempt}>Producten laden…</p>}
+              {producten !== null && productKeuzes.length === 0 && (
+                <p className={s.gedempt}>Geen actieve producten gevonden. Beheer de lijst via <a href="/producten">Producten &amp; prijzen</a>.</p>
+              )}
+              {productKeuzes.map(p => (
+                <button key={p.id} type="button" className={s.product} onClick={() => kiesProduct(p)}>
+                  <span>
+                    <span className={s.productNaam}>{productNaam(p)}</span>
+                    {p.capaciteit_kwh !== null && <span className={s.gedempt}>{String(p.capaciteit_kwh).replace('.', ',')} kWh</span>}
+                  </span>
+                  <span className={`bedrag ${p.verkoopprijs_ex === null ? s.samOntbreekt : s.productPrijs}`}>
+                    {p.verkoopprijs_ex === null ? 'prijs invullen' : formatEuro(p.verkoopprijs_ex)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Venster>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div>
@@ -154,15 +429,13 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
             </label>
             <label className="regel-veld regel-prijs">
               <span className="regel-mini">Prijs (ex)</span>
-              <input
-                className="form-ctrl"
-                type="text"
-                inputMode="decimal"
-                placeholder="0,00"
+              <BedragInput
+                naam="Prijs"
+                negatiefToegestaan
                 value={prijsInput[i] ?? ''}
-                onChange={e => updatePrijsStr(i, e.target.value)}
-                onFocus={e => e.target.select()}
+                onChange={(t, n) => updatePrijsStr(i, t, n)}
                 style={{ padding: '7px 8px', textAlign: 'right' }}
+                foutStijl={{ textAlign: 'right' }}
               />
             </label>
             <label className="regel-veld regel-btw">
@@ -287,26 +560,20 @@ export default function RegelEditor({ initialRegels = [], kortingBedrag = 0, btw
 
       {/* Korting (€) + BTW */}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <div className="form-group" style={{ margin: 0 }}>
+        {metKorting && <div className="form-group" style={{ margin: 0 }}>
           <label className="form-label">Korting (€)</label>
           <div style={{ position: 'relative' }}>
-            <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-soft)', fontSize: '.88rem', pointerEvents: 'none' }}>€</span>
-            <input
-              className="form-ctrl"
-              type="text"
-              inputMode="decimal"
-              placeholder="0,00"
-              value={korting === 0 ? '' : String(korting)}
-              onChange={e => {
-                const v = parseFloat(e.target.value.replace(',', '.')) || 0
-                setKorting(v)
-                onChange?.(regels, v, btw)
-              }}
-              onFocus={e => e.target.select()}
-              style={{ width: 110, paddingLeft: 24 }}
+            <span style={{ position: 'absolute', left: 10, top: 19, transform: 'translateY(-50%)', color: 'var(--text-soft)', fontSize: '.88rem', pointerEvents: 'none' }}>€</span>
+            <BedragInput
+              naam="Korting"
+              min={0}
+              value={kortingInput}
+              onChange={updateKorting}
+              extraFout={kortingFout}
+              style={{ width: 130, paddingLeft: 24 }}
             />
           </div>
-        </div>
+        </div>}
         <div className="form-group" style={{ margin: 0 }}>
           <label className="form-label">BTW %</label>
           <select

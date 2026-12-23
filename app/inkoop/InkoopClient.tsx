@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import Icon from '@/components/Icon'
+import BedragInput from '@/components/BedragInput'
+import { bedragInvoerTekst, leesBedrag, parseBedrag } from '@/lib/bedrag'
 
 type Lijst = {
   id: number; titel: string; klant_id: number | null; klant_naam: string | null
@@ -34,6 +36,7 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
   const [saving, setSaving] = useState(false)
   const [editItemId, setEditItemId] = useState<number | null>(null)
   const [editItemData, setEditItemData] = useState<Partial<Item>>({})
+  const [editPrijs, setEditPrijs] = useState('')
   const [itemFout, setItemFout] = useState('')
   const [itemSaving, setItemSaving] = useState(false)
 
@@ -70,6 +73,8 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
   async function voegItemToe(e: React.FormEvent) {
     e.preventDefault()
     if (!activeLijst || !nieuwItem.omschrijving.trim()) return
+    const prijs = leesBedrag(nieuwItem.prijs_ex_btw, { naam: 'Prijs' })
+    if (!prijs.ok) { setItemFout(prijs.fout); return }
     setItemFout('')
     setItemSaving(true)
     try {
@@ -79,7 +84,7 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
         body: JSON.stringify({
           ...nieuwItem,
           aantal: parseFloat(nieuwItem.aantal) || 1,
-          prijs_ex_btw: nieuwItem.prijs_ex_btw ? parseFloat(nieuwItem.prijs_ex_btw) : null,
+          prijs_ex_btw: prijs.leeg ? null : prijs.waarde,
         }),
       })
       const data = await res.json()
@@ -107,6 +112,10 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
   }
 
   async function slaItemOp(id: number) {
+    const prijs = leesBedrag(editPrijs, { naam: 'Prijs' })
+    if (!prijs.ok) { alert(prijs.fout); return }
+    const item = localItems.find(i => i.id === id)
+    if (!prijs.leeg || item?.prijs_ex_btw != null) editItemData.prijs_ex_btw = prijs.leeg ? null : prijs.waarde
     await fetch(`/api/inkoop/items/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -193,7 +202,7 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
                       <div style={{ height: '100%', background: isActive ? '#fff' : '#16a34a', width: `${pct}%`, transition: 'width .3s' }} />
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                      <span style={{ fontSize: '.72rem', opacity: .7 }}>{lItems.filter(i => i.afgevinkt).length}/{lItems.length} items</span>
+                      <span style={{ fontSize: '.72rem', opacity: .7 }}>{lItems.filter(i => i.afgevinkt).length}/{lItems.length} {lItems.length === 1 ? 'item' : 'items'}</span>
                       {totEx > 0 && <span style={{ fontSize: '.72rem', opacity: .8, fontWeight: 600 }}>{euro(totEx)} ex</span>}
                     </div>
                   </div>
@@ -284,9 +293,8 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
                                 {EENHEDEN.map(u => <option key={u}>{u}</option>)}
                               </select>
                             </div>
-                            <input className="form-ctrl" type="number" style={{ fontSize: '.8rem', padding: '4px 8px' }}
-                              value={String(editItemData.prijs_ex_btw ?? item.prijs_ex_btw ?? '')} placeholder="0,00"
-                              onChange={e => setEditItemData(d => ({ ...d, prijs_ex_btw: parseFloat(e.target.value) }))} />
+                            <div><BedragInput style={{ fontSize: '.8rem', padding: '4px 8px' }} naam="Prijs"
+                              value={editPrijs} onChange={t => setEditPrijs(t)} /></div>
                             <div /><div />
                             <button className="btn btn-primary btn-sm" style={{ padding: '4px 8px' }} onClick={() => slaItemOp(item.id)}>✓</button>
                           </>
@@ -304,7 +312,7 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
                             <div style={{ fontSize: '.84rem', fontWeight: 700, color: totIncl != null ? '#16a34a' : '#d1d5db' }}>{totIncl != null ? euro(totIncl) : '—'}</div>
                             <div style={{ display: 'flex', gap: 2 }}>
                               <button className="btn btn-ghost btn-sm" style={{ padding: '4px 6px' }}
-                                onClick={() => { setEditItemId(item.id); setEditItemData({}) }}>
+                                onClick={() => { setEditItemId(item.id); setEditItemData({}); setEditPrijs(bedragInvoerTekst(item.prijs_ex_btw)) }}>
                                 <Icon name="edit" size={15} />
                               </button>
                               <button className="btn btn-ghost btn-sm" style={{ padding: '4px 6px', color: '#ef4444' }}
@@ -423,11 +431,10 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
                     </select>
                     <div style={{ position: 'relative', width: 130 }}>
                       <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-soft)', fontWeight: 700, fontSize: '.85rem', pointerEvents: 'none' }}>€</span>
-                      <input
-                        className="form-ctrl" style={{ paddingLeft: 24 }}
-                        type="number" min="0" step="0.01" placeholder="Prijs ex BTW"
+                      <BedragInput
+                        style={{ paddingLeft: 24 }} naam="Prijs" placeholder="Prijs ex BTW"
                         value={nieuwItem.prijs_ex_btw}
-                        onChange={e => setNieuwItem(f => ({ ...f, prijs_ex_btw: e.target.value }))}
+                        onChange={t => setNieuwItem(f => ({ ...f, prijs_ex_btw: t }))}
                       />
                     </div>
                     <button type="submit" className="btn btn-primary" style={{ flexShrink: 0 }} disabled={itemSaving}>
@@ -441,11 +448,11 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
                     </div>
                   )}
                   {/* Preview bedrag als je prijs en aantal hebt ingevuld */}
-                  {nieuwItem.prijs_ex_btw && nieuwItem.aantal && (
+                  {parseBedrag(nieuwItem.prijs_ex_btw) !== null && nieuwItem.aantal && (
                     <div style={{ fontSize: '.78rem', color: 'var(--text-mute)', paddingLeft: 4 }}>
-                      {euro(parseFloat(nieuwItem.prijs_ex_btw) * (parseFloat(nieuwItem.aantal) || 1))} ex BTW
+                      {euro(parseBedrag(nieuwItem.prijs_ex_btw)! * (parseFloat(nieuwItem.aantal) || 1))} ex BTW
                       &nbsp;·&nbsp;
-                      {euro(parseFloat(nieuwItem.prijs_ex_btw) * (parseFloat(nieuwItem.aantal) || 1) * (1 + btw / 100))} incl BTW ({btw}%)
+                      {euro(parseBedrag(nieuwItem.prijs_ex_btw)! * (parseFloat(nieuwItem.aantal) || 1) * (1 + btw / 100))} incl BTW ({btw}%)
                     </div>
                   )}
                 </form>
@@ -458,10 +465,10 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
       {/* Nieuwe lijst modal */}
       {showNieuweLijst && (
         <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
           onClick={() => setShowNieuweLijst(false)}
         >
-          <div className="card" style={{ width: 440, margin: 0 }} onClick={e => e.stopPropagation()}>
+          <div className="card" style={{ width: 440, maxWidth: '100%', margin: 0, maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
               <h3 style={{ margin: 0 }}>Nieuwe inkooplijst</h3>
               <button className="btn btn-ghost btn-sm" onClick={() => setShowNieuweLijst(false)}>✕</button>
@@ -497,16 +504,16 @@ export default function InkoopClient({ lijsten, items, klanten, klussen }: {
                 </select>
               </div>
               <div>
-                <label className="form-label">Klus koppelen <span style={{ color: 'var(--text-soft)', fontWeight: 400 }}>(optioneel)</span></label>
+                <label className="form-label">Project koppelen <span style={{ color: 'var(--text-soft)', fontWeight: 400 }}>(optioneel)</span></label>
                 <select className="form-ctrl" value={lijstForm.klus_id}
                   onChange={e => setLijstForm(f => ({ ...f, klus_id: e.target.value }))}
                   disabled={!lijstForm.klant_id}>
-                  <option value="">— {lijstForm.klant_id ? 'Geen klus' : 'Selecteer eerst een klant'} —</option>
+                  <option value="">— {lijstForm.klant_id ? 'Geen project' : 'Selecteer eerst een klant'} —</option>
                   {klussen
                     .filter(k => !lijstForm.klant_id || k.klant_id === Number(lijstForm.klant_id))
                     .map(k => (
                       <option key={k.id} value={k.id}>
-                        {lijstForm.klant_id ? (k.type_werk || `Klus #${k.id}`) : `${k.klant_naam} — ${k.type_werk || `Klus #${k.id}`}`}
+                        {lijstForm.klant_id ? (k.type_werk || `Project #${k.id}`) : `${k.klant_naam} — ${k.type_werk || `Project #${k.id}`}`}
                       </option>
                     ))}
                 </select>

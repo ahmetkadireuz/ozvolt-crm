@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import SwipeRow, { type SwipeAction } from '@/components/SwipeRow'
 import Icon from '@/components/Icon'
+import { formatDatum } from '@/lib/tijd'
 
 function waLink(tel: string | null) {
   if (!tel) return null
@@ -36,7 +37,7 @@ export default function KlantenTable({ klanten }: { klanten: any[] }) {
                 <th>Type</th>
                 <th>Telefoon</th>
                 <th>Locatie</th>
-                <th>Klussen</th>
+                <th>Projecten</th>
                 <th>Aangemaakt</th>
               </tr>
             </thead>
@@ -56,7 +57,7 @@ export default function KlantenTable({ klanten }: { klanten: any[] }) {
                     <span style={{ fontWeight: 700 }}>{k.klus_count}</span>
                     {k.nieuw_count > 0 && <span className="n-badge" style={{ marginLeft: 6 }}>{k.nieuw_count}</span>}
                   </td>
-                  <td style={{ color: 'var(--text-soft)', fontSize: '.78rem' }}>{new Date(k.aangemaakt_op).toLocaleDateString('nl-NL')}</td>
+                  <td style={{ color: 'var(--text-soft)', fontSize: '.78rem' }}>{formatDatum(k.aangemaakt_op)}</td>
                 </tr>
               ))}
             </tbody>

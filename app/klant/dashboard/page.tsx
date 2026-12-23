@@ -13,6 +13,7 @@ import { isCorrectieRegel } from '@/lib/utils'
 import { ensureFactuurKolommen } from '@/lib/facturen'
 import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovider'
 import { ensureKlantKolommen } from '@/lib/klant-gegevens'
+import { formatDatumLang } from '@/lib/tijd'
 
 type Regel = { aantal: number; prijs: number }
 
@@ -245,7 +246,7 @@ export default async function KlantDashboard() {
               <div className="kp-card-row">
                 <div>
                   <div className="kp-card-title">Offerte OZVT-{String(o.offertenummer).padStart(4,'0')}</div>
-                  <div className="kp-card-meta">{new Date(o.datum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+                  <div className="kp-card-meta">{formatDatumLang(o.datum)}</div>
                 </div>
                 <div className="kp-card-side">
                   <div className="kp-card-amount">{formatEuro(totaalOfferte(o))}</div>
@@ -272,7 +273,7 @@ export default async function KlantDashboard() {
                     <div className="kp-card-title">
                       {w.titel || `Werkafspraken OZWA-${String(w.afspraaknummer).padStart(4,'0')}`}
                     </div>
-                    <div className="kp-card-meta">{new Date(w.datum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+                    <div className="kp-card-meta">{formatDatumLang(w.datum)}</div>
                   </div>
                   <div className="kp-card-side">
                     <span className={`kp-badge ${w.status === 'geaccepteerd' ? 'kp-badge-green' : 'kp-badge-amber'}`}>{statusLabel(w.status)}</span>
@@ -348,7 +349,7 @@ export default async function KlantDashboard() {
                 <div className="kp-card-row">
                   <div>
                     <div className="kp-card-title">Factuur {f.factuurnummer}</div>
-                    <div className="kp-card-meta">{new Date(f.factuurdatum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+                    <div className="kp-card-meta">{formatDatumLang(f.factuurdatum)}</div>
                     <span className="kp-btn-link" style={{ marginTop: 6 }}>{isBetaald ? 'Bekijken / downloaden →' : 'Bekijken en betalen →'}</span>
                   </div>
                   <div className="kp-card-side">
@@ -376,7 +377,7 @@ export default async function KlantDashboard() {
                 <div className="kp-card-row">
                   <div>
                     <div className="kp-card-title">{r.titel}</div>
-                    <div className="kp-card-meta">{new Date(r.aangemaakt_op).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+                    <div className="kp-card-meta">{formatDatumLang(r.aangemaakt_op)}</div>
                   </div>
                   <div className="kp-card-side">
                     <span className={`kp-badge ${r.getekend_op ? 'kp-badge-green' : 'kp-badge-amber'}`}>
@@ -402,7 +403,7 @@ export default async function KlantDashboard() {
                 <div className="kp-card-row">
                   <div>
                     <div className="kp-card-title">{d.naam}</div>
-                    <div className="kp-card-meta">{new Date(d.aangemaakt_op).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+                    <div className="kp-card-meta">{formatDatumLang(d.aangemaakt_op)}</div>
                   </div>
                   <div className="kp-card-side">
                     <span className="kp-badge kp-badge-blue">PDF</span>

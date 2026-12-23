@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { sendMail, werkafspraakBevestigingMailHtml } from '@/lib/mail'
+import { formatDatumLang } from '@/lib/tijd'
 
 export async function POST(req: NextRequest) {
   const body = await req.json()
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
       const afspraken = Array.isArray(w.afspraken) ? w.afspraken : []
       const afspraakNr = `OZWA-${String(w.afspraaknummer).padStart(4, '0')}`
       const datum = w.datum
-        ? new Date(w.datum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })
+        ? formatDatumLang(w.datum)
         : undefined
 
       await sendMail({

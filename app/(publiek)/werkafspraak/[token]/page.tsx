@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import AfspraakSignForm from './AfspraakSignForm'
 import ToelichtingTekst from '@/components/ToelichtingTekst'
+import { formatDatumLang, formatDatumTijd } from '@/lib/tijd'
 
 const CSS = `
           *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -44,6 +45,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   manifest: null,
   appleWebApp: null,
+  other: { 'apple-mobile-web-app-capable': '' }, // leeg = geen tag (root-layout zet hem voor de CRM-app)
 }
 
 export default async function WerkafspraakPage({ params }: { params: Promise<{ token: string }> }) {
@@ -63,7 +65,7 @@ export default async function WerkafspraakPage({ params }: { params: Promise<{ t
   else if (typeof w.afspraken === 'string') { try { afspraken = JSON.parse(w.afspraken) } catch {} }
 
   const afspraakNr = `OZWA-${String(w.afspraaknummer).padStart(4, '0')}`
-  const datum = new Date(w.datum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })
+  const datum = formatDatumLang(w.datum)
   const isGeaccepteerd = !!w.accepted_at
 
   return (
@@ -128,7 +130,7 @@ export default async function WerkafspraakPage({ params }: { params: Promise<{ t
               token={token}
               isGeaccepteerd={isGeaccepteerd}
               acceptedName={w.accepted_name}
-              acceptedAt={w.accepted_at ? new Date(w.accepted_at).toLocaleString('nl-NL') : null}
+              acceptedAt={w.accepted_at ? formatDatumTijd(w.accepted_at) : null}
               klantEmail={w.klant_email ?? ''}
             />
           </div>

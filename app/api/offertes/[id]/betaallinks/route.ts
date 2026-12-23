@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { ensureFactuurKolommen, maakFactuurVanOfferte, splitsInVoorschot } from '@/lib/facturen'
-import { zorgVoorMoneybirdFactuur, syncNaarMoneybird } from '@/lib/moneybird-sync'
+import { zorgVoorMoneybirdFactuur } from '@/lib/moneybird-sync'
 import { maakDefinitief } from '@/lib/factuur-definitief'
 
 /**
@@ -42,9 +42,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       factuurId = (await splitsInVoorschot(factuurId)).voorschotId
     }
 
-    // De klant krijgt een betaallink: de factuur wordt nu definitief (nummer, verstuurd, eindfactuur mee)
-    const definitief = await maakDefinitief(factuurId, { sync: false, reden: 'betaallink vanuit offerte' })
-    for (const eindId of definitief.meegeopend) await syncNaarMoneybird(eindId)
+    // De klant krijgt een betaallink: de factuur wordt nu definitief (nummer, datum vandaag, verstuurd).
+    // 50/50: de eindfactuur blijft concept tot "Eindfactuur versturen" bij oplevering.
+    await maakDefinitief(factuurId, { sync: false, reden: 'betaallink vanuit offerte' })
     const { betaalUrl } = await zorgVoorMoneybirdFactuur(factuurId)
     if (!betaalUrl) {
       return NextResponse.json({ error: 'Moneybird gaf geen betaallink terug — staat online betalen aan in Moneybird?' }, { status: 502 })

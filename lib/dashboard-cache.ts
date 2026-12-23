@@ -1,123 +1,73 @@
-import { unstable_cache } from 'next/cache'
 import { sql } from '@/lib/db'
 import { ensureFactuurKolommen } from '@/lib/facturen'
+import { factuurCijfers } from '@/lib/factuur-cijfers'
+import { herberekenProjectstatussenEenmalig } from '@/lib/projectstatus'
 
-export const DASHBOARD_TAG = 'dashboard'
+/* Tellingen en lijsten voor Vandaag en Cijfers. Geen cache meer (zie getVandaagData). */
 
-export const getDashboardData = unstable_cache(
-  async () => {
-    // is_demo-kolommen moeten bestaan: demo-gegevens (Rabo-beoordeling) tellen niet mee
-    await ensureFactuurKolommen().catch(err => console.error('[dashboard] kolommen', err))
-    const [stats, geldStats, nieuweKlussen, agendaVandaag, openFacturen, recenteOffertes, teLaatFacturen] = await Promise.all([
-      sql`
-        SELECT
-          (SELECT COUNT(*)::int FROM klussen WHERE status='nieuw' AND klant_id NOT IN (SELECT id FROM klanten WHERE is_demo)) AS nieuw,
-          (SELECT COUNT(*)::int FROM klussen WHERE status IN ('in_behandeling','offerte_gestuurd','gepland') AND klant_id NOT IN (SELECT id FROM klanten WHERE is_demo)) AS open,
-          (SELECT COUNT(*)::int FROM klanten WHERE NOT is_demo) AS klanten,
-          (SELECT COUNT(*)::int FROM offertes WHERE NOT is_demo AND status IN ('concept','gestuurd')) AS offertes_open,
-          (SELECT COUNT(*)::int FROM facturen WHERE NOT is_demo AND status IN ('verstuurd','te_laat')) AS facturen_open,
-          (SELECT COUNT(*)::int FROM facturen WHERE NOT is_demo AND status='te_laat') AS te_laat
-      `,
-      sql`
-        SELECT
-          COALESCE((
-            SELECT SUM(
-              GREATEST((SELECT COALESCE(SUM((r->>'aantal')::numeric * (r->>'prijs')::numeric), 0)
-               FROM jsonb_array_elements(regels) r)
-              - COALESCE(korting_pct, 0), 0)
-              * (1 + btw_pct / 100.0)
-            )
-            FROM offertes WHERE NOT is_demo AND status IN ('concept','gestuurd')
-          ), 0) AS offertes_waarde,
+/**
+ * Geldcijfers voor Boekhouding & cijfers (/cijfers). Bewust zonder cache: na een betaling of
+ * een nieuwe factuur moet de pagina meteen kloppen (eerder gaf een 60-seconden-cache per
+ * serverinstantie wisselende/oude cijfers). Factuurcijfers komen uit lib/factuur-cijfers.ts,
+ * dezelfde definitie als de facturenlijst en Boekhouding.
+ */
+export async function getDashboardData() {
+  // is_demo-kolommen moeten bestaan: demo-gegevens (Rabo-beoordeling) tellen niet mee
+  await ensureFactuurKolommen().catch(err => console.error('[dashboard] kolommen', err))
+  const [facturen, offerteStats, openFacturen, recenteOffertes] = await Promise.all([
+    factuurCijfers(),
+    sql`
+      SELECT
+        (SELECT COUNT(*)::int FROM offertes WHERE NOT is_demo AND status IN ('concept','gestuurd')) AS offertes_open,
+        COALESCE((
+          SELECT SUM(
+            GREATEST((SELECT COALESCE(SUM((r->>'aantal')::numeric * (r->>'prijs')::numeric), 0)
+             FROM jsonb_array_elements(regels) r)
+            - COALESCE(korting_pct, 0), 0)
+            * (1 + btw_pct / 100.0)
+          )
+          FROM offertes WHERE NOT is_demo AND status IN ('concept','gestuurd')
+        ), 0) AS offertes_waarde
+    `,
+    sql`
+      SELECT f.id, f.factuurnummer, f.status, f.factuurdatum, f.regels, f.btw_pct, kt.naam AS klant_naam,
+             (f.factuurdatum + COALESCE(f.betalingstermijn, 14)) < (NOW() AT TIME ZONE 'Europe/Amsterdam')::date AS verlopen
+      FROM facturen f
+      JOIN klanten kt ON kt.id = f.klant_id
+      WHERE NOT f.is_demo AND f.status IN ('verstuurd','te_laat')
+      ORDER BY f.status DESC, f.factuurdatum ASC, f.id ASC
+      LIMIT 5
+    `,
+    sql`
+      SELECT o.id, o.offertenummer, o.status, o.datum, o.regels, o.korting_pct, o.btw_pct, kt.naam AS klant_naam
+      FROM offertes o
+      JOIN klanten kt ON kt.id = o.klant_id
+      WHERE NOT o.is_demo AND o.status IN ('concept','gestuurd')
+      ORDER BY o.datum DESC, o.id DESC
+      LIMIT 4
+    `,
+  ])
+  const o = offerteStats[0] ?? {}
+  return {
+    facturen,
+    offertesOpen: Number(o.offertes_open) || 0,
+    offertesWaarde: Number(o.offertes_waarde) || 0,
+    openFacturen,
+    recenteOffertes,
+  }
+}
 
-          COALESCE((
-            SELECT SUM(
-              (SELECT COALESCE(SUM((r->>'aantal')::numeric * (r->>'prijs')::numeric), 0)
-               FROM jsonb_array_elements(regels) r)
-              * (1 + btw_pct / 100.0)
-            )
-            FROM facturen WHERE NOT is_demo AND status IN ('verstuurd','te_laat')
-          ), 0) AS facturen_open_waarde,
-
-          COALESCE((
-            SELECT SUM(
-              (SELECT COALESCE(SUM((r->>'aantal')::numeric * (r->>'prijs')::numeric), 0)
-               FROM jsonb_array_elements(regels) r)
-              * (1 + btw_pct / 100.0)
-            )
-            FROM facturen WHERE NOT is_demo AND status = 'te_laat'
-          ), 0) AS te_laat_waarde,
-
-          COALESCE((
-            SELECT SUM(
-              (SELECT COALESCE(SUM((r->>'aantal')::numeric * (r->>'prijs')::numeric), 0)
-               FROM jsonb_array_elements(regels) r)
-              * (1 + btw_pct / 100.0)
-            )
-            FROM facturen
-            WHERE NOT is_demo AND (status = 'betaald' OR (soort = 'credit' AND status = 'terug_te_betalen'))
-              AND DATE_TRUNC('month', factuurdatum) = DATE_TRUNC('month', CURRENT_DATE)
-          ), 0) AS omzet_maand,
-
-          COALESCE((
-            SELECT SUM(
-              (SELECT COALESCE(SUM((r->>'aantal')::numeric * (r->>'prijs')::numeric), 0)
-               FROM jsonb_array_elements(regels) r)
-              * (1 + btw_pct / 100.0)
-            )
-            FROM facturen
-            WHERE NOT is_demo AND (status = 'betaald' OR (soort = 'credit' AND status = 'terug_te_betalen'))
-              AND DATE_TRUNC('month', factuurdatum) = DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month')
-          ), 0) AS omzet_vorige_maand
-      `,
-      sql`
-        SELECT k.id, k.type_werk, k.status, k.bron, k.aangemaakt_op,
-               kt.naam AS klant_naam, kt.telefoon, kt.locatie
-        FROM klussen k
-        JOIN klanten kt ON kt.id = k.klant_id
-        WHERE k.status = 'nieuw'
-        ORDER BY k.aangemaakt_op DESC
-        LIMIT 6
-      `,
-      sql`
-        SELECT a.*, kt.naam AS klant_naam
-        FROM agenda_items a
-        LEFT JOIN klanten kt ON kt.id = a.klant_id
-        WHERE DATE(a.datum_start AT TIME ZONE 'Europe/Amsterdam') = CURRENT_DATE
-          AND a.status = 'gepland'
-        ORDER BY a.datum_start ASC
-        LIMIT 5
-      `,
-      sql`
-        SELECT f.id, f.factuurnummer, f.status, f.factuurdatum, f.regels, f.btw_pct, kt.naam AS klant_naam
-        FROM facturen f
-        JOIN klanten kt ON kt.id = f.klant_id
-        WHERE NOT f.is_demo AND f.status IN ('verstuurd','te_laat')
-        ORDER BY f.status DESC, f.factuurdatum ASC
-        LIMIT 5
-      `,
-      sql`
-        SELECT o.id, o.offertenummer, o.status, o.datum, o.regels, o.korting_pct, o.btw_pct, kt.naam AS klant_naam
-        FROM offertes o
-        JOIN klanten kt ON kt.id = o.klant_id
-        WHERE NOT o.is_demo AND o.status IN ('concept','gestuurd')
-        ORDER BY o.datum DESC
-        LIMIT 4
-      `,
-      sql`
-        SELECT f.id, f.factuurnummer, kt.naam AS klant_naam, f.factuurdatum
-        FROM facturen f
-        JOIN klanten kt ON kt.id = f.klant_id
-        WHERE NOT f.is_demo AND f.status = 'te_laat'
-        ORDER BY f.factuurdatum ASC
-        LIMIT 3
-      `,
-    ])
-    return { stats, geldStats, nieuweKlussen, agendaVandaag, openFacturen, recenteOffertes, teLaatFacturen }
-  },
-  ['dashboard-data-v2'],
-  { revalidate: 60, tags: [DASHBOARD_TAG] }
-)
+/**
+ * Aantal nieuwe aanvragen (project met status 'nieuw', geen demo-klant). Eén bron van waarheid
+ * voor de menu-badge (app/layout.tsx) en de tegel/lijst op Vandaag.
+ */
+export async function telNieuweAanvragen(): Promise<number> {
+  const r = await sql`
+    SELECT COUNT(*)::int AS n FROM klussen k JOIN klanten kt ON kt.id = k.klant_id
+    WHERE k.status = 'nieuw' AND NOT COALESCE(kt.is_demo, FALSE)
+  `
+  return Number(r[0]?.n) || 0
+}
 
 /* ────────────────────────────────────────────────────────────
    Vandaag (startscherm) — géén bedragen, alleen wat er te doen is.
@@ -141,6 +91,8 @@ export const CONCEPT_OFFERTE_DAGEN = 3
 /** Waarschuwen als een verstuurde offerte binnen zoveel dagen verloopt. */
 export const OFFERTE_VERLOOPT_DAGEN = 7
 export const MAX_TE_DOEN = 10
+/** Zoveel nieuwe aanvragen staan er in de lijst op Vandaag (de tegel telt ze allemaal). */
+export const MAX_AANVRAGEN = 10
 
 // Volgorde = belangrijkheid
 const PRIORITEIT: TeDoenSoort[] = ['te_laat', 'aanvraag', 'factuur', 'inkoop', 'verloopt', 'offerte']
@@ -165,35 +117,43 @@ async function veilig<T>(naam: string, q: Promise<T[]>): Promise<T[]> {
   try { return await q } catch (err) { console.error(`[vandaag] ${naam}`, err); return [] }
 }
 
-export const getVandaagData = unstable_cache(
-  async () => {
+/**
+ * Alles voor het startscherm. Bewust zonder cache: met unstable_cache (60 s, per serverinstantie,
+ * nooit geïnvalideerd) gaf verversen afwisselend oude en nieuwe tellingen (6 ↔ 7 taken).
+ * De queries zijn klein; live is hier de enige manier om stabiel én actueel te zijn.
+ */
+export async function getVandaagData() {
     await ensureFactuurKolommen().catch(err => console.error('[vandaag] kolommen', err))
+    // Eenmalig: bestaande projecten vooruitzetten naar hun afgeleide status (lib/projectstatus.ts)
+    await herberekenProjectstatussenEenmalig()
 
-    const [tellers, agenda, aanvragen, teLaat, factuurMaken, inkoop, verloopt, offerteVersturen] = await Promise.all([
+    const [nieuw, tellers, agenda, aanvragen, teLaat, factuurMaken, inkoop, verloopt, offerteVersturen] = await Promise.all([
+      // Zelfde telling als de menu-badge (app/layout.tsx)
+      telNieuweAanvragen().catch(err => { console.error('[vandaag] nieuw', err); return 0 }),
       veilig<any>('tellers', sql`
         SELECT
-          (SELECT COUNT(*)::int FROM klussen WHERE status='nieuw' AND klant_id NOT IN (SELECT id FROM klanten WHERE is_demo)) AS nieuw,
-          (SELECT COUNT(*)::int FROM klussen WHERE status IN ('in_behandeling','offerte_gestuurd','gepland') AND klant_id NOT IN (SELECT id FROM klanten WHERE is_demo)) AS lopend,
-          (SELECT COUNT(*)::int FROM agenda_items
-             WHERE status = 'gepland'
-               AND (datum_start AT TIME ZONE 'Europe/Amsterdam')::date = (NOW() AT TIME ZONE 'Europe/Amsterdam')::date) AS afspraken
+          (SELECT COUNT(*)::int FROM klussen k JOIN klanten kt ON kt.id = k.klant_id
+             WHERE k.status IN ('in_behandeling','offerte_gestuurd','gepland') AND NOT COALESCE(kt.is_demo, FALSE)) AS lopend,
+          (SELECT COUNT(*)::int FROM agenda_items a LEFT JOIN klanten kt ON kt.id = a.klant_id
+             WHERE a.status = 'gepland' AND NOT COALESCE(kt.is_demo, FALSE)
+               AND (a.datum_start AT TIME ZONE 'Europe/Amsterdam')::date = (NOW() AT TIME ZONE 'Europe/Amsterdam')::date) AS afspraken
       `),
       veilig<any>('agenda', sql`
         SELECT a.id, a.titel, a.datum_start, a.datum_eind, a.klus_id, kt.naam AS klant_naam, kt.locatie
         FROM agenda_items a
         LEFT JOIN klanten kt ON kt.id = a.klant_id
-        WHERE a.status = 'gepland'
+        WHERE a.status = 'gepland' AND NOT COALESCE(kt.is_demo, FALSE)
           AND (a.datum_start AT TIME ZONE 'Europe/Amsterdam')::date = (NOW() AT TIME ZONE 'Europe/Amsterdam')::date
-        ORDER BY a.datum_start ASC
+        ORDER BY a.datum_start ASC, a.id ASC
         LIMIT 8
       `),
       veilig<any>('aanvragen', sql`
         SELECT k.id, k.type_werk, k.bron, k.gebeld_status, k.aangemaakt_op, kt.naam AS klant_naam, kt.locatie
         FROM klussen k
         JOIN klanten kt ON kt.id = k.klant_id
-        WHERE k.status = 'nieuw' AND NOT kt.is_demo
-        ORDER BY k.aangemaakt_op DESC
-        LIMIT 6
+        WHERE k.status = 'nieuw' AND NOT COALESCE(kt.is_demo, FALSE)
+        ORDER BY k.aangemaakt_op DESC, k.id DESC
+        LIMIT ${MAX_AANVRAGEN}
       `),
       // Factuur te laat: status te_laat, of verstuurd en over de betalingstermijn
       veilig<any>('te laat', sql`
@@ -205,7 +165,7 @@ export const getVandaagData = unstable_cache(
         WHERE NOT f.is_demo
           AND (f.status = 'te_laat'
                OR (f.status = 'verstuurd' AND f.factuurdatum + COALESCE(f.betalingstermijn, 14) < (NOW() AT TIME ZONE 'Europe/Amsterdam')::date))
-        ORDER BY f.factuurdatum ASC
+        ORDER BY f.factuurdatum ASC, f.id ASC
         LIMIT 5
       `),
       // Factuur maken: project afgerond (of opleveringsrapport getekend) en nog geen verstuurde eind-/normale factuur
@@ -213,7 +173,10 @@ export const getVandaagData = unstable_cache(
         SELECT k.id, k.type_werk, k.status, kt.naam AS klant_naam, kt.locatie,
                (SELECT f.id FROM facturen f
                  WHERE f.klus_id = k.id AND f.soort IN ('normaal','eind') AND f.status = 'concept'
-                 ORDER BY f.id DESC LIMIT 1) AS concept_factuur_id
+                 ORDER BY f.id DESC LIMIT 1) AS concept_factuur_id,
+               (SELECT f.soort FROM facturen f
+                 WHERE f.klus_id = k.id AND f.soort IN ('normaal','eind') AND f.status = 'concept'
+                 ORDER BY f.id DESC LIMIT 1) AS concept_factuur_soort
         FROM klussen k
         JOIN klanten kt ON kt.id = k.klant_id
         WHERE NOT kt.is_demo
@@ -223,7 +186,7 @@ export const getVandaagData = unstable_cache(
             WHERE f.klus_id = k.id AND f.soort IN ('normaal','eind') AND f.status IN ('verstuurd','te_laat','betaald')
               AND NOT EXISTS (SELECT 1 FROM facturen c WHERE c.gecrediteerd_factuur_id = f.id AND c.soort = 'credit')
           )
-        ORDER BY k.bijgewerkt_op DESC NULLS LAST
+        ORDER BY k.bijgewerkt_op DESC NULLS LAST, k.id DESC
         LIMIT 5
       `),
       // Voorschot betaald → materiaal bestellen (nog geen inkooplijst voor dit project)
@@ -251,7 +214,7 @@ export const getVandaagData = unstable_cache(
           AND o.geldig_tot IS NOT NULL
           AND o.geldig_tot >= (NOW() AT TIME ZONE 'Europe/Amsterdam')::date
           AND o.geldig_tot <= (NOW() AT TIME ZONE 'Europe/Amsterdam')::date + ${OFFERTE_VERLOOPT_DAGEN}::int
-        ORDER BY o.geldig_tot ASC
+        ORDER BY o.geldig_tot ASC, o.id ASC
         LIMIT 5
       `),
       // Offerte nog versturen: concept dat al een paar dagen ligt, of project in behandeling
@@ -265,7 +228,7 @@ export const getVandaagData = unstable_cache(
           LEFT JOIN klussen k ON k.id = o.klus_id
           WHERE NOT o.is_demo AND o.status = 'concept'
             AND o.datum <= (NOW() AT TIME ZONE 'Europe/Amsterdam')::date - ${CONCEPT_OFFERTE_DAGEN}::int
-          ORDER BY o.datum ASC
+          ORDER BY o.datum ASC, o.id ASC
           LIMIT 5
         )
         UNION ALL
@@ -279,13 +242,13 @@ export const getVandaagData = unstable_cache(
             AND k.status = 'in_behandeling'
             AND NOT EXISTS (SELECT 1 FROM offertes o WHERE o.klus_id = k.id)
           GROUP BY k.id, k.type_werk, kt.naam, kt.locatie
-          ORDER BY MAX(a.datum_start) ASC
+          ORDER BY MAX(a.datum_start) ASC, k.id ASC
           LIMIT 5
         )
       `),
     ])
 
-    const t = tellers[0] ?? { nieuw: 0, lopend: 0, afspraken: 0 }
+    const t = tellers[0] ?? { lopend: 0, afspraken: 0 }
     const items: TeDoenItem[] = []
 
     for (const f of teLaat) {
@@ -310,7 +273,9 @@ export const getVandaagData = unstable_cache(
       items.push({
         sleutel: `fm-${k.id}`, soort: 'factuur', label: 'Factuur',
         titel: projectNaam(k),
-        uitleg: k.concept_factuur_id ? 'Afgerond, eindfactuur staat klaar als concept' : 'Afgerond, eindfactuur maken',
+        // 50/50: de eindfactuur staat al als concept klaar en gaat pas nu (bij oplevering) de deur uit
+        uitleg: k.concept_factuur_soort === 'eind' ? 'Eindfactuur klaar om te versturen'
+          : k.concept_factuur_id ? 'Afgerond, eindfactuur staat klaar als concept' : 'Afgerond, eindfactuur maken',
         knop: k.concept_factuur_id ? 'Versturen' : 'Factuur maken',
         href: k.concept_factuur_id ? `/facturen/${k.concept_factuur_id}` : `/klussen/${k.id}`,
       })
@@ -352,13 +317,10 @@ export const getVandaagData = unstable_cache(
         afspraken: Number(t.afspraken) || 0,
         teDoen: items.length,
         lopend: Number(t.lopend) || 0,
-        nieuw: Number(t.nieuw) || 0,
+        nieuw,
       },
       teDoen,
       agenda,
       aanvragen,
     }
-  },
-  ['vandaag-data-v1'],
-  { revalidate: 60, tags: [DASHBOARD_TAG] }
-)
+}

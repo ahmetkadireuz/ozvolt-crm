@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { leesBedrag } from '@/lib/bedrag'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 
@@ -12,6 +13,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const { id } = await params
     const body = await req.json()
     const { omschrijving, artikelnummer, aantal, eenheid, leverancier, prijs_ex_btw } = body
+
+    const prijs = leesBedrag(prijs_ex_btw, { naam: 'Prijs' })
+    if (!prijs.ok) return NextResponse.json({ error: prijs.fout }, { status: 400 })
 
     if (!omschrijving?.trim()) {
       return NextResponse.json({ error: 'Omschrijving is verplicht' }, { status: 400 })
@@ -34,7 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         ${Number(aantal) || 1},
         ${eenheid || 'stuk'},
         ${leverancier?.trim() || null},
-        ${prijs_ex_btw != null && prijs_ex_btw !== '' ? Number(prijs_ex_btw) : null}
+        ${prijs.leeg ? null : prijs.waarde}
       )
       RETURNING *
     `

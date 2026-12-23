@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
+import { vandaagSleutel } from '@/lib/tijd'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   await ensureProjectbeheerTables()
   const rows = await sql`
     INSERT INTO project_uren (klus_id, datum, uren, uurloon, omschrijving)
-    VALUES (${klusId}, ${body.datum || new Date().toISOString().slice(0, 10)}, ${uren}, ${uurloon}, ${body.omschrijving || null})
+    VALUES (${klusId}, ${body.datum || vandaagSleutel()}, ${uren}, ${uurloon}, ${body.omschrijving || null})
     RETURNING *
   `
   return NextResponse.json({ uur: rows[0] })

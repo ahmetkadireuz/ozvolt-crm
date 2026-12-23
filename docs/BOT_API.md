@@ -62,7 +62,7 @@ Foutantwoorden:
 | Ongeldig / onbekend id | `400` / `404` | `{ "fout": "Ongeldig id" }` / `{ "fout": "Niet gevonden" }` |
 | Moneybird onbereikbaar | `502` | `{ "fout": "Moneybird ophalen mislukt", "detail": "…" }` |
 
-`/api/bot` (en sub-paden, ook `/api/bot/status`) is in `middleware.ts` uitgezonderd van de admin-sessiecheck; de routes controleren de sleutel zelf (`lib/bot-auth.ts`).
+`/api/bot` (en sub-paden, ook `/api/bot/status`) is in `proxy.ts` uitgezonderd van de admin-sessiecheck; de routes controleren de sleutel zelf (`lib/bot-auth.ts`).
 
 ## Gemeenschappelijke parameters (lijsten)
 

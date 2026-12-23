@@ -7,6 +7,7 @@ import { BEDRIJF, betaalQrSvg, ibanAanwezig, ibanLeesbaar, linkQrSvg } from '@/l
 import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovider'
 import { haalKlantBlok } from '@/lib/klant-gegevens'
 import { escapeHtml as esc } from '@/lib/tekst'
+import { formatDatumLang } from '@/lib/tijd'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -66,7 +67,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${docType} ${nummer}</title>
+<title>${docType} ${esc(nummer)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -177,7 +178,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 <body>
 
 <div class="printbar">
-  <span class="printbar-info">${credit ? 'Creditnota' : 'Betaalnota'} ${nummer} — ${f.klant_naam}</span>
+  <span class="printbar-info">${credit ? 'Creditnota' : 'Betaalnota'} ${esc(nummer)} — ${esc(f.klant_naam)}</span>
   <div class="printbar-btns">
     <button class="btn-p" onclick="window.print()">🖨 Afdrukken / PDF opslaan</button>
     <button class="btn-x" onclick="window.close()">✕</button>
@@ -197,7 +198,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     <div class="header-right">
       <div>
         <div class="doc-type">${docType}</div>
-        <div class="doc-nr">${nummer}</div>
+        <div class="doc-nr">${esc(nummer)}</div>
       </div>
     </div>
   </div>
@@ -214,22 +215,22 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           ${blok.adresRegels.map(r => esc(r) + '<br>').join('')}
           ${blok.kvk ? `KvK ${esc(blok.kvk)}<br>` : ''}
           ${blok.btw ? `Btw ${esc(blok.btw)}<br>` : ''}
-          ${f.klant_email ? f.klant_email + '<br>' : ''}
-          ${f.klant_telefoon ? f.klant_telefoon : ''}
+          ${f.klant_email ? esc(f.klant_email) + '<br>' : ''}
+          ${f.klant_telefoon ? esc(f.klant_telefoon) : ''}
         </p>
       </div>
       <div class="info-card">
         <div class="info-card-label">Factuurgegevens</div>
-        <div class="meta-row"><span class="meta-k">${credit ? 'Creditnota' : 'Factuurnummer'}</span><span class="meta-v">${nummer}</span></div>
-        ${creditBij ? `<div class="meta-row"><span class="meta-k">Bij factuur</span><span class="meta-v">${creditBij}</span></div>` : ''}
+        <div class="meta-row"><span class="meta-k">${credit ? 'Creditnota' : 'Factuurnummer'}</span><span class="meta-v">${esc(nummer)}</span></div>
+        ${creditBij ? `<div class="meta-row"><span class="meta-k">Bij factuur</span><span class="meta-v">${esc(creditBij)}</span></div>` : ''}
         ${f.status === 'vervallen' ? `<div class="meta-row"><span class="meta-k">Status</span><span class="meta-v laat">Vervallen</span></div>` : ''}
-        <div class="meta-row"><span class="meta-k">Factuurdatum</span><span class="meta-v">${new Date(f.factuurdatum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
-        <div class="meta-row"><span class="meta-k">Vervaldatum</span><span class="meta-v${teLaat ? ' laat' : ''}">${vervalDatum.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
-        <div class="meta-row"><span class="meta-k">Betalingstermijn</span><span class="meta-v">${f.betalingstermijn ?? 14} dagen</span></div>
+        <div class="meta-row"><span class="meta-k">Factuurdatum</span><span class="meta-v">${formatDatumLang(f.factuurdatum)}</span></div>
+        <div class="meta-row"><span class="meta-k">Vervaldatum</span><span class="meta-v${teLaat ? ' laat' : ''}">${formatDatumLang(vervalDatum)}</span></div>
+        <div class="meta-row"><span class="meta-k">Betalingstermijn</span><span class="meta-v">${esc(f.betalingstermijn ?? 14)} dagen</span></div>
       </div>
     </div>
 
-    <div class="sec-title">${creditBij ? `Creditnota bij factuur ${creditBij}` : 'Gefactureerde werkzaamheden'}</div>
+    <div class="sec-title">${creditBij ? `Creditnota bij factuur ${esc(creditBij)}` : 'Gefactureerde werkzaamheden'}</div>
 
     <table class="items">
       <thead>
@@ -249,12 +250,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         ` : regels.map((r: any) => `
           <tr>
             <td>
-              <div class="td-omschrijving">${r.omschrijving || '—'}</div>
-              ${r.beschrijving ? `<div class="td-beschrijving">${r.beschrijving}</div>` : ''}
+              <div class="td-omschrijving">${r.omschrijving ? esc(r.omschrijving) : '—'}</div>
+              ${r.beschrijving ? `<div class="td-beschrijving">${esc(r.beschrijving)}</div>` : ''}
             </td>
             <td>${Number(r.aantal).toLocaleString('nl-NL', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td>
             <td>${formatEuro(Number(r.prijs))}</td>
-            <td>${r.btw ?? btwPct}%</td>
+            <td>${esc(r.btw ?? btwPct)}%</td>
             <td style="font-weight:700;">${formatEuro(Number(r.aantal) * Number(r.prijs))}</td>
           </tr>
         `).join('')}
@@ -275,18 +276,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       <div class="betaal-left">
         <div class="bl" style="display:flex;align-items:center;gap:8px;">${rabo ? '' : '<img src="https://portaal.ozvoltelektro.nl/tikkie-logo.png" alt="Tikkie" style="width:26px;height:26px;"> '}${rabo ? 'Betalen met iDEAL | Wero' : 'Betaal met Tikkie'}</div>
         <a class="tikkie-btn" href="${tikkieUrl}" target="_blank" rel="noopener noreferrer">${rabo ? 'Betalen met iDEAL | Wero' : 'Betaal met Tikkie'} — ${formatEuro(totalen.inclBtw)}</a>
-        <div class="iban-sub" style="word-break:break-all;">${tikkieUrl}</div>
+        <div class="iban-sub" style="word-break:break-all;">${esc(tikkieUrl)}</div>
       </div>
       ${tikkieQr ? `<div class="betaal-qr">${tikkieQr}<div class="qr-t">Scan om te betalen met ${linkNaam}</div></div>` : ''}
     </div>` : ''}
 
-    ${credit ? `<div class="betaalbox"><div class="betaal-left"><div class="bl">Creditnota bij factuur ${creditBij ?? ''}</div><div class="iban-sub">U hoeft niets te betalen. Is de factuur al betaald, dan storten wij het bedrag terug.</div></div></div>` : ''}
+    ${credit ? `<div class="betaalbox"><div class="betaal-left"><div class="bl">Creditnota bij factuur ${esc(creditBij ?? '')}</div><div class="iban-sub">U hoeft niets te betalen. Is de factuur al betaald, dan storten wij het bedrag terug.</div></div></div>` : ''}
 
     ${metIban ? `<div class="betaalbox">
       <div class="betaal-left">
         <div class="bl">${tikkieUrl ? 'Of via bankoverschrijving' : 'Betaalgegevens'}</div>
         <div class="iban">IBAN: ${ibanLeesbaar()}</div>
-        <div class="iban-sub">t.n.v. ${BEDRIJF.naam} &nbsp;·&nbsp; Kenmerk: ${nummer}</div>
+        <div class="iban-sub">t.n.v. ${BEDRIJF.naam} &nbsp;·&nbsp; Kenmerk: ${esc(nummer)}</div>
       </div>
       <div class="betaal-right">
         <div class="bl">Te betalen</div>
@@ -299,7 +300,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   <div class="footer">
     <p><strong style="color:var(--navy)">Ozvolt Elektrotechniek</strong> · KVK 99837366 · BTW NL005413208B33 · financien@ozvoltelektro.nl</p>
-    <p>${nummer}</p>
+    <p>${esc(nummer)}</p>
   </div>
 
 </div>

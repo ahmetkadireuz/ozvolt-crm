@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
+import { werkProjectstatusBijVeilig } from '@/lib/projectstatus'
 import { ensureFactuurKolommen } from '@/lib/facturen'
 import { ensureTikkieKolommen } from '@/lib/tikkie'
 import { vindOfMaakKlant } from '@/lib/klanten'
@@ -73,6 +74,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }
       await sql`UPDATE facturen SET klus_id = ${klusId}, klant_id = ${vast ? f[0].klant_id : klantId}, bijgewerkt_op = NOW() WHERE id = ${factuurId}`
     }
+    // Gekoppelde (verstuurde/getekende/betaalde) documenten kunnen het project vooruitzetten
+    await werkProjectstatusBijVeilig(klusId)
   }
 
   // Andere klant op het project: open offertes/facturen volgen mee (zie lib/projecten.ts)

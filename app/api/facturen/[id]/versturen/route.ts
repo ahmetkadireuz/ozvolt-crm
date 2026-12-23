@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql, berekenTotalen, formatEuro } from '@/lib/db'
 import { requireSession } from '@/lib/session'
-import { sendMail, factuurMailHtml } from '@/lib/mail'
+import { sendMail, factuurMailHtml, mailFoutTekst } from '@/lib/mail'
+import { logVerzending } from '@/lib/verzendlog'
 import { genereerFactuurPDF } from '@/lib/pdf-factuur'
-import { syncNaarMoneybird } from '@/lib/moneybird-sync'
 import { maakDefinitief } from '@/lib/factuur-definitief'
-import { logFactuur } from '@/lib/facturen'
+import { eindfactuurVersturenGeblokkeerd, logFactuur } from '@/lib/facturen'
 import { idealAan } from '@/lib/betalen'
 import { ensureTikkieKolommen, tikkieLinkVoorKlant } from '@/lib/tikkie'
 import { betaalProvider } from '@/lib/betalen'
 import { raboBetaalLink } from '@/lib/betaalpogingen'
 import { haalKlantBlok } from '@/lib/klant-gegevens'
+import { formatDatum } from '@/lib/tijd'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -30,11 +31,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!vooraf.klant_email) return NextResponse.json({ error: 'Geen e-mailadres' }, { status: 400 })
   if (vooraf.status === 'vervallen') return NextResponse.json({ error: 'Deze factuur is vervallen en kan niet verstuurd worden' }, { status: 409 })
 
-  // Definitief maken: nummer uit de reeks, status verstuurd, eindfactuur (50/50) mee.
-  // Moneybird pas na het mailen (een sync-fout blokkeert het versturen nooit).
-  const definitief = await maakDefinitief(factuurId, {
-    status: vooraf.status === 'concept' ? 'verstuurd' : undefined, sync: false, reden: 'versturen',
-  })
+  // 50/50: "Eindfactuur versturen" (bij oplevering) kan pas als de voorschotfactuur de deur uit is
+  if (vooraf.soort === 'eind' && vooraf.status === 'concept') {
+    const voorschot = vooraf.gekoppelde_factuur_id
+      ? (await sql`SELECT id, status FROM facturen WHERE id = ${vooraf.gekoppelde_factuur_id}`)[0] : null
+    const blok = eindfactuurVersturenGeblokkeerd(vooraf, voorschot)
+    if (blok) return NextResponse.json({ error: `Eindfactuur versturen kan niet: ${blok}` }, { status: 409 })
+  }
+
+  // Nummer + factuurdatum vandaag vastleggen vóór het mailen (het nummer staat in de mail en de pdf).
+  // De status gaat pas na een gelukte mail om; Moneybird ook pas daarna.
+  await maakDefinitief(factuurId, { status: vooraf.status === 'concept' ? 'concept' : undefined, sync: false, reden: 'versturen' })
   const factuur = (await haal())[0]
   const isCredit = factuur.soort === 'credit'
   const origineel = isCredit && factuur.gecrediteerd_factuur_id
@@ -49,6 +56,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // iDEAL-link alleen meesturen als iDEAL aanstaat; standaard betaalt de klant direct via overschrijving
   const betaalUrl: string | null = idealAan() && !isCredit ? (factuur.betaal_url ?? null) : null
 
+  // Status pas op 'verstuurd' ná een gelukte mail (zie onder); een mislukte mail verandert de status niet.
+
   // Betaallink voor déze (deel)factuur: Rabo-link, of (overschrijving) alleen een al bestaande Tikkie
   let tikkieUrl: string | null = null
   let tikkieFout: string | null = null
@@ -58,7 +67,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // Rabo: vaste eigen betaallink; de Rabo-order komt pas bij "Betalen" (voor het actuele bedrag)
     try {
       const vers = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]
-      tikkieUrl = await raboBetaalLink(vers)
+      // Link voor de factuur zoals hij straks verstuurd is (de status zelf gaat pas na de mail om)
+      tikkieUrl = await raboBetaalLink(vers ? { ...vers, status: vers.status === 'concept' ? 'verstuurd' : vers.status } : vers)
       if (!tikkieUrl) tikkieFout = 'Rabo Smart Pay is niet ingesteld (RABO_SMARTPAY_*)'
     } catch (err) {
       tikkieFout = err instanceof Error ? err.message : String(err)
@@ -111,7 +121,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         bedrag: formatEuro(totalen.inclBtw),
         bedragExBtw: formatEuro(totalen.naTotaal),
         klantBlok,
-        vervaldatum: vervalDatum.toLocaleDateString('nl-NL'),
+        vervaldatum: formatDatum(vervalDatum),
         betaalUrl: betaalUrl ?? undefined,
         tikkieUrl: tikkieUrl ?? undefined,
         betaalSoort: rabo ? 'rabo' : 'tikkie',
@@ -122,17 +132,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         : undefined,
     })
   } catch (err) {
-    // Mail mislukt: de factuur is wél definitief (nummer ligt vast) en gaat toch naar Moneybird
-    await syncNaarMoneybird(factuurId)
-    for (const eindId of definitief.meegeopend) await syncNaarMoneybird(eindId)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    // Mail mislukt: nummer en datum liggen vast (de factuur kan opnieuw verstuurd worden, niet verwijderd),
+    // maar de status blijft zoals hij was en er gaat niets naar Moneybird.
+    console.error('[mail/factuur versturen]', err)
+    const fout = mailFoutTekst(err)
+    await logVerzending({ soort: 'factuur', refId: factuurId, ok: false, ontvanger: factuur.klant_email, fout })
+    await logFactuur(factuurId, 'versturen_mislukt', { nieuw: factuur.klant_email, reden: fout })
+    return NextResponse.json({ error: fout, naar: factuur.klant_email, factuurnummer: factuur.factuurnummer }, { status: 502 })
   }
 
+  // Gelukt: nu pas op verstuurd (een betaalde of te late factuur houdt zijn status) en naar Moneybird
+  // (idempotent: staat hij er al, dan geen tweede; een fout wordt bewaard en gemeld, nooit blokkerend).
+  const na = await maakDefinitief(factuurId, {
+    status: factuur.status === 'concept' ? 'verstuurd' : undefined, reden: 'versturen',
+  })
+  await logVerzending({ soort: 'factuur', refId: factuurId, ok: true, ontvanger: factuur.klant_email })
   await logFactuur(factuurId, 'versturen', { nieuw: factuur.klant_email })
+  const moneybirdResultaat = na.moneybird
 
-  // Moneybird (idempotent: staat hij er al, dan geen tweede). Niet-blokkerend; een fout wordt gemeld.
-  const moneybirdResultaat = await syncNaarMoneybird(factuurId)
-  for (const eindId of definitief.meegeopend) await syncNaarMoneybird(eindId)
-
-  return NextResponse.json({ ok: true, moneybird: moneybirdResultaat, tikkie: { url: tikkieUrl, fout: tikkieFout } })
+  return NextResponse.json({ ok: true, naar: factuur.klant_email, moneybird: moneybirdResultaat, tikkie: { url: tikkieUrl, fout: tikkieFout } })
 }

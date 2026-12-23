@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { tikkieAan, zorgVoorTikkie, verwerkTikkieBetaling, ensureTikkieKolommen, NIEUWE_TIKKIES } from '@/lib/tikkie'
+import { maakDefinitief } from '@/lib/factuur-definitief'
 
 // Tikkie voor één (deel)factuur: aanmaken/vernieuwen of de betaling controleren (alleen admin)
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -26,6 +27,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     // Tikkie wordt niet meer gebruikt: alleen nog bestaande Tikkies controleren
     if (!NIEUWE_TIKKIES) return NextResponse.json({ error: 'Er worden geen nieuwe Tikkies meer aangemaakt' }, { status: 400 })
+    // Een betaallink maakt een concept definitief (keuze a): nummer, factuurdatum vandaag, Moneybird
+    const f = (await sql`SELECT status FROM facturen WHERE id = ${factuurId}`)[0]
+    if (f?.status === 'concept') await maakDefinitief(factuurId, { reden: 'Tikkie-betaallink' })
     const r = await zorgVoorTikkie(factuurId, { forceer: !!body?.nieuw })
     return NextResponse.json({ ok: true, url: r.url, nieuw: r.nieuw })
   } catch (err: any) {

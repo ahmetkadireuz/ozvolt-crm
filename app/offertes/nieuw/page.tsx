@@ -10,6 +10,8 @@ import { actieveOfferte, getekendeOfferte, maakNieuweVersie, maakOfferteVoorProj
 import { projectTitel } from '@/lib/project-opties'
 import ProjectKiezer from '@/components/ProjectKiezer'
 import Icon from '@/components/Icon'
+import { Knop, KnopLink, Melding, SegmentKeuze } from '@/components/ui'
+import s from '../[id]/editor.module.css'
 
 export const metadata: Metadata = { title: 'Nieuwe offerte' }
 
@@ -71,79 +73,82 @@ export default async function NieuweOffertePage({
   const terugUrl = project ? `/klussen/${project.id}` : klantId ? `/klanten/${klantId}` : '/offertes'
 
   return (
-    <div>
-      <div className="topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Link href={terugUrl} className="btn btn-ghost btn-sm">
-            <Icon name="arrow-left" size={16} />
+    <div className={s.pagina}>
+      <header className={s.kop}>
+        <div style={{ minWidth: 0 }}>
+          <Link href={terugUrl} className={s.terug}>
+            <Icon name="arrow-left" size={14} /> {project ? `Project: ${projectTitel(project)} — ${project.klant_naam}` : klantId ? 'Klant' : 'Offertes'}
           </Link>
-          <h1 className="page-title">Nieuwe offerte</h1>
+          <div className={s.titelRij}>
+            <h1 className={s.titel}>Nieuwe offerte</h1>
+          </div>
+          <div className={s.sub}>Kies het project en het betaalplan; daarna vul je de regels in.</div>
         </div>
-      </div>
-      <div style={{ maxWidth: 560 }}>
-        {fout && FOUTEN[fout] && <div className="alert alert-err">{FOUTEN[fout]}</div>}
+      </header>
+      <div style={{ maxWidth: 640 }}>
+        {fout && FOUTEN[fout] && <Melding soort="fout" style={{ marginBottom: 16 }}>{FOUTEN[fout]}</Melding>}
 
-        <form action={createOfferte} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form action={createOfferte} className={`${s.kaart} ${s.stapel}`} style={{ gap: 18 }}>
           {project ? (
             <>
               <input type="hidden" name="klus_id" value={project.id} />
               <div>
-                <div className="section-label">Project</div>
+                <h2 className={s.subKop}>Project</h2>
                 <div className="zoeker-keuze">
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: '.86rem' }}>{project.klant_naam} — {projectTitel(project)}</div>
-                    <div style={{ fontSize: '.74rem', color: 'var(--text-soft)' }}>Project #{project.id} · de klant van de offerte is de klant van het project</div>
+                    <div style={{ fontWeight: 600, fontSize: '.9375rem' }}>{project.klant_naam} — {projectTitel(project)}</div>
+                    <div className={s.klein}>Project #{project.id} · de klant van de offerte is de klant van het project</div>
                   </div>
-                  <Link href={`/klussen/${project.id}`} className="btn btn-ghost btn-sm">Open</Link>
+                  <KnopLink href={`/klussen/${project.id}`} soort="rustig">Open</KnopLink>
                 </div>
               </div>
 
               {actief ? (
                 <>
                   <input type="hidden" name="nieuwe_versie" value={actief.id} />
-                  <div className="alert alert-warn" style={{ margin: 0 }}>
-                    <strong>Nieuwe versie maken?</strong> De huidige offerte {offerteNr(actief.offertenummer)} vervalt.
-                    <div style={{ fontWeight: 400, marginTop: 4 }}>
+                  <Melding soort="waarschuwing" titel="Nieuwe versie maken?">
+                    De huidige offerte {offerteNr(actief.offertenummer)} vervalt.
+                    <div style={{ marginTop: 4 }}>
                       De nieuwe versie start als kopie (regels, uitgangspunten, opties en werkafspraken). De oude krijgt de status
                       &quot;Vervangen&quot; en kan door de klant niet meer getekend worden.
                     </div>
-                  </div>
+                  </Melding>
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                    <button type="submit" className="btn btn-primary">Ja, nieuwe versie maken</button>
-                    <Link href={`/offertes/${actief.id}`} className="btn btn-ghost">Huidige offerte openen</Link>
-                    <Link href={terugUrl} className="btn btn-ghost">Annuleren</Link>
+                    <Knop soort="primair" type="submit">Ja, nieuwe versie maken</Knop>
+                    <KnopLink href={`/offertes/${actief.id}`} soort="secundair">Huidige offerte openen</KnopLink>
+                    <KnopLink href={terugUrl} soort="tekst">Annuleren</KnopLink>
                   </div>
                 </>
               ) : getekend ? (
                 <>
                   <input type="hidden" name="toch_apart" value="1" />
-                  <div className="alert alert-warn" style={{ margin: 0 }}>
+                  <Melding soort="waarschuwing">
                     Dit project heeft al een getekende offerte ({offerteNr(getekend.offertenummer)}). Die blijft altijd staan;
                     meerwerk na tekenen leg je vast bij <strong>Meerwerk</strong> in het project.
-                  </div>
+                  </Melding>
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                    <Link href={`/klussen/${project.id}`} className="btn btn-primary">Naar project (meerwerk)</Link>
-                    <button type="submit" className="btn btn-ghost">Toch een aparte offerte maken</button>
+                    <KnopLink href={`/klussen/${project.id}`} soort="primair">Naar project (meerwerk)</KnopLink>
+                    <Knop soort="secundair" type="submit">Toch een aparte offerte maken</Knop>
                   </div>
                 </>
               ) : (
                 <>
-                <BetaalplanKeuze />
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button type="submit" className="btn btn-primary">Offerte aanmaken</button>
-                  <Link href={terugUrl} className="btn btn-ghost">Annuleren</Link>
-                </div>
+                  <BetaalplanKeuze />
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                    <Knop soort="primair" type="submit">Offerte aanmaken</Knop>
+                    <KnopLink href={terugUrl} soort="tekst">Annuleren</KnopLink>
+                  </div>
                 </>
               )}
             </>
           ) : (
             <>
-              <div className="section-label" style={{ marginBottom: 0 }}>Bij welk project hoort de offerte?</div>
+              <h2 className={s.subKop} style={{ marginBottom: 0 }}>Bij welk project hoort de offerte?</h2>
               <ProjectKiezer projecten={projecten as any} klanten={klanten as any} klantId={klantId || null} />
               <BetaalplanKeuze />
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button type="submit" className="btn btn-primary">Offerte aanmaken</button>
-                <Link href={terugUrl} className="btn btn-ghost">Annuleren</Link>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Knop soort="primair" type="submit">Offerte aanmaken</Knop>
+                <KnopLink href={terugUrl} soort="tekst">Annuleren</KnopLink>
               </div>
             </>
           )}
@@ -157,20 +162,13 @@ export default async function NieuweOffertePage({
 function BetaalplanKeuze() {
   return (
     <div>
-      <div className="section-label">Betaalplan</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <label className="factuur-bron">
-          <input type="radio" name="betaalplan" value="volledig" defaultChecked />
-          <span>In één keer</span>
-        </label>
-        <label className="factuur-bron">
-          <input type="radio" name="betaalplan" value="50_50" />
-          <span>
-            50-50
-            <span style={{ display: 'block', fontSize: '.74rem', color: 'var(--text-soft)' }}>50% bij start, 50% na oplevering</span>
-          </span>
-        </label>
-      </div>
+      <SegmentKeuze
+        label="Betaalplan"
+        name="betaalplan"
+        standaard="volledig"
+        opties={[{ waarde: 'volledig', label: 'In één keer' }, { waarde: '50_50', label: '50/50' }]}
+      />
+      <p className={s.klein} style={{ marginTop: 6 }}>50/50: 50% bij start, 50% na oplevering. Later te wijzigen op de offerte zolang er geen factuur verstuurd is.</p>
     </div>
   )
 }

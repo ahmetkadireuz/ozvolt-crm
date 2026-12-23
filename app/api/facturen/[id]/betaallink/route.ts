@@ -3,6 +3,7 @@ import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { zorgVoorMoneybirdFactuur } from '@/lib/moneybird-sync'
 import { ensureFactuurKolommen } from '@/lib/facturen'
+import { maakDefinitief } from '@/lib/factuur-definitief'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -12,6 +13,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   await ensureFactuurKolommen()
 
   try {
+    // Een betaallink maakt een concept definitief (keuze a): nummer, factuurdatum vandaag, verstuurd
+    const f = (await sql`SELECT status FROM facturen WHERE id = ${factuurId}`)[0]
+    if (!f) return NextResponse.json({ error: 'Factuur niet gevonden' }, { status: 404 })
+    if (f.status === 'concept') await maakDefinitief(factuurId, { sync: false, reden: 'betaallink' })
     // Eén factuur in Moneybird: de betaallink hoort bij dezelfde factuur die in de boekhouding staat
     const { betaalUrl } = await zorgVoorMoneybirdFactuur(factuurId)
     if (!betaalUrl) {

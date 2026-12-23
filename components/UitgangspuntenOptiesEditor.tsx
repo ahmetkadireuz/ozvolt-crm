@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import Icon from '@/components/Icon'
+import { BedragVeld, Invoer, Keuzelijst, Knop, StatusLabel, Tekstvak } from '@/components/ui'
+import { bedragInvoerTekst, rondCenten } from '@/lib/bedrag'
 import { formatEuro } from '@/lib/utils'
 import { meerprijsInclBtw, type OfferteSjabloon, type UoItem, type UoSoort } from '@/lib/uitgangspunten'
 
@@ -10,78 +12,83 @@ interface Props {
   btwPct: number
   disabled?: boolean
   onChange?: (items: UoItem[]) => void
+  /**
+   * Alleen deze soort tonen en toevoegen (offerte-editor: aparte secties "Opties" en "Uitgangspunten").
+   * De ouder geeft dan alleen items van die soort mee en voegt ze zelf weer samen.
+   */
+  soort?: UoSoort
 }
 
-const SOORT_STIJL: Record<UoSoort, { label: string; color: string; bg: string }> = {
-  uitgangspunt: { label: 'Uitgangspunt', color: 'var(--tint-blue)', bg: 'var(--tint-blue-bg)' },
-  optie:        { label: 'Optie',        color: 'var(--tint-amber)', bg: 'var(--tint-amber-bg)' },
+const SOORT_LABEL: Record<UoSoort, { label: string; toon: 'accent' | 'oranje' }> = {
+  uitgangspunt: { label: 'Uitgangspunt', toon: 'accent' },
+  optie:        { label: 'Optie',        toon: 'oranje' },
 }
 
 const kleineKnop: React.CSSProperties = {
-  background: 'none', border: '1px solid var(--line)', borderRadius: 6, cursor: 'pointer',
-  color: 'var(--text-mute)', padding: '2px 8px', fontSize: '.8rem', lineHeight: 1.4,
+  background: 'var(--kleur-oppervlak)', border: '1px solid var(--kleur-lijn)', borderRadius: 10, cursor: 'pointer',
+  color: 'var(--kleur-tekst)', padding: '0 10px', minHeight: 36, minWidth: 36, fontSize: '.8125rem', lineHeight: 1.2, fontFamily: 'inherit',
 }
 
 function Badge({ soort }: { soort: UoSoort }) {
-  const s = SOORT_STIJL[soort]
+  const s = SOORT_LABEL[soort]
+  return <StatusLabel toon={s.toon} klein>{s.label}</StatusLabel>
+}
+
+/** Meerprijs als tekst (Nederlandse notatie); het item krijgt het gelezen getal of null. */
+function MeerprijsVeld({ waarde, disabled, onWaarde }: { waarde: number | null; disabled?: boolean; onWaarde: (n: number | null) => void }) {
+  const [tekst, setTekst] = useState(() => bedragInvoerTekst(waarde))
   return (
-    <span style={{ fontSize: '.7rem', fontWeight: 700, padding: '2px 8px', borderRadius: 999, color: s.color, background: s.bg, whiteSpace: 'nowrap' }}>
-      {s.label}
-    </span>
+    <div style={{ width: 170 }}>
+      <BedragVeld label="Meerprijs excl. btw" naam="Meerprijs" waarde={tekst} disabled={disabled}
+        onWijzig={(t, n, geldig) => { setTekst(t); if (geldig) onWaarde(n === null ? null : rondCenten(n)) }} />
+    </div>
   )
 }
 
-function ItemVelden({ item, btwPct, disabled, onUpdate }: {
+function ItemVelden({ item, btwPct, disabled, onUpdate, vasteSoort = false }: {
   item: UoItem; btwPct: number; disabled?: boolean; onUpdate: (patch: Partial<UoItem>) => void
+  /** Soort niet te wijzigen (de sectie bepaalt de soort) */
+  vasteSoort?: boolean
 }) {
   return (
     <>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
-        <select
-          className="form-ctrl"
-          value={item.soort}
-          disabled={disabled}
-          onChange={e => onUpdate({ soort: e.target.value as UoSoort, meerprijs: e.target.value === 'optie' ? item.meerprijs : null })}
-          style={{ padding: '7px 8px', width: 140, flex: '0 0 auto' }}
-        >
-          <option value="uitgangspunt">Uitgangspunt</option>
-          <option value="optie">Optie</option>
-        </select>
-        <input
-          className="form-ctrl"
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+        {!vasteSoort && (
+          <Keuzelijst
+            aria-label="Soort"
+            value={item.soort}
+            disabled={disabled}
+            onChange={e => onUpdate({ soort: e.target.value as UoSoort, meerprijs: e.target.value === 'optie' ? item.meerprijs : null })}
+            style={{ width: 150, flex: '0 0 auto' }}
+          >
+            <option value="uitgangspunt">Uitgangspunt</option>
+            <option value="optie">Optie</option>
+          </Keuzelijst>
+        )}
+        <Invoer
+          aria-label={item.soort === 'optie' ? 'Titel van de optie' : 'Titel van het uitgangspunt'}
           placeholder={item.soort === 'optie' ? 'Bijv. HomeWizard P1 Meter' : 'Bijv. Uitgangspunten standaardinstallatie'}
           value={item.titel}
           disabled={disabled}
           onChange={e => onUpdate({ titel: e.target.value })}
-          style={{ padding: '7px 10px', fontWeight: 600, flex: '1 1 200px', minWidth: 0 }}
+          style={{ fontWeight: 600, flex: '1 1 200px', minWidth: 0, width: 'auto' }}
         />
       </div>
-      <textarea
-        className="form-ctrl"
+      <Tekstvak
+        aria-label="Tekst voor de klant"
         rows={4}
         placeholder={'Tekst voor de klant. Begin een regel met * of - voor een opsomming.'}
         value={item.tekst}
         disabled={disabled}
         onChange={e => onUpdate({ tekst: e.target.value })}
-        style={{ padding: '7px 10px', fontSize: '.85rem' }}
+        style={{ fontSize: '.9375rem' }}
       />
       {item.soort === 'optie' && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-          <label className="form-label" style={{ margin: 0 }}>Meerprijs excl. btw</label>
-          <input
-            className="form-ctrl"
-            type="number"
-            step="0.01"
-            inputMode="decimal"
-            placeholder="0,00"
-            value={item.meerprijs ?? ''}
-            disabled={disabled}
-            onChange={e => onUpdate({ meerprijs: e.target.value === '' ? null : Number(e.target.value) })}
-            style={{ padding: '6px 10px', width: 120 }}
-          />
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+          <MeerprijsVeld waarde={item.meerprijs} disabled={disabled} onWaarde={n => onUpdate({ meerprijs: n })} />
           {item.meerprijs !== null && Number.isFinite(item.meerprijs) && (
-            <span style={{ fontSize: '.78rem', color: 'var(--text-mute)' }}>
-              = {formatEuro(meerprijsInclBtw(item.meerprijs, btwPct))} incl. {btwPct}% btw · telt niet mee in het totaal
+            <span style={{ fontSize: '.8125rem', color: 'var(--kleur-gedempt)', paddingBottom: 12 }}>
+              = <span className="bedrag">{formatEuro(meerprijsInclBtw(item.meerprijs, btwPct))}</span> incl. {btwPct}% btw · telt niet mee in het totaal
             </span>
           )}
         </div>
@@ -90,7 +97,7 @@ function ItemVelden({ item, btwPct, disabled, onUpdate }: {
   )
 }
 
-export default function UitgangspuntenOptiesEditor({ initialItems = [], btwPct, disabled = false, onChange }: Props) {
+export default function UitgangspuntenOptiesEditor({ initialItems = [], btwPct, disabled = false, onChange, soort }: Props) {
   const [items, setItems] = useState<UoItem[]>(initialItems)
   const [sjablonen, setSjablonen] = useState<OfferteSjabloon[] | null>(null)
   const [laden, setLaden] = useState(false)
@@ -172,55 +179,62 @@ export default function UitgangspuntenOptiesEditor({ initialItems = [], btwPct, 
   return (
     <div>
       {items.map((item, i) => (
-        <div key={i} style={{ marginBottom: 8, background: 'var(--surface-mute)', border: '1px solid var(--line)', borderRadius: 8, padding: '10px 12px' }}>
+        <div key={i} style={{ marginBottom: 10, background: 'var(--kleur-oppervlak-zacht)', border: '1px solid var(--kleur-lijn)', borderRadius: 14, padding: '12px 14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
-            <Badge soort={item.soort} />
+            {soort ? <span style={{ fontSize: '.8125rem', fontWeight: 600, color: 'var(--kleur-gedempt)' }}>{SOORT_LABEL[soort].label} {i + 1}</span> : <Badge soort={item.soort} />}
             <span style={{ flex: 1 }} />
             {!disabled && (
               <>
-                <button type="button" style={kleineKnop} disabled={i === 0} onClick={() => verplaats(i, -1)} aria-label="Omhoog">↑</button>
-                <button type="button" style={kleineKnop} disabled={i === items.length - 1} onClick={() => verplaats(i, 1)} aria-label="Omlaag">↓</button>
+                <button type="button" style={kleineKnop} disabled={i === 0} onClick={() => verplaats(i, -1)} aria-label={`${SOORT_LABEL[item.soort].label} ${i + 1} omhoog`}>↑</button>
+                <button type="button" style={kleineKnop} disabled={i === items.length - 1} onClick={() => verplaats(i, 1)} aria-label={`${SOORT_LABEL[item.soort].label} ${i + 1} omlaag`}>↓</button>
                 <button type="button" style={kleineKnop} onClick={() => opslaanAlsSjabloon(item)}>Opslaan als sjabloon</button>
                 <button
                   type="button"
                   onClick={() => zet(items.filter((_, j) => j !== i))}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#dc2626', padding: 4 }}
-                  aria-label="Verwijderen"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--kleur-rood)', minWidth: 44, minHeight: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 10 }}
+                  aria-label={`${SOORT_LABEL[item.soort].label} ${i + 1} verwijderen`}
                 >
                   <Icon name="trash" size={18} />
                 </button>
               </>
             )}
           </div>
-          <ItemVelden item={item} btwPct={btwPct} disabled={disabled} onUpdate={patch => updateItem(i, patch)} />
+          <ItemVelden item={item} btwPct={btwPct} disabled={disabled} vasteSoort={!!soort} onUpdate={patch => updateItem(i, patch)} />
         </div>
       ))}
+      {items.length === 0 && soort && (
+        <div style={{ border: '1.5px dashed var(--kleur-lijn)', borderRadius: 14, padding: 16, textAlign: 'center', color: 'var(--kleur-gedempt)', fontSize: '.875rem', marginBottom: 10 }}>
+          {soort === 'optie' ? 'Nog geen opties. Opties tellen niet mee in het totaal; de klant kan ze aanvinken.' : 'Nog geen uitgangspunten.'}
+        </div>
+      )}
 
-      {melding && <div style={{ fontSize: '.78rem', color: 'var(--text-mute)', margin: '6px 0' }}>{melding}</div>}
+      {melding && <div role="status" style={{ fontSize: '.8125rem', color: 'var(--kleur-gedempt)', margin: '6px 0' }}>{melding}</div>}
 
       {!disabled && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => zet([...items, { soort: 'uitgangspunt', titel: '', tekst: '', meerprijs: null }])}>
-            <Icon name="plus" size={16} />
-            Uitgangspunt
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => zet([...items, { soort: 'optie', titel: '', tekst: '', meerprijs: null }])}>
-            <Icon name="plus" size={16} />
-            Optie
-          </button>
-          <select
-            className="form-ctrl"
+          {(!soort || soort === 'uitgangspunt') && (
+            <Knop soort="rustig" icoon={<Icon name="plus" size={16} />} onClick={() => zet([...items, { soort: 'uitgangspunt', titel: '', tekst: '', meerprijs: null }])}>
+              Uitgangspunt
+            </Knop>
+          )}
+          {(!soort || soort === 'optie') && (
+            <Knop soort="rustig" icoon={<Icon name="plus" size={16} />} onClick={() => zet([...items, { soort: 'optie', titel: '', tekst: '', meerprijs: null }])}>
+              Optie
+            </Knop>
+          )}
+          <Keuzelijst
+            aria-label="Sjabloon invoegen"
             value=""
             onChange={e => { const v = e.target.value; if (v === 'beheer') setBeheer(true); else if (v) voegSjabloonIn(Number(v)) }}
-            style={{ padding: '6px 8px', width: 'auto', maxWidth: '100%', fontSize: '.84rem' }}
+            style={{ width: 'auto', maxWidth: '100%', fontSize: '.9375rem' }}
           >
             <option value="">{laden ? 'Sjablonen laden…' : 'Sjabloon invoegen…'}</option>
-            {sjablonen?.map(s => (
+            {sjablonen?.filter(s => !soort || s.soort === soort).map(s => (
               <option key={s.id} value={s.id}>{s.soort === 'optie' ? 'Optie' : 'Uitgangspunt'} · {s.titel}</option>
             ))}
             {sjablonen && sjablonen.length === 0 && <option disabled>Nog geen sjablonen</option>}
             <option value="beheer">Sjablonen beheren…</option>
-          </select>
+          </Keuzelijst>
         </div>
       )}
 
@@ -242,8 +256,8 @@ export default function UitgangspuntenOptiesEditor({ initialItems = [], btwPct, 
                 <>
                   <ItemVelden item={bewerk} btwPct={btwPct} onUpdate={patch => setBewerk({ ...bewerk, ...patch })} />
                   <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                    <button type="button" className="btn btn-primary btn-sm" onClick={bewaarSjabloon}>Sjabloon opslaan</button>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setBewerkId(null); setBewerk(null) }}>Annuleren</button>
+                    <Knop soort="primair" onClick={bewaarSjabloon}>Sjabloon opslaan</Knop>
+                    <Knop soort="rustig" onClick={() => { setBewerkId(null); setBewerk(null) }}>Annuleren</Knop>
                   </div>
                 </>
               ) : (

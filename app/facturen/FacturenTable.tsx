@@ -28,17 +28,19 @@ export default function FacturenTable({ facturen }: { facturen: any[] }) {
     )
   }, [facturen, zoek])
 
-  // Alleen een concept zonder nummer mag weg; een definitieve factuur crediteer je of zet je op vervallen
-  const magWeg = (f: any) => f.status === 'concept' && !f.factuurnummer && !f.moneybird_id && !f.tikkie_token
-
   async function verwijder(f: any) {
     if (!confirm(`Concept van ${f.klant_naam} verwijderen?`)) return
     setBusy(true)
-    const res = await fetch(`/api/facturen/${f.id}`, { method: 'DELETE' })
-    const data = await res.json().catch(() => ({}))
-    setBusy(false)
-    if (!res.ok) alert(data?.error ?? 'Verwijderen mislukt')
-    router.refresh()
+    try {
+      const res = await fetch(`/api/facturen/${f.id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        alert(d.error ?? 'Verwijderen mislukt')
+      }
+    } finally {
+      setBusy(false)
+      router.refresh()
+    }
   }
 
   return (
@@ -93,13 +95,13 @@ export default function FacturenTable({ facturen }: { facturen: any[] }) {
                         <td className="mono" style={{ fontWeight: 700, color: 'var(--navy)', textAlign: 'right' }}>{formatEuro(totalen.inclBtw)}</td>
                         <td><StatusBadge status={teLaat ? 'te_laat' : f.status} /></td>
                         <td onClick={e => e.stopPropagation()}>
-                          <div className="row-actions">
-                            {magWeg(f) && (
+                          {f.verwijderbaar && (
+                            <div className="row-actions">
                               <button className="btn-row-del" title="Concept verwijderen" disabled={busy} onClick={() => verwijder(f)}>
                                 <Icon name="trash" size={15} />
                               </button>
-                            )}
-                          </div>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     )

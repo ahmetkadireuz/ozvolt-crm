@@ -13,6 +13,9 @@ const PUBLIC_PATHS = [
   '/api/offertes/accepteren',
   '/sw.js',                  // service worker voor pushmeldingen
   '/robots.txt',             // zoekmachine-instructies (zie app/robots.ts)
+  // PWA-manifest (alleen naam, iconen, snelkoppelingen). Next 16 zet crossorigin="use-credentials" niet in
+  // elke omgeving op de manifest-link (lokaal `next start` niet); zonder cookie mag het manifest dus niet naar /login.
+  '/manifest.webmanifest',
   '/api/offertes/geopend',  // offertepagina meldt eerste opening (alleen token)
   '/api/afspraken/accepteren',
   '/klant/login',
@@ -59,7 +62,7 @@ function matchPad(pathname: string, p: string) {
 
 const SESSION_COOKIE = 'ozvolt_crm_session'
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
 
   const isStaticFile = /\.(png|jpg|jpeg|gif|svg|webp|ico|woff|woff2|ttf)$/i.test(pathname)
@@ -71,12 +74,14 @@ export async function middleware(req: NextRequest) {
   const streng = strengeCsp(nonce, pathname)
   const reqHeaders = new Headers(req.headers)
   reqHeaders.set('x-nonce', nonce)
+  // Pad ook als requestheader: app/layout.tsx en app/not-found.tsx lezen het via headers()
+  reqHeaders.set('x-pathname', pathname)
   // Alleen een kanaal naar Next.js (requestheader, gaat niet naar de browser); wat de browser afdwingt staat hieronder
   reqHeaders.set('content-security-policy', streng)
 
   const res = NextResponse.next({ request: { headers: reqHeaders } })
   res.headers.set('x-pathname', pathname)
-  // Let op: Next.js 14 neemt CSP-responseheaders uit middleware ook over in de request (en leest daar de
+  // Let op: Next.js neemt CSP-responseheaders uit de proxy ook over in de request (en leest daar de
   // nonce uit). Zet hier dus alleen beleid mét deze nonce; de vaste basisregels staan in next.config.mjs.
   if (isBestandRoute(pathname)) {
     // geen document-CSP op gestreamde bestanden (zie lib/csp.ts)
@@ -109,7 +114,10 @@ export async function middleware(req: NextRequest) {
 
   // CRM routes — JWT sessie vereist
   const token = req.cookies.get(SESSION_COOKIE)?.value
+  const isApi = pathname.startsWith('/api/')
   if (!token) {
+    // API-aanroep → 401 JSON (geen loginpagina-HTML met 200), paginabezoek → naar login
+    if (isApi) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
     return NextResponse.redirect(new URL('/login', req.url))
   }
 
@@ -121,6 +129,11 @@ export async function middleware(req: NextRequest) {
     await jwtVerify(token, secret)
     return res
   } catch {
+    if (isApi) {
+      const fout = NextResponse.json({ error: 'Sessie verlopen' }, { status: 401 })
+      fout.cookies.delete(SESSION_COOKIE)
+      return fout
+    }
     const redirect = NextResponse.redirect(new URL('/login', req.url))
     redirect.cookies.delete(SESSION_COOKIE)
     return redirect

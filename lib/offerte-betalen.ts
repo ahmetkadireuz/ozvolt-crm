@@ -17,7 +17,7 @@ import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovide
    ============================================================ */
 
 export type OfferteTermijn = {
-  /** 'link' = knop; 'betaald' = ✓ Betaald; 'na_oplevering' = alleen nog bij de oude 50/50-werkwijze; 'binnenkort' = factuur volgt */
+  /** 'link' = knop; 'betaald' = ✓ Betaald; 'na_oplevering' = eindfactuur (50/50) volgt bij oplevering; 'binnenkort' = factuur volgt */
   status: 'link' | 'betaald' | 'na_oplevering' | 'binnenkort'
   bedrag: number
   url?: string
@@ -30,7 +30,7 @@ export type OfferteBetaling = {
 }
 
 async function termijnVoorFactuur(f: any | undefined, bedragFallback: number, legacyUrl: string | null, leeg: OfferteTermijn['status']): Promise<OfferteTermijn> {
-  if (!f || f.status === 'concept') {
+  if (!f || f.status === 'concept' || f.status === 'vervallen') {
     if (legacyUrl) return { status: 'link', bedrag: bedragFallback, url: legacyUrl }
     return { status: leeg, bedrag: bedragFallback }
   }
@@ -75,8 +75,9 @@ export async function offerteBetaling(o: any): Promise<OfferteBetaling> {
       is50_50: true,
       termijnen: [
         await termijnVoorFactuur(voorschot, totaal / 2, legacy1, 'binnenkort'),
-        // Beide termijnen zijn tegelijk te betalen: de eindfactuur heeft zijn eigen Tikkie
-        await termijnVoorFactuur(eind, totaal / 2, legacy2, 'binnenkort'),
+        // Keuze b: de eindfactuur is pas te betalen als hij bij oplevering verstuurd is. Zolang hij
+        // concept is: geen link (ook geen oude iDEAL-link), alleen "na oplevering".
+        await termijnVoorFactuur(eind, totaal / 2, eind ? null : legacy2, 'na_oplevering'),
       ],
     }
   }

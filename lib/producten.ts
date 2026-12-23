@@ -1,4 +1,5 @@
 import { sql } from '@/lib/db'
+import { leesBedrag } from '@/lib/bedrag'
 import { fotoUrlGeldig } from '@/lib/thuisbatterij'
 import { ALPHAESS_RENDERS } from '@/lib/alphaess-renders'
 import { CATEGORIE_WAARDEN, type ProductCategorie } from '@/lib/producten-shared'
@@ -224,9 +225,10 @@ export function leesProductInvoer(body: any): { fout: string } | { waarden: Reco
   if (!model) return { fout: 'Model / naam is verplicht' }
   const bedrag = (v: unknown, naam: string): number | null | string => {
     if (v === null || v === undefined || String(v).trim() === '') return null
-    const n = Number(String(v).replace(',', '.'))
-    if (!Number.isFinite(n) || n < 0) return `${naam} is geen geldig bedrag`
-    return rond2(n)
+    // Nederlandse notatie: 1.234,56 / 1234,56 / 1234.56 / € 1.234,56 (zie lib/bedrag.ts)
+    const r = leesBedrag(v, { naam })
+    if (!r.ok) return r.fout
+    return r.leeg ? null : rond2(r.waarde)
   }
   const inkoop = bedrag(body?.inkoopprijs_ex, 'Inkoopprijs')
   if (typeof inkoop === 'string') return { fout: inkoop }

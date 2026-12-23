@@ -1,5 +1,6 @@
 import { haalKlantVelden } from '@/lib/klant-gegevens'
 import { normBtw, normKvk, normPostcode, splitsNaam, type KlantVelden } from '@/lib/klant-zakelijk'
+import { datumSleutel, vandaagSleutel, vervalSleutel } from '@/lib/tijd'
 
 const BASE = 'https://moneybird.com/api/v2'
 
@@ -201,15 +202,13 @@ export async function mbMaakFactuur(params: {
     }
   }))
 
-  const datumStr = new Date(params.factuurdatum).toISOString().slice(0, 10)
-  const vervaldatum = new Date(params.factuurdatum)
-  vervaldatum.setDate(vervaldatum.getDate() + params.betalingstermijn)
-
+  // Kalenderdatum in NL-tijd (lib/tijd.ts): de factuurdatum is de dag van definitief maken
+  const datumStr = datumSleutel(params.factuurdatum as any)
   const payload = {
     sales_invoice: {
       contact_id: params.contactId,
       invoice_date: datumStr,
-      due_date: vervaldatum.toISOString().slice(0, 10),
+      due_date: vervalSleutel(params.factuurdatum as any, Number(params.betalingstermijn) || 0),
       reference: params.factuurNummer,
       prices_are_incl_tax: false,
       notes: params.notities ?? '',
@@ -241,7 +240,7 @@ export async function mbMarkeerBetaald(
   extra: { financialAccountId?: string; verrekenMetFactuurId?: string } = {},
 ) {
   const payment: Record<string, string> = {
-    payment_date: datum ?? new Date().toISOString().slice(0, 10),
+    payment_date: datum ?? vandaagSleutel(),
     price: bedrag.toFixed(2),
   }
   // Op een (tussen)rekening, zodat de bankbijschrijving er later tegen afgeletterd kan worden

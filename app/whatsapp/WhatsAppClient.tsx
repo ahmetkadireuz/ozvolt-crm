@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Icon from '@/components/Icon'
+import { formatDagMaand } from '@/lib/tijd'
 
 type Bericht = {
   id: number; klant_id: number | null; klus_id: number | null
@@ -20,7 +21,7 @@ function timeAgo(dt: string) {
   if (diff < 60) return 'zojuist'
   if (diff < 3600) return `${Math.floor(diff / 60)}m geleden`
   if (diff < 86400) return `${Math.floor(diff / 3600)}u geleden`
-  return new Date(dt).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })
+  return formatDagMaand(dt)
 }
 
 export default function WhatsAppClient({ berichten, klanten, apiActief }: {
@@ -59,7 +60,7 @@ export default function WhatsAppClient({ berichten, klanten, apiActief }: {
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20, alignItems: 'start' }}>
         {/* Bericht versturen */}
         <div className="card">
           <div style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--text-mute)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 16 }}>

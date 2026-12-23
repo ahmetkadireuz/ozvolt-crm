@@ -2,6 +2,7 @@ import PDFDocument from 'pdfkit'
 import QRCode from 'qrcode'
 import { BEDRIJF, ibanAanwezig, ibanLeesbaar } from '@/lib/betalen'
 import type { KlantBlok } from '@/lib/klant-zakelijk'
+import { formatDatumLang } from '@/lib/tijd'
 
 const NAVY = '#1d2f4c'
 const BLUE = '#4c7191'
@@ -130,8 +131,8 @@ export async function genereerFactuurPDF(params: {
       ['Bij factuur', String(params.creditBij)],
     ] : [
       ['Factuurnummer', params.factuurnummer],
-      ['Factuurdatum', new Date(params.factuurdatum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })],
-      ['Vervaldatum', vervalDatum.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })],
+      ['Factuurdatum', formatDatumLang(params.factuurdatum)],
+      ['Vervaldatum', formatDatumLang(vervalDatum)],
       ['Betalingstermijn', `${params.betalingstermijn} dagen`],
     ]
     infoRows.forEach(([k, v], i) => {

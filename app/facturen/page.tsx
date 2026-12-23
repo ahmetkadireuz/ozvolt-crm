@@ -6,7 +6,9 @@ import Link from 'next/link'
 import { sql } from '@/lib/db'
 import FacturenTable from './FacturenTable'
 import Icon from '@/components/Icon'
-import { berekenTotalen, formatEuro } from '@/lib/utils'
+import { formatEuro } from '@/lib/utils'
+import { factuurCijfers } from '@/lib/factuur-cijfers'
+import { verwijderenGeblokkeerd } from '@/lib/facturen'
 
 export const metadata: Metadata = { title: 'Facturen' }
 
@@ -32,28 +34,14 @@ export default async function FacturenPage({ searchParams }: { searchParams: Pro
   const cm: Record<string, number> = { alles: 0 }
   counts.forEach((r: any) => { cm[r.status] = r.n; cm['alles'] = (cm['alles'] || 0) + r.n })
 
-  // Tegels: altijd over alle facturen, los van het filter
-  const alle = await sql`SELECT status, soort, factuurdatum, betalingstermijn, regels, btw_pct FROM facturen WHERE NOT COALESCE(is_demo, FALSE)`
-  const nu = new Date()
-  let open = 0, openN = 0, teLaat = 0, teLaatN = 0, betaaldJaar = 0, conceptN = 0
-  for (const f of alle as any[]) {
-    const bedrag = berekenTotalen(Array.isArray(f.regels) ? f.regels : [], 0, Number(f.btw_pct ?? 21)).inclBtw
-    const verval = new Date(f.factuurdatum)
-    verval.setDate(verval.getDate() + (f.betalingstermijn ?? 14))
-    if (f.status === 'concept') conceptN++
-    if (f.status === 'verstuurd' || f.status === 'te_laat') {
-      open += bedrag; openN++
-      if (f.status === 'te_laat' || verval < nu) { teLaat += bedrag; teLaatN++ }
-    }
-    // Creditnota's tellen mee (negatief), ook als ze nog terugbetaald moeten worden
-    const telt = f.status === 'betaald' || (f.soort === 'credit' && f.status === 'terug_te_betalen')
-    if (telt && new Date(f.factuurdatum).getFullYear() === nu.getFullYear()) betaaldJaar += bedrag
-  }
+  // Tegels: altijd over alle facturen, los van het filter. Zelfde definitie als Cijfers en
+  // Boekhouding (lib/factuur-cijfers.ts): demo-facturen tellen niet mee.
+  const fc = await factuurCijfers()
   const tegels = [
-    { label: `Openstaand (${openN})`, waarde: formatEuro(open), href: '/facturen?status=verstuurd', rood: false },
-    { label: `Te laat (${teLaatN})`, waarde: formatEuro(teLaat), href: '/facturen?status=te_laat', rood: teLaatN > 0 },
-    { label: `Betaald (facturen ${nu.getFullYear()})`, waarde: formatEuro(betaaldJaar), href: '/facturen?status=betaald', rood: false },
-    { label: 'Concepten', waarde: String(conceptN), href: '/facturen?status=concept', rood: false },
+    { label: `Openstaand (${fc.open.aantal})`, waarde: formatEuro(fc.open.bedrag), href: '/facturen?status=verstuurd', rood: false },
+    { label: `Te laat (${fc.teLaat.aantal})`, waarde: formatEuro(fc.teLaat.bedrag), href: '/facturen?status=te_laat', rood: fc.teLaat.aantal > 0 },
+    { label: `Betaald (facturen ${fc.jaar})`, waarde: formatEuro(fc.betaaldJaar), href: '/facturen?status=betaald', rood: false },
+    { label: 'Concepten', waarde: String(fc.concept), href: '/facturen?status=concept', rood: false },
   ]
 
   return (
@@ -88,7 +76,10 @@ export default async function FacturenPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
 
-      <FacturenTable facturen={JSON.parse(JSON.stringify(facturen))} />
+      <FacturenTable facturen={JSON.parse(JSON.stringify(
+        // Verwijderknop alleen bij een nooit verstuurd concept zonder nummer (server dwingt het ook af)
+        (facturen as any[]).map(f => ({ ...f, verwijderbaar: !verwijderenGeblokkeerd(f) }))
+      ))} />
     </div>
   )
 }

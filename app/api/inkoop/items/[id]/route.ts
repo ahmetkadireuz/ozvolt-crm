@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { leesBedrag } from '@/lib/bedrag'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 
@@ -26,7 +27,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const aantal = body.aantal ?? cur.aantal
   const eenheid = body.eenheid ?? cur.eenheid
   const leverancier = body.leverancier !== undefined ? (body.leverancier || null) : cur.leverancier
-  const prijs_ex_btw = body.prijs_ex_btw !== undefined ? (body.prijs_ex_btw ?? null) : cur.prijs_ex_btw
+  const prijsInvoer = body.prijs_ex_btw !== undefined ? leesBedrag(body.prijs_ex_btw, { naam: 'Prijs' }) : null
+  if (prijsInvoer && !prijsInvoer.ok) return NextResponse.json({ error: prijsInvoer.fout }, { status: 400 })
+  const prijs_ex_btw = prijsInvoer ? (prijsInvoer.leeg ? null : prijsInvoer.waarde) : cur.prijs_ex_btw
   const afgevinkt = body.afgevinkt ?? cur.afgevinkt
 
   await sql`
