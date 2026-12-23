@@ -105,7 +105,7 @@ export function SchouwingKaart({ klusId, soort, vast, velden, waarden, schouwing
   }
 
   return (
-    <section className="zk" aria-label="Schouwing">
+    <section className="zk" aria-label="Schouwing" id="schouwing" style={{ scrollMarginTop: 16 }}>
       <div className="zk-kop">
         <span>Schouwing</span>
         {schouwingOp ? (

@@ -19,6 +19,7 @@ import { ensureDossierTabellen, haalDossier } from '@/lib/project-dossier'
 import { kanOfferteUitSchouwing, klussenVoorOfferteUitSchouwing } from '@/lib/schouwing-offerte-server'
 import { ensurePakkettenTabellen } from '@/lib/pakketten'
 import { bewaarInkoopInRegels, regelVoorKlant } from '@/lib/producten-shared'
+import { projectbordData } from '@/lib/projectbord'
 
 const ctx = (id: number) => ({ params: Promise.resolve({ id: String(id) }) })
 const req = (method: string, body?: unknown) => new NextRequest('http://localhost/x', {
@@ -84,6 +85,13 @@ test('vaste velden opslaan naast de vrije tekst (ook bij een oude schouwing)', a
   assert.deepEqual([...await klussenVoorOfferteUitSchouwing()], [klusId])
 })
 
+test('projectbord: actie "Offerte maken uit schouwing" zolang er geen offerte is', async () => {
+  const bord = await projectbordData()
+  const kaart = bord.kaarten.find(k => k.id === klusId)!
+  assert.deepEqual(kaart.acties.map(a => a.label), ['Offerte maken uit schouwing'])
+  assert.ok(bord.kaarten.find(k => k.id === oudKlusId)!.acties.every(a => a.label !== 'Offerte maken uit schouwing'))
+})
+
 test('voorstel: pakket via seed_sleutel, regels a t/m f', async () => {
   const r = await getVoorstel(req('GET'), ctx(klusId))
   const d = await r.json()
@@ -115,6 +123,7 @@ test('nieuwe concept-offerte: regels met bron schouwing, pakket_ids, geen prijs 
   const pakket = (await sql`SELECT id FROM offerte_pakketten WHERE seed_sleutel = 'laadpaal-11kw'`)[0]
   assert.deepEqual(o.pakket_ids, [pakket.id])
   assert.equal(await kanOfferteUitSchouwing(klusId), false, 'heeft nu een offerte')
+  assert.ok((await projectbordData()).kaarten.find(k => k.id === klusId)!.acties.every(a => a.label !== 'Offerte maken uit schouwing'))
   // Interne markering nooit naar de klant
   assert.ok(o.regels.map(regelVoorKlant).every((x: any) => !('bron' in x) && !('product_id' in x)))
 })

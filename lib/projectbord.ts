@@ -4,6 +4,7 @@ import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
 import { ensureDossierTabellen, STAPPEN, type StapSleutel } from '@/lib/project-dossier'
 import { opleverlijstCompleet } from '@/lib/projectstatus'
 import { parseRegels } from '@/lib/omzet'
+import { klussenVoorOfferteUitSchouwing } from '@/lib/schouwing-offerte-server'
 import {
   bordStap, dagenSinds, laatste, LOOPT_VAST_DAGEN, NAZORG_ZICHTBAAR_DAGEN, type StapKlaar,
 } from '@/lib/projectbord-stappen'
@@ -53,15 +54,21 @@ const iso = (v: unknown) => (v ? (v instanceof Date ? v.toISOString() : String(v
 function actiesVoor(stap: StapSleutel, r: any): BordActie[] {
   const project = `/klussen/${r.id}`
   switch (stap) {
-    case 'aanvraag': return [{ soort: 'link', label: 'Schouwing plannen', href: project }]
+    case 'aanvraag': return [r.uit_schouwing
+      ? { soort: 'link', label: 'Offerte maken uit schouwing', href: `${project}#schouwing` }
+      : { soort: 'link', label: 'Schouwing plannen', href: project }]
     case 'schouwing': return [
-      { soort: 'link', label: 'Offerte maken', href: r.concept_offerte_id ? `/offertes/${r.concept_offerte_id}` : `/offertes/nieuw?klus=${r.id}` },
+      r.uit_schouwing
+        ? { soort: 'link', label: 'Offerte maken uit schouwing', href: `${project}#schouwing` }
+        : { soort: 'link', label: 'Offerte maken', href: r.concept_offerte_id ? `/offertes/${r.concept_offerte_id}` : `/offertes/nieuw?klus=${r.id}` },
       // Volgende stap: schouwing gedaan → status 'in_behandeling'
       { soort: 'status', label: 'Volgende stap', status: 'in_behandeling', uitleg: 'Schouwing gedaan: zet het project op In behandeling' },
     ]
     case 'offerte': return [r.concept_offerte_id
       ? { soort: 'link', label: 'Offerte versturen', href: `/offertes/${r.concept_offerte_id}` }
-      : { soort: 'link', label: 'Offerte maken', href: `/offertes/nieuw?klus=${r.id}` }]
+      : r.uit_schouwing
+        ? { soort: 'link', label: 'Offerte maken uit schouwing', href: `${project}#schouwing` }
+        : { soort: 'link', label: 'Offerte maken', href: `/offertes/nieuw?klus=${r.id}` }]
     case 'akkoord':
       // Getekend maar voorschot nog open → naar de voorschotfactuur (betaallink sturen doe je daar zelf)
       if (r.getekend && r.voorschot_id) return [{ soort: 'link', label: 'Betaallink sturen', href: `/facturen/${r.voorschot_id}` }]
@@ -144,6 +151,9 @@ export async function projectbordData(nu: Date = new Date()): Promise<Projectbor
     `.catch(err => { console.error('[projectbord] inkoop', err); return [] as any[] }),
   ])
 
+  // Ingevulde schouwing (vaste velden) en nog geen offerte: "Offerte maken uit schouwing" (lib/schouwing-offerte-server.ts)
+  const uitSchouwing = await klussenVoorOfferteUitSchouwing((rows as any[]).map(r => Number(r.id)))
+    .catch(err => { console.error('[projectbord] schouwing', err); return new Set<number>() })
   const inkoop = new Map((inkoopRows as any[]).map(r => [Number(r.klus_id), { totaal: Number(r.totaal), klaar: Number(r.klaar) }]))
   const kaarten: BordKaart[] = []
 
@@ -194,7 +204,7 @@ export async function projectbordData(nu: Date = new Date()): Promise<Projectbor
       looptVast: sleutel !== 'nazorg' && dagen !== null && dagen > LOOPT_VAST_DAGEN,
       afspraak: iso(r.volgende_afspraak),
       // Voorschot nog open: de voorschotfactuur bestaat en is niet betaald
-      acties: actiesVoor(sleutel, { ...r, voorschot_id: r.voorschot_id && !voorschotBetaald ? r.voorschot_id : null }),
+      acties: actiesVoor(sleutel, { ...r, voorschot_id: r.voorschot_id && !voorschotBetaald ? r.voorschot_id : null, uit_schouwing: uitSchouwing.has(Number(r.id)) }),
     })
   }
 
