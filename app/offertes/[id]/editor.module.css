@@ -91,6 +91,8 @@
 .termijnen { margin-top: -4px; }
 .klein { font-size: .8125rem; color: var(--kleur-gedempt); line-height: 1.5; margin: 0; }
 .datums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* Laptop: de zijbalk is 320 px; naast elkaar wordt het jaartal afgekapt, dus onder elkaar */
+@media (min-width: 1280px) { .datums { grid-template-columns: 1fr; } }
 
 /* ── Zijbalk: versturen ── */
 .knoppenRij { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px; }
