@@ -147,7 +147,7 @@ export default async function KlantDetailPage({
               : facturen.map((f: any) => (
                 <Link key={f.id} href={`/facturen/${f.id}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', textDecoration: 'none', padding: '8px 0', borderBottom: '1px solid var(--line-soft)' }}>
                   <div>
-                    <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: '.84rem' }}>{f.factuurnummer}</div>
+                    <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: '.84rem' }}>{f.factuurnummer ?? 'Concept'}</div>
                     <div style={{ fontSize: '.75rem', color: 'var(--text-soft)' }}>{formatDatum(f.factuurdatum)}</div>
                   </div>
                   <StatusBadge status={f.status} />

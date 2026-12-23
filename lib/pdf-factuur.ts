@@ -40,7 +40,11 @@ export async function genereerFactuurPDF(params: {
   tikkieUrl?: string | null
   /** 'rabo' = tikkieUrl is de eigen iDEAL | Wero-betaallink (Rabo Smart Pay) */
   betaalSoort?: 'tikkie' | 'rabo'
+  /** Creditnota: nummer van de gecrediteerde factuur. Dan titel "Creditnota" en geen betaalblokken. */
+  creditBij?: string | null
 }): Promise<Buffer> {
+  const credit = !!params.creditBij
+  if (credit) params = { ...params, tikkieUrl: null, betaalUrl: null }
   const rabo = params.betaalSoort === 'rabo'
   const LINKKLEUR = rabo ? '#cc0066' : TIKKIE
   const tikkieUrl = params.status !== 'betaald' ? params.tikkieUrl ?? null : null
@@ -73,13 +77,13 @@ export async function genereerFactuurPDF(params: {
     doc.fillColor('rgba(255,255,255,0.45)').font('Helvetica').fontSize(8)
        .text('DOCUMENT', W - 180, 28, { width: 130, align: 'right' })
     doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(20)
-       .text('Betaalnota', W - 180, 40, { width: 130, align: 'right' })
+       .text(credit ? 'Creditnota' : 'Betaalnota', W - 180, 40, { width: 130, align: 'right' })
     doc.fillColor('rgba(255,255,255,0.6)').font('Helvetica').fontSize(10)
        .text(params.factuurnummer, W - 180, 66, { width: 130, align: 'right' })
 
     // Status badge
     const statusColor = params.status === 'betaald' ? '#166534' : params.status === 'te_laat' ? '#7f1d1d' : '#1e3a5f'
-    const statusText = params.status === 'betaald' ? '✓ Betaald' : params.status === 'te_laat' ? '⚠ Vervallen' : 'Verzonden'
+    const statusText = credit ? 'Credit' : params.status === 'betaald' ? '✓ Betaald' : params.status === 'te_laat' ? '⚠ Te laat' : 'Verzonden'
     doc.roundedRect(W - 120, 88, 72, 20, 4).fill(statusColor)
     doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8)
        .text(statusText, W - 120, 94, { width: 72, align: 'center' })
@@ -121,7 +125,11 @@ export async function genereerFactuurPDF(params: {
     vervalDatum.setDate(vervalDatum.getDate() + params.betalingstermijn)
     const teLaat = params.status !== 'betaald' && vervalDatum < new Date()
 
-    const infoRows = [
+    const infoRows = credit ? [
+      ['Creditnota', params.factuurnummer],
+      ['Datum', new Date(params.factuurdatum).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })],
+      ['Bij factuur', String(params.creditBij)],
+    ] : [
       ['Factuurnummer', params.factuurnummer],
       ['Factuurdatum', formatDatumLang(params.factuurdatum)],
       ['Vervaldatum', formatDatumLang(vervalDatum)],
@@ -130,14 +138,14 @@ export async function genereerFactuurPDF(params: {
     infoRows.forEach(([k, v], i) => {
       const ry = y + 26 + i * 17
       doc.fillColor(MUTED).font('Helvetica').fontSize(9).text(k, rx + 14, ry)
-      const vColor = (k === 'Vervaldatum' && teLaat) ? '#dc2626' : NAVY
+      const vColor = (k === 'Vervaldatum' && teLaat && !credit) ? '#dc2626' : NAVY
       doc.fillColor(vColor).font('Helvetica-Bold').fontSize(9).text(v, rx + 120, ry, { width: 110, align: 'right' })
     })
 
     // ── Regels tabel ──────────────────────────────────────────────────────
     y = Math.max(260, 140 + boxH + 20)
     doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(7.5)
-       .text('GEFACTUREERDE WERKZAAMHEDEN', margin, y)
+       .text(credit ? `CREDITNOTA BIJ FACTUUR ${params.creditBij}` : 'GEFACTUREERDE WERKZAAMHEDEN', margin, y)
     doc.moveTo(margin, y + 12).lineTo(W - margin, y + 12).strokeColor('#d0dce8').lineWidth(1).stroke()
 
     y += 18
@@ -203,7 +211,7 @@ export async function genereerFactuurPDF(params: {
 
     // Eindtotaal
     doc.rect(totX, y, totWidth, 32).fill(NAVY)
-    doc.fillColor('rgba(255,255,255,0.65)').font('Helvetica').fontSize(9).text('Te betalen incl. BTW', totX + 10, y + 9, { width: totWidth / 2 })
+    doc.fillColor('rgba(255,255,255,0.65)').font('Helvetica').fontSize(9).text(credit ? 'Totaal incl. BTW' : 'Te betalen incl. BTW', totX + 10, y + 9, { width: totWidth / 2 })
     doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(15).text(euro(inclBtw), totX + totWidth / 2, y + 7, { width: totWidth / 2 - 10, align: 'right' })
 
     y += 42
@@ -223,8 +231,18 @@ export async function genereerFactuurPDF(params: {
       y += h + 10
     }
 
+    // ── Creditnota: uitleg i.p.v. betaalgegevens ─────────────────────────
+    if (credit) {
+      doc.rect(margin, y, W - 2 * margin, 40).fill(LIGHT)
+      doc.rect(margin, y, 4, 40).fill(NAVY)
+      doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(10).text(`Creditnota bij factuur ${params.creditBij}`, margin + 14, y + 9)
+      doc.fillColor(MUTED).font('Helvetica').fontSize(8.5)
+         .text('U hoeft niets te betalen. Is de factuur al betaald, dan storten wij het bedrag terug.', margin + 14, y + 24)
+      y += 50
+    }
+
     // ── Betaalgegevens (overschrijving) ───────────────────────────────────
-    if (metIban) {
+    if (metIban && !credit) {
       doc.rect(margin, y, W - 2 * margin, 52).fill(LIGHT)
       doc.rect(margin, y, 4, 52).fill(NAVY)
       doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(7.5).text(tikkieUrl ? 'OF VIA BANKOVERSCHRIJVING' : 'BETAALGEGEVENS', margin + 14, y + 10)

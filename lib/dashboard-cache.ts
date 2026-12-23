@@ -173,7 +173,10 @@ export async function getVandaagData() {
         SELECT k.id, k.type_werk, k.status, kt.naam AS klant_naam, kt.locatie,
                (SELECT f.id FROM facturen f
                  WHERE f.klus_id = k.id AND f.soort IN ('normaal','eind') AND f.status = 'concept'
-                 ORDER BY f.id DESC LIMIT 1) AS concept_factuur_id
+                 ORDER BY f.id DESC LIMIT 1) AS concept_factuur_id,
+               (SELECT f.soort FROM facturen f
+                 WHERE f.klus_id = k.id AND f.soort IN ('normaal','eind') AND f.status = 'concept'
+                 ORDER BY f.id DESC LIMIT 1) AS concept_factuur_soort
         FROM klussen k
         JOIN klanten kt ON kt.id = k.klant_id
         WHERE NOT kt.is_demo
@@ -181,6 +184,7 @@ export async function getVandaagData() {
           AND NOT EXISTS (
             SELECT 1 FROM facturen f
             WHERE f.klus_id = k.id AND f.soort IN ('normaal','eind') AND f.status IN ('verstuurd','te_laat','betaald')
+              AND NOT EXISTS (SELECT 1 FROM facturen c WHERE c.gecrediteerd_factuur_id = f.id AND c.soort = 'credit')
           )
         ORDER BY k.bijgewerkt_op DESC NULLS LAST, k.id DESC
         LIMIT 5
@@ -269,7 +273,9 @@ export async function getVandaagData() {
       items.push({
         sleutel: `fm-${k.id}`, soort: 'factuur', label: 'Factuur',
         titel: projectNaam(k),
-        uitleg: k.concept_factuur_id ? 'Afgerond, eindfactuur staat klaar als concept' : 'Afgerond, eindfactuur maken',
+        // 50/50: de eindfactuur staat al als concept klaar en gaat pas nu (bij oplevering) de deur uit
+        uitleg: k.concept_factuur_soort === 'eind' ? 'Eindfactuur klaar om te versturen'
+          : k.concept_factuur_id ? 'Afgerond, eindfactuur staat klaar als concept' : 'Afgerond, eindfactuur maken',
         knop: k.concept_factuur_id ? 'Versturen' : 'Factuur maken',
         href: k.concept_factuur_id ? `/facturen/${k.concept_factuur_id}` : `/klussen/${k.id}`,
       })

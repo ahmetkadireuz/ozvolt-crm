@@ -446,7 +446,7 @@ export default function OfferteActions({
           <div>
             {facturen.map((f: any) => (
               <Link key={f.id} href={`/facturen/${f.id}`} className={s.lijstLink}>
-                <strong>{soortNaam(f)} {f.factuurnummer}</strong>
+                <strong>{soortNaam(f)} {f.factuurnummer ?? '(concept)'}</strong>
                 <StatusLabel status={factuurStatus(f.status)} klein>{f.status}</StatusLabel>
               </Link>
             ))}

@@ -1,29 +1,85 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { sql, berekenTotalen } from '@/lib/db'
+import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
-import { ensureFactuurKolommen, hoogsteFactuurnummers, isGesplitst, verwijderenGeblokkeerd, zetEindfactuurMeeOpen } from '@/lib/facturen'
+import {
+  ensureFactuurKolommen, isGesplitst, isTestNummer, logFactuur, verwijderConcept, VERWIJDEREN_GEWEIGERD,
+} from '@/lib/facturen'
+import { maakDefinitief, naBetaling } from '@/lib/factuur-definitief'
 import { ensureTikkieKolommen } from '@/lib/tikkie'
 import { werkProjectstatusBijVoorFactuur } from '@/lib/projectstatus'
 
-const VALID_STATUSES = ['concept','verstuurd','betaald','te_laat']
+// 'vervallen' gaat via /vervallen (met verplichte reden), een creditnota via /crediteren
+const VALID_STATUSES = ['concept', 'verstuurd', 'betaald', 'te_laat']
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
   const { id } = await params
   const factuurId = parseInt(id)
+  if (isNaN(factuurId)) return NextResponse.json({ error: 'Ongeldig ID' }, { status: 400 })
   const body = await req.json()
 
+  await ensureFactuurKolommen()
+  const huidig = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]
+  if (!huidig) return NextResponse.json({ error: 'Factuur niet gevonden' }, { status: 404 })
+
   if (body.status && VALID_STATUSES.includes(body.status)) {
-    await sql`UPDATE facturen SET status = ${body.status}, bijgewerkt_op = NOW() WHERE id = ${factuurId}`
-    // 50/50: voorschotfactuur open = eindfactuur ook open (bewust terug naar concept blijft mogelijk)
-    if (body.status !== 'concept') { await ensureFactuurKolommen(); await zetEindfactuurMeeOpen(factuurId) }
-    if (body.status === 'betaald') await werkProjectstatusBijVoorFactuur(factuurId)
-    return NextResponse.json({ ok: true })
+    const nieuw: string = body.status
+    if (nieuw === huidig.status) return NextResponse.json({ ok: true })
+    if (huidig.status === 'vervallen') {
+      return NextResponse.json({ error: 'Deze factuur is vervallen; de status ligt vast.' }, { status: 409 })
+    }
+    if (huidig.soort === 'credit') {
+      return NextResponse.json({ error: 'De status van een creditnota ligt vast.' }, { status: 409 })
+    }
+    if (nieuw === 'concept') {
+      // Een definitieve factuur houdt zijn nummer en gaat nooit terug naar concept
+      if ((huidig.factuurnummer && !isTestNummer(huidig.factuurnummer)) || huidig.moneybird_id) {
+        return NextResponse.json({
+          error: 'Een definitieve factuur kan niet terug naar concept — crediteer hem of zet hem op vervallen',
+        }, { status: 409 })
+      }
+      await sql`UPDATE facturen SET status = 'concept', bijgewerkt_op = NOW() WHERE id = ${factuurId}`
+      await logFactuur(factuurId, 'status', { oud: huidig.status, nieuw: 'concept' })
+      return NextResponse.json({ ok: true })
+    }
+    // Uit 'betaald' terug: betaalmoment vergeten (een betaling die al in Moneybird staat blijft gemarkeerd)
+    if (huidig.status === 'betaald') {
+      await sql`UPDATE facturen SET betaald_via = NULL, betaald_op = NULL WHERE id = ${factuurId}`
+    }
+    // Verstuurd/te laat/betaald = definitief: nummer, factuurdatum vandaag (als hij nog concept was) en Moneybird.
+    // De eindfactuur bij 50/50 gaat niet meer mee: die volgt pas bij "Eindfactuur versturen".
+    const r = await maakDefinitief(factuurId, { status: nieuw as 'verstuurd' | 'te_laat' | 'betaald', reden: 'handmatig' })
+    if (nieuw === 'betaald') {
+      await naBetaling(factuurId, 'handmatig')
+      await werkProjectstatusBijVoorFactuur(factuurId).catch(err => console.error('[facturen] projectstatus', err))
+    }
+    return NextResponse.json({ ok: true, factuurnummer: r.factuurnummer, moneybird: r.moneybird })
   }
 
-  await ensureFactuurKolommen()
-  const huidig = (await sql`SELECT soort FROM facturen WHERE id = ${factuurId}`)[0]
-  if (!huidig) return NextResponse.json({ error: 'Factuur niet gevonden' }, { status: 404 })
+  if (huidig.status === 'vervallen' || huidig.soort === 'credit') {
+    return NextResponse.json({ error: huidig.soort === 'credit' ? 'Een creditnota kan niet gewijzigd worden.' : 'Een vervallen factuur kan niet gewijzigd worden.' }, { status: 409 })
+  }
+
+  // Definitief (nummer + niet meer concept) = vast: regels, btw en factuurdatum worden nooit meer
+  // overschreven, ook niet als de Moneybird-sync mislukte. Notities en termijn mogen wel.
+  const vast = huidig.status !== 'concept' && !!huidig.factuurnummer
+  if (vast && !isGesplitst(huidig)) {
+    const regelsAnders = body.regels !== undefined && JSON.stringify(body.regels ?? []) !== JSON.stringify(huidig.regels ?? [])
+    const btwAnders = body.btw_pct !== undefined && Number(body.btw_pct) !== Number(huidig.btw_pct ?? 21)
+    const datumAnders = body.factuurdatum && String(body.factuurdatum).slice(0, 10) !== new Date(huidig.factuurdatum).toISOString().slice(0, 10)
+    if (regelsAnders || btwAnders || datumAnders) {
+      return NextResponse.json({
+        error: 'Deze factuur is definitief: regels, btw en datum liggen vast. Crediteer hem en maak een nieuwe factuur.',
+        vast: true,
+      }, { status: 409 })
+    }
+    await sql`
+      UPDATE facturen SET betalingstermijn = ${body.betalingstermijn ?? huidig.betalingstermijn ?? 14},
+        notities = ${body.notities || null}, bijgewerkt_op = NOW()
+      WHERE id = ${factuurId}
+    `
+    return NextResponse.json({ ok: true })
+  }
 
   // Voorschot-/eindfactuur: regels en btw liggen vast (ze horen bij de andere helft van de splitsing).
   // Alleen datum, betalingstermijn en notities zijn nog te wijzigen.
@@ -36,20 +92,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     const bijgewerkt = await sql`
       UPDATE facturen SET
-        factuurdatum = ${body.factuurdatum},
-        betalingstermijn = ${body.betalingstermijn ?? 14},
+        factuurdatum = ${vast ? huidig.factuurdatum : body.factuurdatum},
+        betalingstermijn = ${body.betalingstermijn ?? huidig.betalingstermijn ?? 14},
         notities = ${body.notities || null},
         bijgewerkt_op = NOW()
       WHERE id = ${factuurId}
-      RETURNING regels, btw_pct
+      RETURNING id
     `
-    // Voorschotfactuur: opslaan = open en zichtbaar voor de klant (zoals een gewone factuur).
-    // De eindfactuur wordt nooit los op verstuurd gezet: hij volgt de voorschotfactuur,
-    // zodat beide termijnen tegelijk in het klantportaal te betalen zijn.
-    if (huidig.soort === 'voorschot' && berekenTotalen(bijgewerkt[0]?.regels ?? [], 0, Number(bijgewerkt[0]?.btw_pct ?? 21)).inclBtw > 0) {
-      await sql`UPDATE facturen SET status = 'verstuurd' WHERE id = ${factuurId} AND status = 'concept'`
-    }
-    await zetEindfactuurMeeOpen(factuurId)
+    if (!bijgewerkt[0]) return NextResponse.json({ error: 'Factuur niet gevonden' }, { status: 404 })
+    // Opslaan laat een concept concept (geen nummer, niet naar Moneybird): definitief pas bij versturen,
+    // een statuswijziging, een betaallink of de knop "Definitief maken".
     return NextResponse.json({ ok: true })
   }
 
@@ -58,48 +110,40 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   // De klant van een factuur komt van het project en wordt hier niet los gewijzigd.
   // soort = 'normaal' in de WHERE: een gelijktijdige splitsing kan niet alsnog overschreven worden.
-  await sql`
+  // moneybird_id IS NULL: een factuur die intussen in Moneybird staat wordt nooit overschreven.
+  const r = await sql`
     UPDATE facturen SET
       factuurdatum = ${body.factuurdatum},
-      betalingstermijn = ${body.betalingstermijn ?? 14},
+      betalingstermijn = ${body.betalingstermijn ?? huidig.betalingstermijn ?? 14},
       regels = ${JSON.stringify(regels)}::jsonb,
       btw_pct = ${btw},
       notities = ${body.notities || null},
       bijgewerkt_op = NOW()
-    WHERE id = ${factuurId} AND soort = 'normaal'
+    WHERE id = ${factuurId} AND soort = 'normaal' AND moneybird_id IS NULL AND status NOT IN ('betaald', 'vervallen')
+    RETURNING id
   `
-  // Opgeslagen factuur met een bedrag = open en direct zichtbaar in het klantportaal
-  // (geen handmatige stap 'verstuurd' meer nodig)
-  if (berekenTotalen(regels, 0, btw).inclBtw > 0) {
-    await sql`UPDATE facturen SET status = 'verstuurd' WHERE id = ${factuurId} AND status = 'concept' AND soort = 'normaal'`
+  if (!r[0]) {
+    return NextResponse.json({ error: 'Opslaan kan niet: de factuur is intussen gesplitst, betaald of naar Moneybird gestuurd. Herlaad de pagina.' }, { status: 409 })
   }
+  // Opslaan laat een concept concept, ook met een bedrag: geen nummer en niet naar Moneybird.
+  // Een definitieve factuur kwam hierboven al langs (vast). Zie maakDefinitief voor wanneer het wel gebeurt.
   return NextResponse.json({ ok: true })
 }
 
+/** Alleen een concept zonder nummer, zonder Moneybird en zonder Tikkie/Rabo-poging mag weg. */
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
   const { id } = await params
   const factuurId = parseInt(id)
-  if (!Number.isFinite(factuurId)) return NextResponse.json({ error: 'Ongeldig id' }, { status: 400 })
-
-  // Alleen een nooit verstuurd concept met het laatst uitgegeven nummer (zie verwijderenGeblokkeerd).
-  // Kolommen van Tikkie/betaallinks/Moneybird moeten bestaan voor de controle.
+  if (isNaN(factuurId)) return NextResponse.json({ error: 'Ongeldig ID' }, { status: 400 })
+  // Kolommen van Tikkie/betaallinks/Moneybird moeten bestaan voor de controle
   await ensureFactuurKolommen()
   await ensureTikkieKolommen()
   await sql`ALTER TABLE facturen ADD COLUMN IF NOT EXISTS moneybird_id VARCHAR(64) DEFAULT NULL`
-  const f = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]
+  const f = (await sql`SELECT id, klus_id FROM facturen WHERE id = ${factuurId}`)[0]
   if (!f) return NextResponse.json({ error: 'Factuur niet gevonden' }, { status: 404 })
-  const blokkade = verwijderenGeblokkeerd(f, await hoogsteFactuurnummers())
-  if (blokkade) return NextResponse.json({ error: blokkade }, { status: 409 })
-
-  // Nogmaals de voorwaarden in de DELETE zelf, zodat een gelijktijdige verzending/betaling niet verloren gaat
-  const weg = await sql`
-    DELETE FROM facturen
-    WHERE id = ${factuurId} AND status = 'concept' AND moneybird_id IS NULL
-      AND tikkie_token IS NULL AND tikkie_betaald_op IS NULL
-    RETURNING id, factuurnummer
-  `
-  if (!weg[0]) return NextResponse.json({ error: 'De factuur is intussen gewijzigd (verstuurd of betaald) en is niet verwijderd.' }, { status: 409 })
-  console.log('[facturen] concept verwijderd', JSON.stringify({ id: factuurId, factuurnummer: weg[0].factuurnummer, klus_id: f.klus_id }))
+  const reden = await verwijderConcept(factuurId)
+  if (reden) return NextResponse.json({ error: reden === VERWIJDEREN_GEWEIGERD ? VERWIJDEREN_GEWEIGERD : reden }, { status: 409 })
+  console.log('[facturen] concept verwijderd', JSON.stringify({ id: factuurId, klus_id: f.klus_id }))
   return NextResponse.json({ ok: true })
 }

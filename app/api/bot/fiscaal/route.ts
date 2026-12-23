@@ -50,7 +50,8 @@ export async function GET(req: NextRequest) {
       sql`
         SELECT EXTRACT(QUARTER FROM factuurdatum)::int AS kwartaal, regels, btw_pct
         FROM facturen
-        WHERE EXTRACT(YEAR FROM factuurdatum) = ${jaar} AND status <> 'concept'
+        -- Vervallen telt niet mee; creditnota's (negatief) wel, ook op 'terug_te_betalen'
+        WHERE EXTRACT(YEAR FROM factuurdatum) = ${jaar} AND status NOT IN ('concept', 'vervallen')
           AND NOT COALESCE((to_jsonb(facturen) ->> 'is_demo')::boolean, false)
       `,
     ])

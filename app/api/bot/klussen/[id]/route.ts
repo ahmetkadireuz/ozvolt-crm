@@ -116,7 +116,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       nacalculatie: {
         omzet_geaccepteerde_offertes_ex_btw: omzetOffertes,
         omzet_geaccepteerd_meerwerk: omzetMeerwerk,
-        gefactureerd_ex_btw: som(facturen, f => f.totaal_ex_btw),
+        // Vervallen telt niet mee; creditnota's (negatief) wel, zodat een gecrediteerde factuur netto 0 is
+        gefactureerd_ex_btw: som(facturen.filter(f => f.status !== 'vervallen'), f => f.totaal_ex_btw),
         uren_totaal: urenTotaal,
         uren_bedrag: urenBedrag,
         kosten_totaal: kostenTotaal,

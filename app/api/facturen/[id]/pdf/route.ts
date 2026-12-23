@@ -27,9 +27,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     WHERE f.id = ${factuurId}
   `
   const f = rows[0]
-  if (!f || (!isAdmin && (f.klant_id !== klantId || f.status === 'concept'))) {
+  if (!f || (!isAdmin && (f.klant_id !== klantId || f.status === 'concept' || f.status === 'vervallen'))) {
     return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
   }
+  // Concept heeft nog geen nummer; creditnota: "Creditnota bij factuur F26xxx"
+  const nummer: string = f.factuurnummer ?? 'Concept'
+  const credit = f.soort === 'credit'
+  const creditBij: string | null = credit && f.gecrediteerd_factuur_id
+    ? (await sql`SELECT factuurnummer FROM facturen WHERE id = ${f.gecrediteerd_factuur_id}`)[0]?.factuurnummer ?? null
+    : null
+  const docType = credit ? 'Creditnota' : 'Factuur'
 
   // Adresblok: bij zakelijke klant bedrijfsnaam, t.a.v., adres, KvK en btw-nummer (alleen weergave)
   const blok = await haalKlantBlok(f.klant_id, f.klant_naam)
@@ -45,14 +52,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   vervalDatum.setDate(vervalDatum.getDate() + (Number(f.betalingstermijn) || 14))
   const teLaat = f.status !== 'betaald' && vervalDatum < new Date()
   // QR voor directe overschrijving (EPC-QR, scanbaar met de meeste bank-apps)
-  const metIban = ibanAanwezig()
+  const metIban = ibanAanwezig() && !credit && f.status !== 'vervallen'
   // Tikkie als eerste betaaloptie (alleen een geldige link voor een openstaande factuur)
-  const betaallink = await betaalLinkVoorFactuur(f)
+  const betaallink = credit || f.status === 'vervallen' || !f.factuurnummer ? null : await betaalLinkVoorFactuur(f)
   const tikkieUrl = betaallink?.url ?? null
   const rabo = betaallink?.soort === 'rabo'
   const linkNaam = rabo ? 'iDEAL | Wero' : 'Tikkie'
   // Eén QR-code: met Tikkie alleen die van Tikkie, anders de bank-QR
-  const betaalQr = f.status !== 'betaald' && !tikkieUrl ? await betaalQrSvg(Math.round(totalen.inclBtw * 100) / 100, f.factuurnummer) : null
+  const betaalQr = metIban && f.status !== 'betaald' && !tikkieUrl ? await betaalQrSvg(Math.round(totalen.inclBtw * 100) / 100, nummer) : null
   const tikkieQr = tikkieUrl ? await linkQrSvg(tikkieUrl).catch(() => null) : null
 
   const html = `<!DOCTYPE html>
@@ -60,7 +67,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Factuur ${esc(f.factuurnummer)}</title>
+<title>${docType} ${esc(nummer)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -171,7 +178,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 <body>
 
 <div class="printbar">
-  <span class="printbar-info">Betaalnota ${esc(f.factuurnummer)} — ${esc(f.klant_naam)}</span>
+  <span class="printbar-info">${credit ? 'Creditnota' : 'Betaalnota'} ${esc(nummer)} — ${esc(f.klant_naam)}</span>
   <div class="printbar-btns">
     <button class="btn-p" onclick="window.print()">🖨 Afdrukken / PDF opslaan</button>
     <button class="btn-x" onclick="window.close()">✕</button>
@@ -190,8 +197,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     </div>
     <div class="header-right">
       <div>
-        <div class="doc-type">Factuur</div>
-        <div class="doc-nr">${esc(f.factuurnummer)}</div>
+        <div class="doc-type">${docType}</div>
+        <div class="doc-nr">${esc(nummer)}</div>
       </div>
     </div>
   </div>
@@ -214,14 +221,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       </div>
       <div class="info-card">
         <div class="info-card-label">Factuurgegevens</div>
-        <div class="meta-row"><span class="meta-k">Factuurnummer</span><span class="meta-v">${esc(f.factuurnummer)}</span></div>
+        <div class="meta-row"><span class="meta-k">${credit ? 'Creditnota' : 'Factuurnummer'}</span><span class="meta-v">${esc(nummer)}</span></div>
+        ${creditBij ? `<div class="meta-row"><span class="meta-k">Bij factuur</span><span class="meta-v">${esc(creditBij)}</span></div>` : ''}
+        ${f.status === 'vervallen' ? `<div class="meta-row"><span class="meta-k">Status</span><span class="meta-v laat">Vervallen</span></div>` : ''}
         <div class="meta-row"><span class="meta-k">Factuurdatum</span><span class="meta-v">${formatDatumLang(f.factuurdatum)}</span></div>
         <div class="meta-row"><span class="meta-k">Vervaldatum</span><span class="meta-v${teLaat ? ' laat' : ''}">${formatDatumLang(vervalDatum)}</span></div>
         <div class="meta-row"><span class="meta-k">Betalingstermijn</span><span class="meta-v">${esc(f.betalingstermijn ?? 14)} dagen</span></div>
       </div>
     </div>
 
-    <div class="sec-title">Gefactureerde werkzaamheden</div>
+    <div class="sec-title">${creditBij ? `Creditnota bij factuur ${esc(creditBij)}` : 'Gefactureerde werkzaamheden'}</div>
 
     <table class="items">
       <thead>
@@ -257,7 +266,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       <div class="totals-box">
         <div class="tot-row"><span class="l">${blok.zakelijk ? '<b>Totaal ex. BTW</b>' : 'Subtotaal (ex. BTW)'}</span><span class="v">${formatEuro(totalen.subtotaal)}</span></div>
         <div class="tot-row"><span class="l">BTW ${btwPct}%</span><span class="v">${formatEuro(totalen.btw)}</span></div>
-        <div class="tot-final"><span class="l">Te betalen incl. BTW</span><span class="v">${formatEuro(totalen.inclBtw)}</span></div>
+        <div class="tot-final"><span class="l">${credit ? 'Totaal incl. BTW' : 'Te betalen incl. BTW'}</span><span class="v">${formatEuro(totalen.inclBtw)}</span></div>
       </div>
     </div>
 
@@ -272,11 +281,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       ${tikkieQr ? `<div class="betaal-qr">${tikkieQr}<div class="qr-t">Scan om te betalen met ${linkNaam}</div></div>` : ''}
     </div>` : ''}
 
+    ${credit ? `<div class="betaalbox"><div class="betaal-left"><div class="bl">Creditnota bij factuur ${esc(creditBij ?? '')}</div><div class="iban-sub">U hoeft niets te betalen. Is de factuur al betaald, dan storten wij het bedrag terug.</div></div></div>` : ''}
+
     ${metIban ? `<div class="betaalbox">
       <div class="betaal-left">
         <div class="bl">${tikkieUrl ? 'Of via bankoverschrijving' : 'Betaalgegevens'}</div>
         <div class="iban">IBAN: ${ibanLeesbaar()}</div>
-        <div class="iban-sub">t.n.v. ${BEDRIJF.naam} &nbsp;·&nbsp; Kenmerk: ${esc(f.factuurnummer)}</div>
+        <div class="iban-sub">t.n.v. ${BEDRIJF.naam} &nbsp;·&nbsp; Kenmerk: ${esc(nummer)}</div>
       </div>
       <div class="betaal-right">
         <div class="bl">Te betalen</div>
@@ -289,7 +300,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   <div class="footer">
     <p><strong style="color:var(--navy)">Ozvolt Elektrotechniek</strong> · KVK 99837366 · BTW NL005413208B33 · financien@ozvoltelektro.nl</p>
-    <p>${esc(f.factuurnummer)}</p>
+    <p>${esc(nummer)}</p>
   </div>
 
 </div>

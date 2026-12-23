@@ -1,6 +1,6 @@
 import { haalKlantVelden } from '@/lib/klant-gegevens'
 import { normBtw, normKvk, normPostcode, splitsNaam, type KlantVelden } from '@/lib/klant-zakelijk'
-import { vandaagSleutel } from '@/lib/tijd'
+import { datumSleutel, vandaagSleutel, vervalSleutel } from '@/lib/tijd'
 
 const BASE = 'https://moneybird.com/api/v2'
 
@@ -202,15 +202,13 @@ export async function mbMaakFactuur(params: {
     }
   }))
 
-  const datumStr = new Date(params.factuurdatum).toISOString().slice(0, 10)
-  const vervaldatum = new Date(params.factuurdatum)
-  vervaldatum.setDate(vervaldatum.getDate() + params.betalingstermijn)
-
+  // Kalenderdatum in NL-tijd (lib/tijd.ts): de factuurdatum is de dag van definitief maken
+  const datumStr = datumSleutel(params.factuurdatum as any)
   const payload = {
     sales_invoice: {
       contact_id: params.contactId,
       invoice_date: datumStr,
-      due_date: vervaldatum.toISOString().slice(0, 10),
+      due_date: vervalSleutel(params.factuurdatum as any, Number(params.betalingstermijn) || 0),
       reference: params.factuurNummer,
       prices_are_incl_tax: false,
       notes: params.notities ?? '',
@@ -232,16 +230,83 @@ export async function mbHaalFactuur(mbFactuurId: string) {
   return mbFetch(`/sales_invoices/${mbFactuurId}`)
 }
 
-export async function mbMarkeerBetaald(mbFactuurId: string, bedrag: number, datum?: string) {
-  return mbFetch(`/sales_invoices/${mbFactuurId}/register_payment`, {
+/**
+ * Registreert een betaling op een verkoopfactuur in Moneybird (datum + bedrag).
+ * Huidige API: POST /sales_invoices/{id}/payments; valt terug op het oudere
+ * PATCH /sales_invoices/{id}/register_payment als dat eerste pad niet bestaat.
+ */
+export async function mbMarkeerBetaald(
+  mbFactuurId: string, bedrag: number, datum?: string,
+  extra: { financialAccountId?: string; verrekenMetFactuurId?: string } = {},
+) {
+  const payment: Record<string, string> = {
+    payment_date: datum ?? vandaagSleutel(),
+    price: bedrag.toFixed(2),
+  }
+  // Op een (tussen)rekening, zodat de bankbijschrijving er later tegen afgeletterd kan worden
+  if (extra.financialAccountId) payment.financial_account_id = extra.financialAccountId
+  // Factuur en creditfactuur tegen elkaar wegstrepen (geen geldbetaling)
+  if (extra.verrekenMetFactuurId) {
+    payment.manual_payment_action = 'invoices_settlement'
+    payment.invoice_id = extra.verrekenMetFactuurId
+  }
+  try {
+    return await mbFetch(`/sales_invoices/${mbFactuurId}/payments`, { method: 'POST', body: JSON.stringify({ payment }) })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    if (!/ 404| 405|niet gevonden/.test(msg)) throw err
+    return mbFetch(`/sales_invoices/${mbFactuurId}/register_payment`, { method: 'PATCH', body: JSON.stringify({ payment }) })
+  }
+}
+
+/**
+ * Zoekt een verkoopfactuur in Moneybird op reference (= het CRM-factuurnummer), ook concepten.
+ * Exacte vergelijking aan onze kant; gezocht wordt in het jaar van de factuurdatum en het lopende jaar.
+ * Zo maakt een tweede sync nooit een tweede Moneybird-factuur.
+ */
+export async function mbZoekFactuurOpReferentie(referentie: string, factuurdatum?: string | Date | null): Promise<any | null> {
+  const ref = String(referentie ?? '').trim()
+  if (!ref) return null
+  const jaren = new Set<number>([new Date().getFullYear()])
+  if (factuurdatum) {
+    const j = new Date(factuurdatum).getFullYear()
+    if (Number.isFinite(j)) { jaren.add(j); jaren.add(j + 1) }
+  }
+  for (const jaar of Array.from(jaren).sort()) {
+    const lijst = await mbLijst<any>(`/sales_invoices?filter=state:all,period:${jaar}0101..${jaar}1231`, 10)
+    const hit = lijst.filter(f => String(f?.reference ?? '').trim() === ref)
+    if (hit.length > 0) {
+      // Meerdere (oude dubbele): de niet-concept met het laagste id, anders de eerste
+      hit.sort((a, b) => Number(a.state === 'draft') - Number(b.state === 'draft') || String(a.id).localeCompare(String(b.id)))
+      return hit[0]
+    }
+  }
+  return null
+}
+
+/** Zet de reference (CRM-nummer) en eventueel de notities op een (concept)factuur in Moneybird. */
+export async function mbZetReferentie(mbFactuurId: string, referentie: string, notities?: string | null) {
+  return mbFetch(`/sales_invoices/${mbFactuurId}`, {
     method: 'PATCH',
-    body: JSON.stringify({
-      payment: {
-        payment_date: datum ?? vandaagSleutel(),
-        price: bedrag.toFixed(2),
-      },
-    }),
+    body: JSON.stringify({ sales_invoice: { reference: referentie, ...(notities != null ? { notes: notities } : {}) } }),
   })
+}
+
+/**
+ * Creditfactuur van een bestaande Moneybird-factuur (gekoppeld aan het origineel).
+ * Geeft de nieuwe (concept)creditfactuur terug, of null als Moneybird dit niet ondersteunt.
+ */
+export async function mbDupliceerAlsCreditfactuur(mbFactuurId: string): Promise<any | null> {
+  for (const method of ['PATCH', 'POST']) {
+    try {
+      const r = await mbFetch(`/sales_invoices/${mbFactuurId}/duplicate_creditinvoice`, { method })
+      if (r?.id) return r
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      if (!/ 404| 405|niet gevonden/.test(msg)) throw err
+    }
+  }
+  return null
 }
 
 // Maakt concept-factuur in Moneybird en geeft de publieke betaallink terug

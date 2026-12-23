@@ -28,6 +28,8 @@ import {
 } from '@/lib/project-dossier'
 import { STAP_VOOR_STATUS, type ProjectStatus } from '@/lib/projectstatus'
 import { formatDagMaand } from '@/lib/tijd'
+import { EindfactuurVersturen, type EindfactuurInfo } from '@/app/facturen/[id]/DefinitiefKnoppen'
+import { eindfactuurVersturenGeblokkeerd, factuurLabel, leesBetaaltermijnen } from '@/lib/facturen'
 
 export const metadata: Metadata = { title: 'Project' }
 
@@ -40,7 +42,7 @@ const STATUS_LABELS: Record<string, string> = {
 const offerteNr = (n: number) => `OZVT-${String(n).padStart(4, '0')}`
 const datumKort = (d: string | Date) => formatDagMaand(d)
 const regelsVan = (v: unknown): any[] => (Array.isArray(v) ? v : [])
-const soortFactuur = (f: any) => (f.soort === 'voorschot' ? 'Voorschot 50%' : f.soort === 'eind' ? 'Eindfactuur' : 'Factuur')
+const soortFactuur = (f: any) => (f.soort === 'voorschot' ? 'Voorschot 50%' : f.soort === 'eind' ? 'Eindfactuur' : f.soort === 'credit' ? 'Creditnota' : 'Factuur')
 
 export default async function KlusDetailPage({
   params,
@@ -112,6 +114,21 @@ export default async function KlusDetailPage({
 
   // ── Stappen ──
   const voorschot = facturen.find(f => f.soort === 'voorschot')
+  // 50/50 (keuze b): de eindfactuur blijft concept tot oplevering; hier de knop "Eindfactuur versturen"
+  const eindConcept = facturen.find(f => f.soort === 'eind' && f.status === 'concept')
+  let eindfactuur: EindfactuurInfo | null = null
+  if (eindConcept) {
+    const vs = facturen.find(f => f.id === eindConcept.gekoppelde_factuur_id) ?? null
+    const klantEmail = (await sql`SELECT email FROM klanten WHERE id = ${eindConcept.klant_id}`.catch(leeg))[0]?.email
+    eindfactuur = {
+      eindId: eindConcept.id,
+      label: factuurLabel(eindConcept),
+      concept: true,
+      blokkade: eindfactuurVersturenGeblokkeerd(eindConcept, vs),
+      termijnDagen: (await leesBetaaltermijnen()).eind,
+      heeftEmail: !!klantEmail,
+    }
+  }
   const akkoordKlaar = !!getekend && (!getekend.betaling_50_50 || voorschot?.status === 'betaald' || !!voorschot?.tikkie_betaald_op)
   const inkoop = inkoopRows[0] as { totaal: number; klaar: number } | undefined
   const rapportGetekend = (rapporten as any[]).find(r => r.getekend_op)
@@ -164,7 +181,7 @@ export default async function KlusDetailPage({
     if (o.sent_at) tijdlijn.push({ op: new Date(o.sent_at).toISOString(), tekst: `Offerte ${offerteNr(o.offertenummer)} verstuurd` })
     if (o.accepted_at) tijdlijn.push({ op: new Date(o.accepted_at).toISOString(), tekst: `Offerte ${offerteNr(o.offertenummer)} getekend` })
   }
-  for (const f of facturen) tijdlijn.push({ op: new Date(f.factuurdatum).toISOString(), tekst: `${soortFactuur(f)} ${f.factuurnummer} gemaakt` })
+  for (const f of facturen) tijdlijn.push({ op: new Date(f.factuurdatum).toISOString(), tekst: `${soortFactuur(f)} ${f.factuurnummer ?? '(concept)'} gemaakt` })
   for (const [k, op] of Object.entries(dossier.stappen)) {
     const s = STAPPEN.find(x => x.sleutel === k)
     if (s && op) tijdlijn.push({ op: String(op), tekst: `${s.label} afgevinkt` })
@@ -360,12 +377,18 @@ export default async function KlusDetailPage({
                   <Link key={f.id} href={`/facturen/${f.id}`} className="zk-link">
                     <span>
                       <strong>{soortFactuur(f)}</strong>
-                      <span style={{ display: 'block', fontSize: '.74rem', color: 'var(--text-soft)' }}>{f.factuurnummer} · {formatEuro(berekenTotalen(regelsVan(f.regels), 0, Number(f.btw_pct ?? 21)).inclBtw)}</span>
+                      <span style={{ display: 'block', fontSize: '.74rem', color: 'var(--text-soft)' }}>{f.factuurnummer ?? 'Concept'} · {formatEuro(berekenTotalen(regelsVan(f.regels), 0, Number(f.btw_pct ?? 21)).inclBtw)}</span>
                     </span>
                     <StatusBadge status={f.status} />
                   </Link>
                 ))}
               </>
+            )}
+
+            {eindfactuur && (
+              <div style={{ marginTop: 10 }}>
+                <EindfactuurVersturen info={eindfactuur} />
+              </div>
             )}
 
             <div className="zk-knoppen" style={{ marginTop: 10 }}>

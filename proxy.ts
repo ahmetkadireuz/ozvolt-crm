@@ -22,6 +22,7 @@ const PUBLIC_PATHS = [
   '/api/klant/login',
   '/klant/geen-toegang',
   '/api/moneybird/webhook', // Moneybird betaal-status webhook (geen sessie)
+  '/api/cron',              // Vercel Cron (geen sessie); de routes controleren zelf CRON_SECRET (zonder secret: 401)
   '/api/bot',               // Alleen-lezen bot-API; de route controleert zelf de BOT_API_KEY
   '/api/csp-report',        // CSP-overtredingsmeldingen van de browser (geen sessie; rate-limited)
   '/api/bestanden',         // Geüploade bestanden; de route controleert zelf sessie, klantsessie of ondertekende link

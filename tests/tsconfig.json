@@ -1,0 +1,13 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "..",
+    "paths": {
+      "@/lib/db": ["tests/mocks/db.ts"],
+      "@/lib/session": ["tests/mocks/session.ts"],
+      "@/lib/mail": ["tests/mocks/mail.ts"],
+      "@/*": ["./*"]
+    }
+  },
+  "include": ["**/*.ts"]
+}

@@ -3,6 +3,7 @@ import { ensureFactuurKolommen } from '@/lib/facturen'
 import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
 import { ensureDossierTabellen, OPLEVER_PUNTEN, RAPPORT_GETEKEND, projectSoort } from '@/lib/project-dossier'
 import { leesInstelling, zetInstelling } from '@/lib/instellingen'
+import { meld } from '@/lib/melding'
 
 /* ============================================================
    Projectstatus loopt mee met wat er in het project gebeurt.
@@ -118,9 +119,41 @@ export async function werkProjectstatusBij(klusId: number | null): Promise<Statu
       WHERE id = ${r.id} AND status = ${r.status}
       RETURNING id
     `
-    if (upd[0]) wijzigingen.push({ id: r.id, van: r.status, naar: doel })
+    if (upd[0]) {
+      wijzigingen.push({ id: r.id, van: r.status, naar: doel })
+      if (doel === 'afgerond') await meldEindfactuurKlaar(r.id)
+    }
   }
   return wijzigingen
+}
+
+/**
+ * 50/50 (keuze b): bij oplevering staat de eindfactuur nog als concept klaar. Niet automatisch
+ * versturen, alleen een melding "Eindfactuur klaar om te versturen" (één keer per eindfactuur).
+ * Faalt nooit naar buiten.
+ */
+export async function meldEindfactuurKlaar(klusId: number): Promise<void> {
+  try {
+    const eind = (await sql`
+      SELECT f.id FROM facturen f JOIN klanten k ON k.id = f.klant_id
+      WHERE f.klus_id = ${klusId} AND f.soort = 'eind' AND f.status = 'concept' AND NOT COALESCE(f.is_demo, FALSE)
+        AND NOT COALESCE(k.is_demo, FALSE)
+      ORDER BY f.id DESC LIMIT 1
+    `)[0]
+    if (!eind) return
+    const link = `/facturen/${eind.id}`
+    const al = await sql`SELECT 1 FROM admin_notifications WHERE type = 'eindfactuur_klaar' AND link = ${link} LIMIT 1`
+    if (al[0]) return
+    await meld({
+      type: 'eindfactuur_klaar',
+      titel: 'Eindfactuur klaar om te versturen',
+      bericht: 'Het project is opgeleverd. Controleer de eindfactuur en klik op "Eindfactuur versturen".',
+      link,
+      push: false,
+    })
+  } catch (err) {
+    console.error('[projectstatus] melding eindfactuur', klusId, err)
+  }
 }
 
 /** Zoals werkProjectstatusBij voor één project, maar gooit nooit (logt alleen). */

@@ -8,7 +8,7 @@ import FacturenTable from './FacturenTable'
 import Icon from '@/components/Icon'
 import { formatEuro } from '@/lib/utils'
 import { factuurCijfers } from '@/lib/factuur-cijfers'
-import { hoogsteFactuurnummers, verwijderenGeblokkeerd } from '@/lib/facturen'
+import { verwijderenGeblokkeerd } from '@/lib/facturen'
 
 export const metadata: Metadata = { title: 'Facturen' }
 
@@ -18,11 +18,12 @@ const STATUS_TABS = [
   { key: 'verstuurd', label: 'Verstuurd' },
   { key: 'te_laat', label: 'Te laat' },
   { key: 'betaald', label: 'Betaald' },
+  { key: 'vervallen', label: 'Vervallen' },
 ]
 
 export default async function FacturenPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { status = 'alles' } = await searchParams
-  const validStatuses = ['concept','verstuurd','betaald','te_laat']
+  const validStatuses = ['concept','verstuurd','betaald','te_laat','vervallen']
   const filter = validStatuses.includes(status) ? status : null
 
   const facturen = filter
@@ -35,7 +36,7 @@ export default async function FacturenPage({ searchParams }: { searchParams: Pro
 
   // Tegels: altijd over alle facturen, los van het filter. Zelfde definitie als Cijfers en
   // Boekhouding (lib/factuur-cijfers.ts): demo-facturen tellen niet mee.
-  const [fc, hoogste] = await Promise.all([factuurCijfers(), hoogsteFactuurnummers()])
+  const fc = await factuurCijfers()
   const tegels = [
     { label: `Openstaand (${fc.open.aantal})`, waarde: formatEuro(fc.open.bedrag), href: '/facturen?status=verstuurd', rood: false },
     { label: `Te laat (${fc.teLaat.aantal})`, waarde: formatEuro(fc.teLaat.bedrag), href: '/facturen?status=te_laat', rood: fc.teLaat.aantal > 0 },
@@ -76,8 +77,8 @@ export default async function FacturenPage({ searchParams }: { searchParams: Pro
       </div>
 
       <FacturenTable facturen={JSON.parse(JSON.stringify(
-        // Verwijderknop alleen bij een nooit verstuurd concept met het laatste nummer (server dwingt het ook af)
-        (facturen as any[]).map(f => ({ ...f, verwijderbaar: !verwijderenGeblokkeerd(f, hoogste) }))
+        // Verwijderknop alleen bij een nooit verstuurd concept zonder nummer (server dwingt het ook af)
+        (facturen as any[]).map(f => ({ ...f, verwijderbaar: !verwijderenGeblokkeerd(f) }))
       ))} />
     </div>
   )

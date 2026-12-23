@@ -5,6 +5,7 @@ import { ensureFactuurKolommen } from '@/lib/facturen'
 import { factuurBedragCenten } from '@/lib/tikkie'
 import { meld } from '@/lib/melding'
 import { meldFactuurBetaald } from '@/lib/betaal-melding'
+import { naBetaling } from '@/lib/factuur-definitief'
 import {
   raboAan, raboOmgeving, maakRaboOrder, haalRaboOrder, handtekeningKlopt,
   type RaboOrderResultaat,
@@ -21,7 +22,7 @@ import {
    - Factuur pas op betaald bij COMPLETED + betaald bedrag = bedrag van
      de poging = huidig factuurbedrag. Anders een melding voor de beheerder.
    - Verwerking idempotent in één SQL-statement (= één transactie).
-   - Er wordt GEEN betaling in Moneybird geregistreerd (gaat via de bankkoppeling).
+   - Na "betaald" gaat de betaling ook naar Moneybird (naBetaling → betaling registreren).
    ============================================================ */
 
 export const SITE = (process.env.SITE_URL ?? 'https://portaal.ozvoltelektro.nl').replace(/\/$/, '')
@@ -83,7 +84,9 @@ const oudeStijl5050 = (f: any) => !!f?.betaling_50_50 && (f?.soort ?? 'normaal')
 /** Waarom deze factuur (nu) niet online te betalen is, of null */
 export function nietTeBetalen(f: any): string | null {
   if (!f) return 'Factuur niet gevonden'
-  if (f.status === 'concept') return 'Deze factuur is nog niet verstuurd'
+  if (f.status === 'concept' || !f.factuurnummer) return 'Deze factuur is nog niet verstuurd'
+  if (f.status === 'vervallen') return 'Deze factuur is vervallen'
+  if (f.soort === 'credit') return 'Dit is een creditnota; er hoeft niets betaald te worden'
   if (f.status === 'betaald') return 'Deze factuur is al betaald'
   if (oudeStijl5050(f)) return 'Deze factuur kan alleen per overschrijving betaald worden'
   if (factuurBedragCenten(f) <= 0) return 'Er hoeft niets betaald te worden'
@@ -265,6 +268,7 @@ export async function verwerkUitkomst(p: {
         SELECT (SELECT COUNT(*)::int FROM p) AS poging, (SELECT factuurnummer FROM f LIMIT 1) AS factuurnummer
       `
       if (r[0]?.factuurnummer) {
+        await naBetaling(Number(poging.factuur_id), 'rabo')
         await meldFactuurBetaald(Number(poging.factuur_id), 'iDEAL | Wero', {
           titel: 'Factuur betaald via iDEAL | Wero',
           bericht: `Factuur ${r[0].factuurnummer} is betaald via Rabo Smart Pay (${euro(Number(poging.bedrag_centen))}) en bijgewerkt in het CRM.`,
