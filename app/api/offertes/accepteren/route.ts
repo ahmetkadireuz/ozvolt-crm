@@ -5,13 +5,25 @@ import { meld } from '@/lib/melding'
 import { sendMail, offerteBevestigingMailHtml } from '@/lib/mail'
 import { werkProjectstatusBijVoorOfferte } from '@/lib/projectstatus'
 import { offerteBetaling } from '@/lib/offerte-betalen'
+import { leesJson, tekst, email as valideerEmail, validatieAntwoord } from '@/lib/validatie'
+
+// accept_token is 32 (of bij demo 24) willekeurige bytes als hex: alleen dat formaat opzoeken
+const TOKEN_RE = /^[a-f0-9]{32,128}$/i
 
 export async function POST(req: NextRequest) {
-  const body = await req.json()
-  const { token, naam, email } = body
-
-  if (!token || !naam) {
-    return NextResponse.json({ error: 'Token en naam zijn verplicht' }, { status: 400 })
+  const gelezen = await leesJson(req, { maxBytes: 10_000 })
+  if (!gelezen.ok) return gelezen.antwoord
+  const token = gelezen.data.token
+  if (typeof token !== 'string' || !TOKEN_RE.test(token)) {
+    return NextResponse.json({ error: 'Offerte niet gevonden' }, { status: 404 })
+  }
+  let naam: string
+  let email: string | null
+  try {
+    naam = tekst(gelezen.data.naam, { veld: 'Naam', max: 160, verplicht: true })
+    email = valideerEmail(gelezen.data.email, { veld: 'E-mailadres' }) || null
+  } catch (err) {
+    return validatieAntwoord(err)
   }
 
   const rows = await sql`
@@ -32,14 +44,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Deze offerte kan niet (meer) worden geaccepteerd — neem contact op met Ozvolt' }, { status: 409 })
   }
 
-  const ip = req.headers.get('x-forwarded-for') ?? req.headers.get('x-real-ip') ?? ''
+  const ip = (req.headers.get('x-forwarded-for') ?? req.headers.get('x-real-ip') ?? '').slice(0, 200)
 
   const getekend = await sql`
     UPDATE offertes SET
       status = 'geaccepteerd',
       accepted_at = NOW(),
       accepted_name = ${naam},
-      accepted_email = ${email ?? null},
+      accepted_email = ${email},
       accepted_ip = ${ip},
       bijgewerkt_op = NOW()
     WHERE accept_token = ${token} AND status = 'gestuurd' AND accepted_at IS NULL
@@ -104,9 +116,12 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get('token')
   if (!token) return NextResponse.json({ error: 'Geen token' }, { status: 400 })
+  if (!TOKEN_RE.test(token)) return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
 
+  // Alleen de velden die hieronder worden teruggegeven (geen o.*: interne velden blijven op de server)
   const rows = await sql`
-    SELECT o.*, k.naam AS klant_naam, k.email AS klant_email
+    SELECT o.id, o.offertenummer, o.status, o.datum, o.accepted_at, o.accepted_name,
+           k.naam AS klant_naam, k.email AS klant_email
     FROM offertes o JOIN klanten k ON k.id = o.klant_id
     WHERE o.accept_token = ${token}
   `

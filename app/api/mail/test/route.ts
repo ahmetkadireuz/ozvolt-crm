@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server'
-import { requireSession } from '@/lib/session'
+import { vereisEigenaar } from '@/lib/autorisatie'
 import nodemailer from 'nodemailer'
 
 export async function GET() {
-  if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
+  // SMTP-instellingen zijn beheer: alleen de eigenaar (meekijk ziet geen instellingen/secrets)
+  const a = await vereisEigenaar()
+  if ('fout' in a) return a.fout
 
   const config = {
     host: process.env.SMTP_HOST,
@@ -30,10 +32,18 @@ export async function GET() {
     await transporter.verify()
     return NextResponse.json({ ok: true, message: 'SMTP verbinding geslaagd ✅', config })
   } catch (err: any) {
+    // Geen ruwe servermelding in het antwoord (kan hostnamen/serverantwoorden bevatten); wel de foutcode
+    console.error('[mail test]', err?.code ?? '', err?.message ?? err)
+    const code = typeof err?.code === 'string' ? err.code : null
+    const error = code === 'EAUTH'
+      ? 'Inloggen op de mailserver mislukt — controleer SMTP_USER en SMTP_PASS'
+      : code && /^(ECONNECTION|ETIMEDOUT|ESOCKET|EDNS|ECONNREFUSED)$/.test(code)
+        ? 'Geen verbinding met de mailserver — controleer SMTP_HOST/SMTP_PORT'
+        : 'SMTP-verbinding mislukt'
     return NextResponse.json({
       ok: false,
-      error: err?.message ?? String(err),
-      code: err?.code,
+      error,
+      code,
       config,
     })
   }

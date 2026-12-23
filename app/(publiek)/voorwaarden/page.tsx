@@ -82,7 +82,7 @@ export default function VoorwaardenPagina() {
 
       <h2 id="herroeping">10. Herroepingsrecht (alleen consumenten)</h2>
       <ul>
-        <li>Sluit u als consument een overeenkomst op afstand of buiten onze bedrijfsruimte (bijvoorbeeld online of bij u thuis), dan mag u die binnen <strong>14 dagen</strong> zonder opgave van reden ontbinden. Meld dat per e-mail of via het <a href="https://www.rijksoverheid.nl/documenten/formulieren/2014/06/13/modelformulier-voor-herroeping" target="_blank" rel="noreferrer">modelformulier voor herroeping</a>.</li>
+        <li>Sluit u als consument een overeenkomst op afstand of buiten onze bedrijfsruimte (bijvoorbeeld online of bij u thuis), dan mag u die binnen <strong>14 dagen</strong> zonder opgave van reden ontbinden. Meld dat per e-mail of via het <a href="https://www.rijksoverheid.nl/documenten/formulieren/2014/06/13/modelformulier-voor-herroeping" target="_blank" rel="noopener noreferrer">modelformulier voor herroeping</a>.</li>
         <li>Wilt u dat wij binnen de bedenktijd al beginnen, dan vragen wij u dat uitdrukkelijk te bevestigen. Herroept u daarna toch, dan betaalt u naar verhouding voor het werk dat al is uitgevoerd. Is het werk binnen de bedenktijd volledig uitgevoerd met uw uitdrukkelijke toestemming, dan vervalt het herroepingsrecht.</li>
         <li>Het herroepingsrecht geldt niet voor materialen die volgens uw specificaties zijn gemaakt of besteld (maatwerk), voor dringende reparaties waarvoor u ons zelf heeft gevraagd te komen, en voor materialen die na levering onlosmakelijk met andere zaken zijn vermengd of in de installatie zijn verwerkt.</li>
         <li>Terugbetaling na herroeping gaat volgens ons <a href="/terugbetaling">terugbetalingsbeleid</a>, uiterlijk binnen 14 dagen.</li>

@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react'
 import Icon from '@/components/Icon'
 
-type Soort = 'betaling' | 'offerte_geaccepteerd' | 'betaalprobleem' | 'offerte_geopend'
+type Soort = 'betaling' | 'offerte_geaccepteerd' | 'betaalprobleem' | 'offerte_geopend' | 'beveiliging'
 const SOORTEN: { soort: Soort; label: string; uitleg: string }[] = [
   { soort: 'betaling', label: 'Betalingen', uitleg: 'Een klant heeft een factuur betaald (iDEAL | Wero, overschrijving of Tikkie)' },
   { soort: 'offerte_geaccepteerd', label: 'Offertes geaccepteerd', uitleg: 'Een klant heeft een offerte getekend' },
   { soort: 'betaalprobleem', label: 'Betaalproblemen', uitleg: 'Een betaling wijkt af of kon niet worden gestart' },
   { soort: 'offerte_geopend', label: 'Offerte geopend', uitleg: 'Een klant opent een verstuurde offerte voor het eerst' },
+  { soort: 'beveiliging', label: 'Beveiliging', uitleg: 'Iemand logt in vanaf een nieuw apparaat, of er zijn veel mislukte inlogpogingen' },
 ]
 
 type Stand = 'laden' | 'niet-ondersteund' | 'beginscherm' | 'uit' | 'aan' | 'geblokkeerd' | 'bezig'

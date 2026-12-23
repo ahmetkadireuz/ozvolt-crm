@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
-import { requireSession } from '@/lib/session'
+import { vereisSchrijven } from '@/lib/autorisatie'
+import { parseId } from '@/lib/validatie'
+import { uploadTeGroot } from '@/lib/upload-controle'
 import { zorgVoorDossier } from '@/lib/project-dossier'
 import { bestandIdUitUrl, bewaarBestand, FOTO_TYPES_MET_HEIC, haalBestand, verwijderBestand } from '@/lib/bestanden'
 
@@ -10,11 +12,15 @@ const MAX_BYTES = 15 * 1024 * 1024
    opgeslagen en alleen via /api/bestanden/<id> aan ingelogde CRM-gebruikers geserveerd —
    nooit aan de klant, ook niet met een klantsessie. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
-  const klusId = parseInt((await params).id)
-  if (!Number.isFinite(klusId)) return NextResponse.json({ error: 'Ongeldig id' }, { status: 400 })
+  const a = await vereisSchrijven()
+  if ('fout' in a) return a.fout
+  const klusId = parseId((await params).id)
+  if (!klusId) return NextResponse.json({ error: 'Ongeldig id' }, { status: 400 })
+  const teGroot = uploadTeGroot(req, MAX_BYTES)
+  if (teGroot) return teGroot
 
-  const form = await req.formData()
+  const form = await req.formData().catch(() => null)
+  if (!form) return NextResponse.json({ error: 'Ongeldig formulier' }, { status: 400 })
   const file = form.get('file') as File | null
   if (!file) return NextResponse.json({ error: 'Geen bestand' }, { status: 400 })
   const titel = String(form.get('titel') ?? '').trim().slice(0, 80) || 'Foto'
@@ -35,10 +41,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
 /* DELETE ?url=… : foto uit het dossier halen (en uit de opslag) */
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
-  const klusId = parseInt((await params).id)
-  const url = req.nextUrl.searchParams.get('url') ?? ''
-  if (!Number.isFinite(klusId) || !url) return NextResponse.json({ error: 'Ongeldige invoer' }, { status: 400 })
+  const a = await vereisSchrijven()
+  if ('fout' in a) return a.fout
+  const klusId = parseId((await params).id)
+  const url = (req.nextUrl.searchParams.get('url') ?? '').slice(0, 500)
+  if (!klusId || !url) return NextResponse.json({ error: 'Ongeldige invoer' }, { status: 400 })
   const rows = await sql`
     UPDATE project_dossier
     SET fotos = COALESCE((SELECT jsonb_agg(f) FROM jsonb_array_elements(fotos) f WHERE f->>'url' <> ${url}), '[]'::jsonb),

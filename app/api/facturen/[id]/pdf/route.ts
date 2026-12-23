@@ -3,6 +3,7 @@ import { sql } from '@/lib/db'
 import { berekenTotalen, formatEuro } from '@/lib/utils'
 import { requireSession } from '@/lib/session'
 import { getKlantSessie } from '@/lib/klant-sessie'
+import { parseId } from '@/lib/validatie'
 import { BEDRIJF, betaalQrSvg, ibanAanwezig, ibanLeesbaar, linkQrSvg } from '@/lib/betalen'
 import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovider'
 import { haalKlantBlok } from '@/lib/klant-gegevens'
@@ -11,7 +12,8 @@ import { formatDatumLang } from '@/lib/tijd'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const factuurId = parseInt(id)
+  const factuurId = parseId(id)
+  if (!factuurId) return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
 
   // Admin mag alles; een klant alleen eigen, verstuurde facturen
   const isAdmin = !!(await requireSession())
@@ -27,7 +29,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     WHERE f.id = ${factuurId}
   `
   const f = rows[0]
-  if (!f || (!isAdmin && (f.klant_id !== klantId || f.status === 'concept' || f.status === 'vervallen'))) {
+  if (!f || (!isAdmin && (Number(f.klant_id) !== Number(klantId) || f.status === 'concept' || f.status === 'vervallen' || !f.factuurnummer))) {
     return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
   }
   // Concept heeft nog geen nummer; creditnota: "Creditnota bij factuur F26xxx"

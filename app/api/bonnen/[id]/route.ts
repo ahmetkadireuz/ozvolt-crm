@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { analyseerDocument } from '@/lib/bonnen/ai'
 import { bewaarAnalyse, haalAnalyses, haalDocument, haalGrootboeken, wijzigCategorieen, zetStatus, type DocSoort } from '@/lib/bonnen/data'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 // AI-analyse van een pdf kan even duren
 export const maxDuration = 60
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           await bewaarAnalyse(id, soort, 'geanalyseerd', analyse, null)
           return NextResponse.json({ ok: true, analyse })
         } catch (err) {
-          const fout = err instanceof Error ? err.message : String(err)
+          const fout = eigenFoutmelding(err, 'AI-analyse mislukt', '[bonnen analyse]')
           await bewaarAnalyse(id, soort, 'fout', null, fout)
           return NextResponse.json({ error: fout }, { status: 502 })
         }
@@ -65,7 +66,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: 'Onbekende actie' }, { status: 400 })
     }
   } catch (err) {
-    console.error('[bonnen]', err)
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Onbekende fout' }, { status: 500 })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Er ging iets mis', '[bonnen]') }, { status: 500 })
   }
 }

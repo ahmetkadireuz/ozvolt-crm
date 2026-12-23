@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
+import { leesJson, tekst, getal, parseId, MAX_OMSCHRIJVING } from '@/lib/validatie'
+import { valideer } from '@/lib/invoer'
 
 const VALID_STATUS = ['voorgesteld', 'geaccepteerd', 'geweigerd']
 
@@ -22,9 +24,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const klusId = parseInt(id)
   if (isNaN(klusId)) return NextResponse.json({ error: 'Ongeldig ID' }, { status: 400 })
 
-  const body = await req.json()
-  const omschrijving = String(body.omschrijving ?? '').trim()
-  const bedrag = Number(body.bedrag)
+  const gelezen = await leesJson(req)
+  if (!gelezen.ok) return gelezen.antwoord
+  const body = gelezen.data
+  const v = valideer(() => ({
+    omschrijving: tekst(body.omschrijving, { veld: 'Omschrijving', max: MAX_OMSCHRIJVING }),
+    bedrag: getal(body.bedrag, { veld: 'Bedrag', max: 10_000_000 }),
+  }))
+  if (!v.ok) return v.antwoord
+  const omschrijving = v.data.omschrijving
+  const bedrag = Number(v.data.bedrag)
   if (!omschrijving || !bedrag || bedrag <= 0) {
     return NextResponse.json({ error: 'Vul omschrijving en bedrag in' }, { status: 400 })
   }
@@ -44,18 +53,22 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const klusId = parseInt(id)
   if (isNaN(klusId)) return NextResponse.json({ error: 'Ongeldig ID' }, { status: 400 })
 
-  const body = await req.json()
-  const meerwerkId = parseInt(body.meerwerk_id)
-  if (isNaN(meerwerkId) || !VALID_STATUS.includes(body.status)) {
+  const gelezen = await leesJson(req)
+  if (!gelezen.ok) return gelezen.antwoord
+  const body = gelezen.data as Record<string, any>
+  const meerwerkId = parseId(body.meerwerk_id)
+  if (!meerwerkId || !VALID_STATUS.includes(body.status)) {
     return NextResponse.json({ error: 'Ongeldige aanvraag' }, { status: 400 })
   }
+  const v = valideer(() => tekst(body.accepted_name, { veld: 'Naam', max: 200 }))
+  if (!v.ok) return v.antwoord
 
   await ensureProjectbeheerTables()
   await sql`
     UPDATE project_meerwerk
     SET status = ${body.status},
         accepted_at = CASE WHEN ${body.status} = 'geaccepteerd' THEN NOW() ELSE NULL END,
-        accepted_name = CASE WHEN ${body.status} = 'geaccepteerd' THEN ${body.accepted_name || 'Ozvolt (handmatig)'} ELSE NULL END
+        accepted_name = CASE WHEN ${body.status} = 'geaccepteerd' THEN ${v.data || 'Ozvolt (handmatig)'} ELSE NULL END
     WHERE id = ${meerwerkId} AND klus_id = ${klusId}
   `
   return NextResponse.json({ ok: true })

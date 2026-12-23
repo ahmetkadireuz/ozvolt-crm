@@ -5,18 +5,25 @@ import { meld } from '@/lib/melding'
 import { sendMail, offerteBevestigingMailHtml } from '@/lib/mail'
 import { werkProjectstatusBijVoorOfferte } from '@/lib/projectstatus'
 import { getKlantSessie } from '@/lib/klant-sessie'
+import { leesJson, parseId, tekst, validatieAntwoord } from '@/lib/validatie'
+import { escapeHtml } from '@/lib/tekst'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const klantId = await getKlantSessie()
   if (!klantId) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
 
   const { id } = await params
-  const offerteId = parseInt(id)
+  const offerteId = parseId(id)
   if (!offerteId) return NextResponse.json({ error: 'Ongeldig ID' }, { status: 400 })
 
-  const body = await req.json().catch(() => ({}))
-  const naam = String(body?.naam ?? '').trim()
-  if (!naam) return NextResponse.json({ error: 'Naam is verplicht' }, { status: 400 })
+  const gelezen = await leesJson(req, { maxBytes: 10_000 })
+  if (!gelezen.ok) return gelezen.antwoord
+  let naam: string
+  try {
+    naam = tekst(gelezen.data.naam, { veld: 'Naam', max: 160, verplicht: true })
+  } catch (err) {
+    return validatieAntwoord(err)
+  }
 
   // Offerte ophalen — alleen van eigen klant en alleen als verstuurd (geen concept)
   const rows = await sql`
@@ -37,7 +44,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'Deze offerte kan niet (meer) worden geaccepteerd — neem contact op met Ozvolt' }, { status: 409 })
   }
 
-  const ip = req.headers.get('x-forwarded-for') ?? req.headers.get('x-real-ip') ?? ''
+  const ip = (req.headers.get('x-forwarded-for') ?? req.headers.get('x-real-ip') ?? '').slice(0, 200)
 
   const getekend = await sql`
     UPDATE offertes SET
@@ -47,7 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       accepted_email = ${offerte.klant_email ?? null},
       accepted_ip = ${ip},
       bijgewerkt_op = NOW()
-    WHERE id = ${offerteId} AND status = 'gestuurd' AND accepted_at IS NULL
+    WHERE id = ${offerteId} AND klant_id = ${klantId} AND status = 'gestuurd' AND accepted_at IS NULL
     RETURNING id
   `
   if (!getekend[0]) {
@@ -116,16 +123,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 function klantBevestigingHtml(params: { klantNaam: string; offerteNr: string; totaal: string; portaalUrl: string }) {
   return `
   <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0d1b3e;">
-    <h2 style="margin:0 0 12px;font-size:20px;color:#0d1b3e;">Bedankt, ${params.klantNaam}!</h2>
+    <h2 style="margin:0 0 12px;font-size:20px;color:#0d1b3e;">Bedankt, ${escapeHtml(params.klantNaam)}!</h2>
     <p style="font-size:14px;line-height:1.6;color:#475569;margin:0 0 18px;">
-      Wij hebben uw akkoord op offerte <strong>${params.offerteNr}</strong> in goede orde ontvangen.
-      De totale waarde bedraagt <strong>${params.totaal}</strong> incl. BTW.
+      Wij hebben uw akkoord op offerte <strong>${escapeHtml(params.offerteNr)}</strong> in goede orde ontvangen.
+      De totale waarde bedraagt <strong>${escapeHtml(params.totaal)}</strong> incl. BTW.
     </p>
     <p style="font-size:14px;line-height:1.6;color:#475569;margin:0 0 18px;">
       Wij nemen op korte termijn contact met u op om de werkzaamheden in te plannen.
       U kunt het overzicht van uw projecten, offertes en facturen altijd terugzien in uw klantportaal.
     </p>
-    <a href="${params.portaalUrl}" style="display:inline-block;background:#0d1b3e;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;font-size:14px;">Open klantportaal</a>
+    <a href="${escapeHtml(params.portaalUrl)}" style="display:inline-block;background:#0d1b3e;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;font-size:14px;">Open klantportaal</a>
     <p style="margin-top:32px;font-size:12px;color:#94a3b8;">
       Met vriendelijke groet,<br>
       Ozvolt Elektrotechniek

@@ -54,7 +54,9 @@ function PrijsInvullen() {
   )
 }
 
-export default function ProductenClient({ producten, eigenaar }: { producten: Product[]; eigenaar: boolean }) {
+export default function ProductenClient({ producten, eigenaar, alleenLezen = false }: { producten: Product[]; eigenaar: boolean; alleenLezen?: boolean }) {
+  // eigenaar = inkoop/marge zien; magBewerken = ook wijzigen (meekijk ziet marges, maar wijzigt niets)
+  const magBewerken = eigenaar && !alleenLezen
   const [lijst, setLijst] = useState<Product[]>(producten)
   const [categorie, setCategorie] = useState<string>('alle')
   const [zoek, setZoek] = useState('')
@@ -277,7 +279,7 @@ export default function ProductenClient({ producten, eigenaar }: { producten: Pr
             {eigenaar ? 'Inkoopprijs, leverancier en marge zijn alleen voor jou; de klant ziet alleen omschrijving en verkoopprijs.' : 'Productlijst voor offertes.'}
           </div>
         </div>
-        {eigenaar && (
+        {magBewerken && (
           <button className="btn btn-primary" onClick={openNieuw}><Icon name="plus" size={16} /> Product</button>
         )}
       </div>
@@ -334,7 +336,7 @@ export default function ProductenClient({ producten, eigenaar }: { producten: Pr
                 </thead>
                 <tbody>
                   {c.items.map(p => (
-                    <tr key={p.id} className={p.actief ? '' : 'pr-inactief'} onClick={() => eigenaar && openBewerk(p)} style={{ cursor: eigenaar ? 'pointer' : 'default' }}>
+                    <tr key={p.id} className={p.actief ? '' : 'pr-inactief'} onClick={() => magBewerken && openBewerk(p)} style={{ cursor: magBewerken ? 'pointer' : 'default' }}>
                       <td style={{ fontWeight: 600 }}>{p.merk || '—'}</td>
                       <td className="pr-naam">{p.model}</td>
                       <td>{p.variant ?? '—'}</td>
@@ -344,8 +346,8 @@ export default function ProductenClient({ producten, eigenaar }: { producten: Pr
                       {eigenaar && <td style={{ textAlign: 'right', color: margeKleur(p.marge_pct) }}>{euro(p.marge_ex) ?? '—'}</td>}
                       {eigenaar && <td style={{ textAlign: 'right', color: margeKleur(p.marge_pct), fontWeight: 700 }}>{p.marge_pct !== null && p.marge_pct !== undefined ? `${String(p.marge_pct).replace('.', ',')}%` : '—'}</td>}
                       <td style={{ textAlign: 'center' }} onClick={e => e.stopPropagation()}>
-                        <input type="checkbox" checked={p.actief} disabled={!eigenaar} onChange={e => zetActief(p, e.target.checked)}
-                          aria-label={`${p.merk} ${p.model} actief`} style={{ width: 18, height: 18, cursor: eigenaar ? 'pointer' : 'default' }} />
+                        <input type="checkbox" checked={p.actief} disabled={!magBewerken} onChange={e => zetActief(p, e.target.checked)}
+                          aria-label={`${p.merk} ${p.model} actief`} style={{ width: 18, height: 18, cursor: magBewerken ? 'pointer' : 'default' }} />
                       </td>
                     </tr>
                   ))}
@@ -357,8 +359,8 @@ export default function ProductenClient({ producten, eigenaar }: { producten: Pr
           {/* Telefoon: kaartjes */}
           <div className="pr-kaarten">
             {c.items.map(p => (
-              <div key={p.id} className="card card-tight" onClick={() => eigenaar && openBewerk(p)}
-                style={{ opacity: p.actief ? 1 : .6, cursor: eigenaar ? 'pointer' : 'default' }}>
+              <div key={p.id} className="card card-tight" onClick={() => magBewerken && openBewerk(p)}
+                style={{ opacity: p.actief ? 1 : .6, cursor: magBewerken ? 'pointer' : 'default' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 700, color: 'var(--text)' }}>{[p.merk, p.model].filter(Boolean).join(' ')}</div>

@@ -36,6 +36,7 @@ export const PUSH_SOORTEN = {
   offerte_geaccepteerd: 'Offertes geaccepteerd',
   betaalprobleem: 'Betaalproblemen',
   offerte_geopend: 'Offerte geopend',
+  beveiliging: 'Beveiliging (nieuwe login, mislukte inlogpogingen)',
 } as const
 export type PushSoort = keyof typeof PUSH_SOORTEN
 

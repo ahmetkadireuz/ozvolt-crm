@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { isEigenaar, rolUitSessie } from '@/lib/producten-shared'
 import { leesBetaaltermijnen, zetBetaaltermijnen } from '@/lib/facturen'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,6 +20,6 @@ export async function PUT(req: NextRequest) {
   try {
     return NextResponse.json({ ok: true, ...(await zetBetaaltermijnen({ standaard: body?.standaard, eind: body?.eind })) })
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Opslaan mislukt' }, { status: 400 })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Opslaan mislukt', '[betaaltermijn]') }, { status: 400 })
   }
 }

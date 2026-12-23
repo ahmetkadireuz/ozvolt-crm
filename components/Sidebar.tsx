@@ -110,8 +110,15 @@ export default function Sidebar({ nieuwCount = 0, notifCount = 0, rol = 'eigenaa
             </div>
           )}
           <ThemaKnop />
+          {rol !== 'eigenaar' && (
+            <Link href="/wachtwoord" onClick={closeSidebar} className="logout-link" data-altijd-zichtbaar>
+              <span className="nav-ico"><Icon name="lock" size={18} /></span>
+              Wachtwoord wijzigen
+            </Link>
+          )}
           <button
             type="button"
+            data-altijd-zichtbaar
             className="logout-link"
             style={{ width: '100%', cursor: 'pointer', background: 'none', border: 'none' }}
             onClick={() => fetch('/api/auth/logout', { method: 'POST' }).then(() => { window.location.href = '/login' })}

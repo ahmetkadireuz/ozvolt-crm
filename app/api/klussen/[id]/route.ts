@@ -6,6 +6,8 @@ import { ensureFactuurKolommen } from '@/lib/facturen'
 import { ensureTikkieKolommen } from '@/lib/tikkie'
 import { vindOfMaakKlant } from '@/lib/klanten'
 import { wijzigProjectKlant } from '@/lib/projecten'
+import { leesJson, tekst, email, MAX_OMSCHRIJVING } from '@/lib/validatie'
+import { itemLijst, valideer, verplichtId } from '@/lib/invoer'
 
 const VALID_STATUSES = ['nieuw','in_behandeling','offerte_gestuurd','gepland','afgerond']
 const VALID_BEL = ['niet_gebeld','opgenomen','niet_opgenomen','voicemail']
@@ -17,7 +19,27 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const klusId = parseInt(id)
   if (isNaN(klusId)) return NextResponse.json({ error: 'Ongeldig ID' }, { status: 400 })
 
-  const body = await req.json()
+  const gelezen = await leesJson(req)
+  if (!gelezen.ok) return gelezen.antwoord
+  const body = gelezen.data as Record<string, any>
+
+  // Invoer begrenzen vóór er iets wordt opgeslagen (vorm en gedrag hieronder blijven gelijk)
+  const v = valideer(() => {
+    if (typeof body.type_werk === 'string') tekst(body.type_werk, { veld: 'Type werk', max: 255 })
+    if (typeof body.omschrijving === 'string') tekst(body.omschrijving, { veld: 'Omschrijving', max: MAX_OMSCHRIJVING })
+    if (typeof body.product === 'string') tekst(body.product, { veld: 'Product', max: 255 })
+    if (body.portaal_punten !== undefined) body.portaal_punten = itemLijst(body.portaal_punten, { veld: 'Punten' })
+    if (body.koppel_offerte_id) verplichtId(body.koppel_offerte_id, 'Offerte')
+    if (body.koppel_factuur_id) verplichtId(body.koppel_factuur_id, 'Factuur')
+    if (body.nieuwe_klant) {
+      tekst(body.nieuwe_klant.naam, { veld: 'Naam', max: 200 })
+      email(body.nieuwe_klant.email, { veld: 'E-mail' })
+      tekst(body.nieuwe_klant.telefoon, { veld: 'Telefoon', max: 50 })
+      tekst(body.nieuwe_klant.locatie, { veld: 'Locatie', max: 255 })
+    }
+    return true
+  })
+  if (!v.ok) return v.antwoord
 
   if (body.status && VALID_STATUSES.includes(body.status)) {
     await sql`UPDATE klussen SET status = ${body.status}, bijgewerkt_op = NOW() WHERE id = ${klusId}`
@@ -112,7 +134,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }
     } catch (err) {
       console.error('[klussen PATCH] aanvraagdetails update:', err)
-      return NextResponse.json({ error: err instanceof Error ? err.message : 'DB-fout bij opslaan' }, { status: 500 })
+      return NextResponse.json({ error: 'Opslaan mislukt' }, { status: 500 })
     }
   }
 

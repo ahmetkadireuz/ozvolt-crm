@@ -7,6 +7,8 @@ import {
 import { maakDefinitief, naBetaling } from '@/lib/factuur-definitief'
 import { ensureTikkieKolommen } from '@/lib/tikkie'
 import { werkProjectstatusBijVoorFactuur } from '@/lib/projectstatus'
+import { leesJson, tekst, getal, datum as leesDatum, ValidatieFout } from '@/lib/validatie'
+import { valideer } from '@/lib/invoer'
 
 // 'vervallen' gaat via /vervallen (met verplichte reden), een creditnota via /crediteren
 const VALID_STATUSES = ['concept', 'verstuurd', 'betaald', 'te_laat']
@@ -16,7 +18,21 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params
   const factuurId = parseInt(id)
   if (isNaN(factuurId)) return NextResponse.json({ error: 'Ongeldig ID' }, { status: 400 })
-  const body = await req.json()
+  const gelezen = await leesJson(req)
+  if (!gelezen.ok) return gelezen.antwoord
+  const body = gelezen.data as Record<string, any>
+  // Alleen invoer begrenzen; de factuurregels zelf volgen de bestaande controles hieronder
+  const v = valideer(() => {
+    if (body.notities !== undefined && body.notities !== null) tekst(body.notities, { veld: 'Notities', max: 10_000 })
+    if (body.betalingstermijn !== undefined && body.betalingstermijn !== null) getal(body.betalingstermijn, { veld: 'Betalingstermijn', min: 0, max: 365, geheel: true })
+    if (body.btw_pct !== undefined && body.btw_pct !== null) getal(body.btw_pct, { veld: 'Btw-percentage', min: 0, max: 100 })
+    if (body.factuurdatum) leesDatum(String(body.factuurdatum).slice(0, 10), { veld: 'Factuurdatum' })
+    if (body.regels !== undefined && body.regels !== null && (!Array.isArray(body.regels) || body.regels.length > 500)) {
+      throw new ValidatieFout('regels', 'Regels zijn ongeldig (maximaal 500)')
+    }
+    return true
+  })
+  if (!v.ok) return v.antwoord
 
   await ensureFactuurKolommen()
   const huidig = (await sql`SELECT * FROM facturen WHERE id = ${factuurId}`)[0]

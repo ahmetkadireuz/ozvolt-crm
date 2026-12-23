@@ -19,7 +19,7 @@ export async function GET() {
     return NextResponse.json(await migratieStatus())
   } catch (err: any) {
     console.error('[bestanden migratie status]', err)
-    return NextResponse.json({ error: 'Status ophalen mislukt: ' + (err?.message ?? 'onbekend') }, { status: 500 })
+    return NextResponse.json({ error: 'Status ophalen mislukt' }, { status: 500 })
   }
 }
 
@@ -38,6 +38,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Onbekende actie' }, { status: 400 })
   } catch (err: any) {
     console.error('[bestanden migratie]', err)
-    return NextResponse.json({ error: 'Stap mislukt: ' + (err?.message ?? 'onbekend') }, { status: 500 })
+    return NextResponse.json({ error: 'Stap mislukt' }, { status: 500 })
   }
 }

@@ -21,7 +21,7 @@ import { AFGESLOTEN_OFFERTE_STATUSSEN } from '@/lib/offertes'
 import { berekenTotalen, formatEuro } from '@/lib/utils'
 import { mislukteVerzendingen } from '@/lib/verzendlog'
 import { getSession } from '@/lib/session'
-import { isEigenaar, margeOverRegels, rolUitSessie } from '@/lib/producten-shared'
+import { magMargesZien, margeOverRegels, rolUitSessie } from '@/lib/producten-shared'
 import {
   OPLEVER_PUNTEN, RAPPORT_GETEKEND, SCHOUWING_VELDEN, SOORT_LABEL, STAPPEN,
   haalAantekeningen, haalDossier, projectSoort,
@@ -89,7 +89,8 @@ export default async function KlusDetailPage({
   const klus = klusRows[0]
   if (!klus) notFound()
 
-  const eigenaar = isEigenaar(rolUitSessie(session))
+  // Inkoop en marge: eigenaar en meekijk (boekhouder)
+  const eigenaar = magMargesZien(rolUitSessie(session))
   const documenten: any[] = documentenRows
   const portaalPunten: any[] = Array.isArray(portaalRows[0]?.portaal_punten) ? portaalRows[0].portaal_punten : []
   const soort = projectSoort(klus)
@@ -229,7 +230,7 @@ export default async function KlusDetailPage({
         </div>
         <div className="doc-kop-acties">
           {klus.klant_tel && (
-            <a href={waUrl} target="_blank" rel="noopener" className="btn btn-ghost btn-sm" title="WhatsApp">
+            <a href={waUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm" title="WhatsApp">
               <Icon name="whatsapp" size={16} />
               WhatsApp
             </a>

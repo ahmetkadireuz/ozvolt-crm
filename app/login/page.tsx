@@ -45,7 +45,7 @@ export default async function LoginPage({
             <div className="lg-fout" role="alert">
               <Icon name="alert-circle" size={18} />
               {error === 'locked'
-                ? 'Te veel pogingen. Probeer het over 5 minuten opnieuw.'
+                ? 'Te veel mislukte pogingen. Probeer het over 15 minuten opnieuw.'
                 : 'Onjuiste gebruikersnaam of wachtwoord.'}
             </div>
           )}

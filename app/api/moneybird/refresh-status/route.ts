@@ -6,6 +6,7 @@ import { ensureTikkieKolommen, tikkieAan, verwerkTikkieBetaling } from '@/lib/ti
 import { meldFactuurBetaald } from '@/lib/betaal-melding'
 import { naBetaling } from '@/lib/factuur-definitief'
 import { logFactuur } from '@/lib/facturen'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 export async function POST(req: NextRequest) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -68,7 +69,6 @@ export async function POST(req: NextRequest) {
       statusVeranderd,
     })
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: msg }, { status: 500 })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Status ophalen bij Moneybird mislukt', '[refresh-status]') }, { status: 500 })
   }
 }

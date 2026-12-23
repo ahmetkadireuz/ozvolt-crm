@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
+import { gelijkGeheim } from '@/lib/validatie'
 import { haalAnalyses, haalRecenteDocumenten } from '@/lib/bonnen/data'
 import { controleerOpenstaandeTikkies } from '@/lib/tikkie'
 import { ensureFactuurKolommen } from '@/lib/facturen'
 import { controleerOpenPogingen } from '@/lib/betaalpogingen'
+import { ruimLoginTabellenOp } from '@/lib/login-beveiliging'
 
 // Vercel Cron Job — dagelijks uitvoeren
 // vercel.json: "0 7 * * *" (UTC) = 08:00 Nederlandse wintertijd, 09:00 zomertijd. Vercel-cron kent alleen UTC;
@@ -11,10 +13,11 @@ import { controleerOpenPogingen } from '@/lib/betaalpogingen'
 
 export async function GET(req: NextRequest) {
   // Vercel Cron stuurt 'Authorization: Bearer <CRON_SECRET>'; ?token= blijft werken voor handmatig aanroepen
-  const secret = process.env.CRON_SECRET
-  const bearer = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+  // Zonder CRON_SECRET altijd 401; vergelijking in constante tijd (gelijkGeheim)
+  const secret = process.env.CRON_SECRET?.trim()
+  const bearer = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim()
   const token = bearer || req.nextUrl.searchParams.get('token')
-  if (!secret || token !== secret) {
+  if (!secret || !gelijkGeheim(token, secret)) {
     return NextResponse.json({ error: 'Niet geautoriseerd' }, { status: 401 })
   }
 
@@ -32,6 +35,14 @@ export async function GET(req: NextRequest) {
     resultaten.push(...await controleerOpenPogingen())
   } catch (err) {
     console.error('[cron rabo]', err instanceof Error ? err.message : err)
+  }
+
+  // 0c. Inlogbeveiliging opruimen: rate-limit-pogingen ouder dan 1 dag, loginlog ouder dan 1 jaar
+  try {
+    const r = await ruimLoginTabellenOp()
+    if (r.pogingen || r.log) resultaten.push(`login_opruimen: ${r.pogingen} pogingen, ${r.log} logregels`)
+  } catch (err) {
+    console.error('[cron login]', err instanceof Error ? err.message : err)
   }
 
   // 1. Facturen te laat (demo-facturen tellen niet mee)

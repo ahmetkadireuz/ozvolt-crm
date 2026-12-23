@@ -19,6 +19,18 @@ export const metadata: Metadata = {
   other: { 'apple-mobile-web-app-capable': '' }, // leeg = geen tag (root-layout zet hem voor de CRM-app)
 }
 
+// ?fout= komt uit de URL: alleen bekende meldingen tonen (anders kan iemand een link met eigen tekst,
+// bv. een ander rekeningnummer, op onze betaalpagina laten verschijnen)
+const ALGEMENE_FOUT = 'Online betalen lukt nu even niet. Probeer het later opnieuw of maak het bedrag over.'
+const BEKENDE_FOUTEN = [
+  ALGEMENE_FOUT,
+  'Online betalen lukt nu even niet. Probeer het later opnieuw.',
+  'Online betalen via deze link is (nog) niet beschikbaar',
+  'De betaling wordt al gestart. Probeer het over een paar seconden opnieuw.',
+  'Deze factuur is al betaald',
+  'Er is al een betaling ontvangen; deze wordt gecontroleerd',
+]
+
 const CSS = `
   .bt-rij { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eef2f7; font-size: 15px; }
   .bt-rij span:first-child { color: #5f7390; }
@@ -72,6 +84,9 @@ export default async function BetaalPagina({
   const verval = new Date(f.factuurdatum)
   verval.setDate(verval.getDate() + (Number(f.betalingstermijn) || 14))
   const datum = (d: Date) => formatDatumLang(d)
+  const foutTekst = typeof q.fout === 'string' && q.fout
+    ? (q.fout === reden ? null : BEKENDE_FOUTEN.includes(q.fout) ? q.fout : ALGEMENE_FOUT) // reden staat er al
+    : null
 
   return (
     <OpenbarePagina titel={`${titel} ${f.factuurnummer}`} metVersie={false}>
@@ -108,7 +123,7 @@ export default async function BetaalPagina({
       )}
       {!betaald && !controle && reden && <p className="bt-sub" style={{ marginTop: 18 }}>{reden}</p>}
 
-      {q.fout && !betaald && <div className="bt-fout" role="alert">{q.fout.slice(0, 200)}</div>}
+      {foutTekst && !betaald && <div className="bt-fout" role="alert">{foutTekst}</div>}
 
       {!betaald && ibanAanwezig() && (
         <div className="bt-bank">

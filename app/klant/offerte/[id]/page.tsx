@@ -3,6 +3,7 @@ export const revalidate = 0
 
 import { redirect, notFound } from 'next/navigation'
 import { getKlantSessie } from '@/lib/klant-sessie'
+import { parseId } from '@/lib/validatie'
 import { sql } from '@/lib/db'
 import { formatEuro } from '@/lib/utils'
 import Icon from '@/components/Icon'
@@ -20,9 +21,12 @@ import crypto from 'crypto'
 import { formatDatumTijd } from '@/lib/tijd'
 
 export default async function KlantOffertePagina({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+  const { id: ruwId } = await params
   const klantId = await getKlantSessie()
   if (!klantId) redirect('/klant/geen-toegang')
+  // Alleen een numeriek id; eigendom wordt in de query gecontroleerd (klant_id van de sessie)
+  const id = parseId(ruwId)
+  if (!id) notFound()
 
   const rows = await sql`
     SELECT o.*, k.naam AS klant_naam, k.email AS klant_email,

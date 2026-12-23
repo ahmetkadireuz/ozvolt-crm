@@ -1084,3 +1084,20 @@ button.pd-stap-knop:hover .pd-stap-label { color: var(--accent) !important; }
 .doc-grid .card { border-radius: 14px; padding: 14px 16px; box-shadow: none; }
 .doc-grid .card .section-label { text-transform: none; letter-spacing: 0; font-size: .95rem; font-weight: 600; color: var(--navy); margin-bottom: 8px; }
 @media (max-width: 900px) { .doc-grid .card { padding: 12px 14px; border-radius: 12px; } }
+
+/* ── Meekijk (alleen lezen) ───────────────────────────────────────────
+   De server weigert elke wijziging (403); hier verbergen we de knoppen die iets wijzigen.
+   Een knop die wél moet blijven (wachtwoord, uitloggen) krijgt data-altijd-zichtbaar. */
+.meekijk-balk {
+  background: var(--tint-amber-bg); color: var(--tint-amber);
+  border-radius: 10px; padding: 8px 14px; margin-bottom: 14px;
+  font-size: .8rem; font-weight: 600;
+}
+body.alleen-lezen .btn-primary:not([data-altijd-zichtbaar]),
+body.alleen-lezen .btn-danger:not([data-altijd-zichtbaar]),
+body.alleen-lezen .btn-success:not([data-altijd-zichtbaar]),
+body.alleen-lezen main form button[type="submit"]:not([data-altijd-zichtbaar]),
+body.alleen-lezen main a[href$="/nieuw"],
+body.alleen-lezen main a[href*="/nieuw?"],
+body.alleen-lezen .mobile-fab,
+body.alleen-lezen [data-schrijfactie] { display: none !important; }

@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
+import { vereisSchrijvenActie } from '@/lib/autorisatie'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -22,6 +23,7 @@ export default async function NieuweKlusPage({
 
   async function createKlus(formData: FormData) {
     'use server'
+    await vereisSchrijvenActie()
     const veld = (n: string) => String(formData.get(n) ?? '').trim()
     let klantId = parseInt(veld('klant_id')) || 0
 

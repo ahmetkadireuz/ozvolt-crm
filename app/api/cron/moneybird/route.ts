@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
+import { gelijkGeheim } from '@/lib/validatie'
 import { ensureFactuurKolommen, logFactuur } from '@/lib/facturen'
 import { mbLijst } from '@/lib/moneybird'
 import { moneybirdAan, syncNaarMoneybird, betalingNaarMoneybird } from '@/lib/moneybird-sync'
@@ -21,10 +22,13 @@ export const maxDuration = 60
  * Alleen facturen vanaf MONEYBIRD_SYNC_VANAF (standaard 2026-01-01); test/demo/concept/vervallen nooit.
  */
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET
-  const bearer = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+  // Zonder CRON_SECRET altijd 401; vergelijking in constante tijd (gelijkGeheim)
+  const secret = process.env.CRON_SECRET?.trim()
+  const bearer = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim()
   const token = bearer || req.nextUrl.searchParams.get('token')
-  if (!secret || token !== secret) return NextResponse.json({ error: 'Niet geautoriseerd' }, { status: 401 })
+  if (!secret || !gelijkGeheim(token, secret)) {
+    return NextResponse.json({ error: 'Niet geautoriseerd' }, { status: 401 })
+  }
   if (!moneybirdAan()) return NextResponse.json({ ok: true, resultaten: ['moneybird niet gekoppeld'] })
 
   await ensureFactuurKolommen()

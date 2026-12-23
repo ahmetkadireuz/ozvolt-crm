@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { AGENDA_STATUSSEN, ensureAgendaKolommen, leesAgendaInvoer } from '@/lib/agenda'
+import { parseId } from '@/lib/validatie'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -41,7 +42,9 @@ export async function PATCH(req: NextRequest, props: Ctx) {
   if (!(AGENDA_STATUSSEN as readonly string[]).includes(status)) {
     return NextResponse.json({ error: 'Onbekende status' }, { status: 400 })
   }
-  await sql`UPDATE agenda_items SET status = ${status} WHERE id = ${Number(params.id)}`
+  const id = parseId(params.id)
+  if (!id) return NextResponse.json({ error: 'Ongeldig id' }, { status: 400 })
+  await sql`UPDATE agenda_items SET status = ${status} WHERE id = ${id}`
   return NextResponse.json({ ok: true })
 }
 
@@ -50,6 +53,8 @@ export async function DELETE(_: NextRequest, props: Ctx) {
   const session = await requireSession()
   if (!session) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
 
-  await sql`DELETE FROM agenda_items WHERE id = ${Number(params.id)}`
+  const id = parseId(params.id)
+  if (!id) return NextResponse.json({ error: 'Ongeldig id' }, { status: 400 })
+  await sql`DELETE FROM agenda_items WHERE id = ${id}`
   return NextResponse.json({ ok: true })
 }

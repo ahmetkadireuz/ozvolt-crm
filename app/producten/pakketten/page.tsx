@@ -3,7 +3,8 @@ export const revalidate = 0
 
 import type { Metadata } from 'next'
 import { getSession } from '@/lib/session'
-import { alleProducten, isEigenaar, productVoorRol, rolUitSessie } from '@/lib/producten'
+import { alleProducten, productVoorRol, rolUitSessie } from '@/lib/producten'
+import { magMargesZien } from '@/lib/producten-shared'
 import { allePakketten } from '@/lib/pakketten'
 import SubTabs, { PRODUCTEN_TABS } from '@/components/SubTabs'
 import { Melding } from '@/components/ui'
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: 'Offertepakketten' }
 
 export default async function PakkettenPage() {
   const rol = rolUitSessie(await getSession())
-  if (!isEigenaar(rol)) {
+  if (!magMargesZien(rol)) {
     return (
       <>
         <SubTabs tabs={PRODUCTEN_TABS} label="Producten & prijzen" />

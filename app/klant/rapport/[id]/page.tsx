@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { redirect, notFound } from 'next/navigation'
 import { getKlantSessie } from '@/lib/klant-sessie'
+import { parseId } from '@/lib/validatie'
 import { sql } from '@/lib/db'
 import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
 import KlantTekenen from './KlantTekenen'
@@ -21,9 +22,12 @@ function herstelItems(inhoud: any): string[] {
 }
 
 export default async function KlantRapportPagina({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+  const { id: ruwId } = await params
   const klantId = await getKlantSessie()
   if (!klantId) redirect('/klant/geen-toegang')
+  // Alleen een numeriek id; eigendom wordt in de query gecontroleerd (klant_id van de sessie)
+  const id = parseId(ruwId)
+  if (!id) notFound()
 
   await ensureProjectbeheerTables()
   const rows = await sql`
