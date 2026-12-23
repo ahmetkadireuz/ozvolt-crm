@@ -6,7 +6,7 @@ import { AFGESLOTEN_OFFERTE_STATUSSEN, ensureOfferteKolommen, maakOfferteVoorPro
 import { ensureUoKolom } from '@/lib/offerte-sjablonen'
 import { parseUoItems } from '@/lib/uitgangspunten'
 import {
-  PRODUCT_CATEGORIEEN_ZOEK, heeftVasteSchouwing, leesVast, maakVoorstel, voorstelInvoegen,
+  PRODUCT_CATEGORIEEN_ZOEK, heeftVasteSchouwing, maakVoorstel, voorstelInvoegen,
   type Voorstel, type VoorstelProduct,
 } from '@/lib/schouwing-offerte'
 
@@ -60,7 +60,7 @@ async function berekenVoorstel(klusId: number): Promise<{ soort: ProjectSoort; v
   const lijst: VoorstelProduct[] = producten
     .filter(p => PRODUCT_CATEGORIEEN_ZOEK.includes(p.categorie))
     .map(p => productVoorRol(p, 'eigenaar') as unknown as VoorstelProduct)
-  const voorstel = maakVoorstel({ soort, vast: leesVast(dossier.schouwing), vrij: dossier.schouwing, pakketten, producten: lijst })
+  const voorstel = maakVoorstel({ soort, vast: dossier.schouwing_vast, vrij: dossier.schouwing, pakketten, producten: lijst })
   return { soort, voorstel }
 }
 

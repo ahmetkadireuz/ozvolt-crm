@@ -68,6 +68,10 @@ export const TEKST = {
     tekst: 'Bij de schouwing is geconstateerd dat de groepenkast niet aan de huidige eisen voldoet (aardlekbeveiliging); vervangen wordt geadviseerd.',
   },
   plekTitel: 'Plek',
+  /** Titels van pakket-uitgangspunten die vervallen als de schouwing iets anders zegt */
+  pakketMeterkastTitel: 'Meterkast',
+  pakketPlekTitels: ['Montageplek', 'Plaatsing'],
+  redenTegenspraak: 'Uitgevinkt: de schouwing zegt iets anders',
   kabelrouteTitel: 'Kabelroute',
   waarschuwingEenFase: (kw: string) => `Klant wil ${kw.replace('.', ',')} kW maar heeft 1-fase`,
   waarschuwingPakketWeg: (naam: string) =>
@@ -238,6 +242,8 @@ export type Voorstel = {
   /** Werkafspraken uit het pakket */
   werkafspraken: VoorstelWa[]
   waarschuwingen: string[]
+  /** Sleutels die standaard uitgevinkt staan: pakketteksten die de schouwing tegenspreekt (Ahmet kan ze weer aanzetten) */
+  standaardUit: string[]
 }
 
 export type VoorstelInvoer = {
@@ -408,7 +414,21 @@ export function maakVoorstel(inv: VoorstelInvoer): Voorstel {
 
   // Pakketregels, -teksten en -werkafspraken
   const pakketRegels = pakket ? pakket.regels.map((r, i) => pakketRegelVoorstel(r, i, aantallen[i] ?? Number(r.aantal))) : []
-  const pakketUo: VoorstelTekst[] = (pakket?.uo_items ?? []).map((u, i) => ({ ...u, sleutel: `pakket-uo:${i}` }))
+  // Pakketteksten die de schouwing tegenspreekt: standaard uitgevinkt (met reden)
+  const eigenTitels = new Set(uitgangspunten.map(u => u.titel.trim().toLowerCase()))
+  const meterkastAnders = str(vast, 'aansluiting') === '1-fase' || extraRegels.some(r => r.sleutel === 'extra:uitbreiding')
+  const standaardUit: string[] = []
+  const pakketUo: VoorstelTekst[] = (pakket?.uo_items ?? []).map((u, i) => {
+    const sleutel = `pakket-uo:${i}`
+    const titel = u.titel.trim().toLowerCase()
+    const tegen = u.soort !== 'optie' && (
+      eigenTitels.has(titel)
+      || (titel === TEKST.pakketMeterkastTitel.toLowerCase() && meterkastAnders)
+      || (!!plekTekst && TEKST.pakketPlekTitels.some(t => t.toLowerCase() === titel))
+    )
+    if (tegen) standaardUit.push(sleutel)
+    return { ...u, sleutel, ...(tegen ? { reden: TEKST.redenTegenspraak } : {}) }
+  })
   const werkafspraken: VoorstelWa[] = (pakket?.wa_items ?? []).map((w, i) => ({ ...w, sleutel: `pakket-wa:${i}` }))
 
   return {
@@ -422,6 +442,7 @@ export function maakVoorstel(inv: VoorstelInvoer): Voorstel {
     uitgangspunten: [...uitgangspunten, ...pakketUo.filter(u => u.soort !== 'optie')],
     werkafspraken,
     waarschuwingen,
+    standaardUit,
   }
 }
 

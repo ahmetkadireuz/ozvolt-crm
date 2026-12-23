@@ -240,6 +240,23 @@ describe('f. plek en route', () => {
   })
 })
 
+describe('pakketteksten die de schouwing tegenspreekt', () => {
+  const MET_TEKSTEN = { ...LAADPAAL, uo_items: [
+    { soort: 'uitgangspunt' as const, titel: 'Meterkast', tekst: 'De woning heeft een 3-fase aansluiting.', meerprijs: null },
+    { soort: 'uitgangspunt' as const, titel: 'Kabelroute', tekst: 'Zonder graafwerk.', meerprijs: null },
+    { soort: 'uitgangspunt' as const, titel: 'Montageplek', tekst: 'Aan een stevige gevel.', meerprijs: null },
+    { soort: 'optie' as const, titel: 'Load balancing', tekst: '', meerprijs: null },
+  ] }
+  test('1-fase, eigen kabelroute en plek: pakketteksten standaard uit', () => {
+    const v = voorstel({ pakketten: [MET_TEKSTEN], vast: { aansluiting: '1-fase' }, vrij: { kabelroute: 'via kruipruimte', plek: 'Oprit' } })
+    assert.deepEqual(v.standaardUit, ['pakket-uo:0', 'pakket-uo:1', 'pakket-uo:2'])
+    assert.ok(v.uitgangspunten.filter(u => v.standaardUit.includes(u.sleutel)).every(u => u.reden === TEKST.redenTegenspraak))
+  })
+  test('3-fase, ruimte en geen vrije tekst: alles aan', () => {
+    assert.deepEqual(voorstel({ pakketten: [MET_TEKSTEN], vast: { aansluiting: '3-fase', vrije_plekken: 2 } }).standaardUit, [])
+  })
+})
+
 describe('invoegen en totaal', () => {
   const v = voorstel({ vast: { kabellengte: 15, doorvoeren: 1, aansluiting: '1-fase', vermogen: '11' }, producten: [] })
 

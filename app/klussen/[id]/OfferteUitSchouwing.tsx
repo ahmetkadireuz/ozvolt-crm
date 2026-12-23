@@ -37,6 +37,7 @@ export default function OfferteUitSchouwing({ klusId, open, onSluit }: { klusId:
         if (!res.ok) throw new Error(d?.error ?? 'Voorstel laden mislukt')
         if (weg) return
         setData(d)
+        setUit(new Set(Array.isArray(d.voorstel?.standaardUit) ? d.voorstel.standaardUit : []))
         setModus(d.stand?.concept ? 'toevoegen' : 'nieuw')
       })
       .catch(e => { if (!weg) setLaadFout(e?.message ?? 'Voorstel laden mislukt') })
