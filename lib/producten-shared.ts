@@ -62,6 +62,9 @@ export function rolUitSessie(session: SessieMetRol | object): Rol {
 
 export const isEigenaar = (rol: Rol) => rol === 'eigenaar'
 
+/** Inkoop en marge zien: eigenaar en meekijk (boekhouder). Wijzigen blijft alleen voor de eigenaar. */
+export const magMargesZien = (rol: Rol) => rol === 'eigenaar' || rol === 'meekijk'
+
 const getal = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '') return null
   const n = Number(v)
@@ -111,7 +114,8 @@ function normaliseer(r: any): Product {
  */
 export function productVoorRol(product: any, rol: Rol): Product {
   const p = normaliseer(product)
-  if (isEigenaar(rol)) return { ...p, ...berekenMarge(p.inkoopprijs_ex, p.verkoopprijs_ex) }
+  // Eigenaar én meekijk (boekhouder) zien inkoop en marge
+  if (magMargesZien(rol)) return { ...p, ...berekenMarge(p.inkoopprijs_ex, p.verkoopprijs_ex) }
   const { inkoopprijs_ex: _i, leverancier: _l, notities_intern: _n, marge_ex: _m, marge_pct: _mp, ...rest } = p
   return rest
 }
@@ -130,7 +134,7 @@ export function regelVoorKlant<T extends Record<string, any>>(r: T): Omit<T, 'pr
 
 /** Offerteregel voor een rol: alleen de eigenaar ziet de inkoopprijs (product_id blijft voor de koppeling). */
 export function regelVoorRol<T extends Record<string, any>>(r: T, rol: Rol): T {
-  if (isEigenaar(rol) || !r || typeof r !== 'object') return r
+  if (magMargesZien(rol) || !r || typeof r !== 'object') return r
   const { inkoop_ex: _i, ...rest } = r as any
   return rest
 }

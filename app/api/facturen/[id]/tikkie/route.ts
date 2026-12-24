@@ -3,6 +3,7 @@ import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { tikkieAan, zorgVoorTikkie, verwerkTikkieBetaling, ensureTikkieKolommen, NIEUWE_TIKKIES } from '@/lib/tikkie'
 import { maakDefinitief } from '@/lib/factuur-definitief'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 // Tikkie voor één (deel)factuur: aanmaken/vernieuwen of de betaling controleren (alleen admin)
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -35,6 +36,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } catch (err: any) {
     console.error('[tikkie factuur]', err?.message ?? err)
     const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 500 ? 400 : 502
-    return NextResponse.json({ error: err?.message ?? 'Tikkie fout' }, { status })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Tikkie fout', '[tikkie factuur]') }, { status })
   }
 }

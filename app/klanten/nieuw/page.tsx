@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
+import { vereisSchrijvenActie } from '@/lib/autorisatie'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -15,6 +16,7 @@ export default async function NieuweKlantPage() {
 
   async function createKlant(formData: FormData) {
     'use server'
+    await vereisSchrijvenActie()
     const veld = (n: string) => String(formData.get(n) ?? '').trim()
     if (!veld('naam')) return
     // Bestaat de klant al (zelfde naam, e-mail of telefoon)? Dan die openen in plaats van een tweede aanmaken.

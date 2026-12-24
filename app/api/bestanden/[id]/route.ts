@@ -22,7 +22,7 @@ const NIET_GEVONDEN = () => new NextResponse('Niet gevonden', {
 
 async function magZien(req: NextRequest, b: Bestand): Promise<boolean> {
   const sessie = await getSession()
-  if (sessie?.loggedIn && heeftRol(sessie, ['eigenaar', 'monteur'])) return true
+  if (sessie?.loggedIn && heeftRol(sessie, ['eigenaar', 'meekijk', 'monteur'])) return true
   if (controleerLink(b.id, req.nextUrl.searchParams.get('l'))) return true
   const klantId = await getKlantSessieFromReq(req)
   if (klantId && await klantMagBestand(b, klantId)) return true

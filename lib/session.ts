@@ -1,54 +1,32 @@
 import { cookies } from 'next/headers'
-import { SignJWT, jwtVerify } from 'jose'
-import { type Rol, normaliseerRol, heeftRol } from './rollen'
+import { type Rol, heeftRol } from './rollen'
+import {
+  SESSIE_COOKIE, SESSIE_UREN, maakSessieToken, controleerSessieToken, type SessionData,
+} from './sessie-kern'
 
-export type { Rol }
+export type { Rol, SessionData }
 export { heeftRol }
 
-const COOKIE_NAME = 'ozvolt_crm_session'
-
-function getSecret(): Uint8Array {
-  const s = process.env.SESSION_SECRET
-  if (!s) {
-    if (process.env.NODE_ENV === 'production') throw new Error('SESSION_SECRET is niet ingesteld')
-    return new TextEncoder().encode('dev-secret-change-in-production-min-32-chars!!')
-  }
-  return new TextEncoder().encode(s)
-}
-
-export type SessionData = {
-  loggedIn: boolean
-  user: string
-  /** Rol van de ingelogde gebruiker. Bestaande login = 'eigenaar' (ook als het veld ontbreekt). */
-  rol?: Rol
-}
-
 export async function createSession(data: SessionData) {
-  const token = await new SignJWT({ ...data, rol: normaliseerRol(data.rol) })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .setExpirationTime('8h')
-    .sign(getSecret())
-
+  const token = await maakSessieToken(data)
   const cookieStore = await cookies()
-  cookieStore.set(COOKIE_NAME, token, {
+  cookieStore.set(SESSIE_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 60 * 60 * 8,
+    maxAge: 60 * 60 * SESSIE_UREN,
     path: '/',
   })
 }
 
+/**
+ * Huidige sessie, of null. Controleert de handtekening, de vervaltijd en — bij een
+ * gebruikersaccount — of de gebruiker nog actief is en de sessie-versie klopt (korte cache).
+ */
 export async function getSession(): Promise<SessionData | null> {
   try {
     const cookieStore = await cookies()
-    const token = cookieStore.get(COOKIE_NAME)?.value
-    if (!token) return null
-    const { payload } = await jwtVerify(token, getSecret())
-    const sessie = payload as unknown as SessionData
-    // Oudere sessies hebben nog geen rol: dat is de eigenaar
-    return { ...sessie, rol: normaliseerRol(sessie.rol) }
+    return await controleerSessieToken(cookieStore.get(SESSIE_COOKIE)?.value)
   } catch {
     return null
   }
@@ -56,7 +34,7 @@ export async function getSession(): Promise<SessionData | null> {
 
 export async function deleteSession() {
   const cookieStore = await cookies()
-  cookieStore.delete(COOKIE_NAME)
+  cookieStore.delete(SESSIE_COOKIE)
 }
 
 export async function requireSession() {

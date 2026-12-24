@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import { put, get, del, head, type PutCommandOptions } from '@vercel/blob'
 import { sql } from '@/lib/db'
+import { controleerUpload, herkenType, typeUitMime, MIME, type BestandType } from '@/lib/upload-controle'
 
 /*
  * Geüploade bestanden (foto's, PDF's) — nooit meer via een openbare Blob-URL.
@@ -142,40 +143,17 @@ export async function controleerBlob(b: Pick<Bestand, 'blob_pad' | 'opslag' | 'g
 
 // ── Validatie ────────────────────────────────────────────────────────────
 
-export type BestandType = 'jpg' | 'png' | 'webp' | 'heic' | 'pdf'
-const MIME: Record<BestandType, string> = {
-  jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', pdf: 'application/pdf',
-}
+// Typeherkenning op inhoud (magic bytes) staat in lib/upload-controle.ts; hier opnieuw geëxporteerd
+// zodat bestaande imports blijven werken.
+export { herkenType, typeUitMime }
+export type { BestandType }
 export const FOTO_TYPES: BestandType[] = ['jpg', 'png', 'webp']
 export const FOTO_TYPES_MET_HEIC: BestandType[] = ['jpg', 'png', 'webp', 'heic']
 export const DOCUMENT_TYPES: BestandType[] = ['pdf', 'jpg', 'png', 'webp']
 
-/** Type vaststellen aan de hand van de inhoud (magic bytes), niet de naam of de opgegeven mime */
-export function herkenType(buf: Buffer): BestandType | null {
-  if (buf.length < 12) return null
-  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg'
-  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png'
-  if (buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') return 'webp'
-  if (buf.toString('latin1', 0, 5) === '%PDF-') return 'pdf'
-  if (buf.toString('latin1', 4, 8) === 'ftyp' && /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(buf.toString('latin1', 8, 12))) return 'heic'
-  return null
-}
-
-export function typeUitMime(mime: string): BestandType | null {
-  return (Object.keys(MIME) as BestandType[]).find(t => MIME[t] === mime) ?? null
-}
-
-function nette(naam: unknown): string | null {
-  if (typeof naam !== 'string') return null
-  const n = naam.normalize('NFKC').replace(/[\u0000-\u001f\u007f"\\/<>]/g, '').trim().slice(0, 120)
-  return n || null
-}
-
 function nieuwId() {
   return crypto.randomBytes(16).toString('base64url') // 22 tekens, 128 bit
 }
-
-const TYPE_NAMEN: Record<BestandType, string> = { jpg: 'JPG', png: 'PNG', webp: 'WebP', heic: 'HEIC', pdf: 'PDF' }
 
 export type BewaarOpties = {
   soort: BestandSoort
@@ -192,16 +170,11 @@ export type BewaarOpties = {
  */
 export async function bewaarBestand(file: File | null, o: BewaarOpties):
   Promise<{ id: string; url: string; naam: string | null; type: BestandType; mime: string; grootte: number } | { fout: string; status: number }> {
-  if (!file || typeof file === 'string') return { fout: 'Geen bestand', status: 400 }
-  if (file.size <= 0) return { fout: 'Leeg bestand', status: 400 }
-  if (file.size > o.maxBytes) return { fout: `Bestand is te groot (max. ${Math.round(o.maxBytes / 1024 / 1024)} MB)`, status: 400 }
-  const buf = Buffer.from(await file.arrayBuffer())
-  const type = herkenType(buf)
-  if (!type || !o.toegestaan.includes(type)) {
-    return { fout: `Alleen ${o.toegestaan.map(t => TYPE_NAMEN[t]).join(', ')} toegestaan`, status: 400 }
-  }
+  const c = await controleerUpload(file, { toegestaan: o.toegestaan, maxBytes: o.maxBytes })
+  if (!c.ok) return { fout: c.fout, status: c.status }
+  const { buf, type } = c
   try {
-    const r = await registreer(buf, type, { soort: o.soort, klant_id: o.klant_id, klus_id: o.klus_id, offerte_id: o.offerte_id, naam: nette(file.name) })
+    const r = await registreer(buf, type, { soort: o.soort, klant_id: o.klant_id, klus_id: o.klus_id, offerte_id: o.offerte_id, naam: c.naam })
     return { ...r, type }
   } catch (err: any) {
     console.error('[bestanden] opslaan mislukt:', err?.message ?? err)

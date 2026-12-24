@@ -2,12 +2,22 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { escapeHtml as e } from '@/lib/tekst'
 import { formatDatumLang } from '@/lib/tijd'
+import { leesJson } from '@/lib/validatie'
 
 export async function POST(req: NextRequest) {
   const session = await requireSession()
   if (!session) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
 
-  const { form, groepen, klantNaam, klusNaam } = await req.json()
+  // Alleen een gegenereerd HTML-document (alles wordt ge-escaped), maar de invoer wel begrenzen
+  const body = await leesJson<{ form?: any; groepen?: any; klantNaam?: unknown; klusNaam?: unknown }>(req, { maxBytes: 200_000 })
+  if (!body.ok) return body.antwoord
+  const { form, groepen } = body.data
+  if (!form || typeof form !== 'object' || Array.isArray(form) || !Array.isArray(groepen) || groepen.length > 200
+    || groepen.some((g: unknown) => !g || typeof g !== 'object')) {
+    return NextResponse.json({ error: 'Ongeldige invoer' }, { status: 400 })
+  }
+  const klantNaam = typeof body.data.klantNaam === 'string' ? body.data.klantNaam.slice(0, 255) : null
+  const klusNaam = typeof body.data.klusNaam === 'string' ? body.data.klusNaam.slice(0, 255) : null
 
   const datum = formatDatumLang(form.installatiedatum)
 

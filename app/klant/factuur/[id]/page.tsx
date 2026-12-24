@@ -3,6 +3,7 @@ export const revalidate = 0
 
 import { redirect, notFound } from 'next/navigation'
 import { getKlantSessie } from '@/lib/klant-sessie'
+import { parseId } from '@/lib/validatie'
 import { sql, formatEuro } from '@/lib/db'
 import { BEDRIJF, betaalQrSvg, ibanAanwezig, ibanLeesbaar, idealAan, linkQrSvg } from '@/lib/betalen'
 import { ensureBetaalKolommen, betaalLinkVoorFactuur } from '@/lib/betaalprovider'
@@ -13,9 +14,12 @@ import Icon from '@/components/Icon'
 import { isCorrectieRegel } from '@/lib/utils'
 
 export default async function KlantFactuurPagina({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+  const { id: ruwId } = await params
   const klantId = await getKlantSessie()
   if (!klantId) redirect('/klant/geen-toegang')
+  // Alleen een numeriek id; eigendom wordt in de query gecontroleerd (klant_id van de sessie)
+  const id = parseId(ruwId)
+  if (!id) notFound()
 
   await ensureBetaalKolommen()
   const rows = await sql`

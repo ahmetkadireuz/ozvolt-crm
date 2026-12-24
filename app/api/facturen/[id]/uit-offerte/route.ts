@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { vulFactuurUitOfferte } from '@/lib/facturen'
+import { isEigenFout } from '@/lib/foutmelding'
 
 // Conceptfactuur vullen met de regels (+ korting) van een offerte uit hetzelfde project
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -14,7 +15,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await vulFactuurUitOfferte(parseInt(id), offerteId)
     return NextResponse.json({ ok: true })
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
+    if (!isEigenFout(err)) {
+      console.error('[factuur uit offerte]', err)
+      return NextResponse.json({ error: 'Er ging iets mis' }, { status: 500 })
+    }
+    const msg = err.message
     return NextResponse.json({ error: msg }, { status: /niet gevonden/i.test(msg) ? 404 : 409 })
   }
 }

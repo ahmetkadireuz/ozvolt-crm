@@ -5,6 +5,7 @@ import { berekenTotalen, betaalplanTermijnen, formatEuro } from '@/lib/utils'
 import { requireSession } from '@/lib/session'
 import { ibanAanwezig, ibanLeesbaar } from '@/lib/betalen'
 import { getKlantSessie } from '@/lib/klant-sessie'
+import { parseId } from '@/lib/validatie'
 import { meerprijsInclBtw, parseUoItems, tekstBlokken, type UoItem } from '@/lib/uitgangspunten'
 import { escapeHtml as esc } from '@/lib/tekst'
 import { BEDRIJF_INFO, VERSIE_TEKSTEN } from '@/lib/bedrijf'
@@ -81,7 +82,8 @@ function uoSectieHtml(items: UoItem[], btwPct: number): string {
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const offerteId = parseInt(id)
+  const offerteId = parseId(id)
+  if (!offerteId) return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
 
   // Admin mag alles; een klant alleen eigen, verstuurde offertes
   const isAdmin = !!(await requireSession())
@@ -96,7 +98,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     WHERE o.id = ${offerteId}
   `
   const o = rows[0]
-  if (!o || (!isAdmin && (o.klant_id !== klantId || o.status === 'concept'))) {
+  if (!o || (!isAdmin && (Number(o.klant_id) !== Number(klantId) || o.status === 'concept'))) {
     return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
   }
 

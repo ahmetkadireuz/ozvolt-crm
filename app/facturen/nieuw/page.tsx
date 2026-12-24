@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
+import { vereisSchrijvenActie } from '@/lib/autorisatie'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -44,6 +45,7 @@ export default async function NieuweFactuurPage({
 
   async function createFactuur(formData: FormData) {
     'use server'
+    await vereisSchrijvenActie()
     const r = await projectUitFormulier(formData)
     if ('fout' in r) redirect(`/facturen/nieuw?fout=${r.fout}`)
     const klus = await sql`SELECT id, klant_id FROM klussen WHERE id = ${r.klusId}`

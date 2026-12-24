@@ -45,7 +45,7 @@ export default function KlantLayout({ children }: { children: React.ReactNode })
             <div className="kp-footer-r">
               <a href={telefoonLink()}>{bedrijfTelefoon()}</a>
               <a href={`mailto:${BEDRIJF_INFO.email}`}>{BEDRIJF_INFO.email}</a>
-              <a href="https://www.ozvoltelektro.nl" target="_blank" rel="noreferrer">ozvoltelektro.nl</a>
+              <a href="https://www.ozvoltelektro.nl" target="_blank" rel="noopener noreferrer">ozvoltelektro.nl</a>
             </div>
             <nav className="kp-footer-links" aria-label="Juridische informatie">
               {OPENBARE_PAGINAS.map(p => <a key={p.href} href={p.href}>{p.label}</a>)}

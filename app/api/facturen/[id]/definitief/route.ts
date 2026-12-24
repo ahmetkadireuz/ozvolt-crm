@@ -3,6 +3,7 @@ import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { ensureFactuurKolommen } from '@/lib/facturen'
 import { maakDefinitief, bedragInclBtw } from '@/lib/factuur-definitief'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 /**
  * Knop "Definitief maken" (keuze a): concept → vast nummer, factuurdatum vandaag (NL), status
@@ -26,6 +27,6 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const r = await maakDefinitief(factuurId, { status: 'verstuurd', reden: 'knop Definitief maken' })
     return NextResponse.json({ ok: true, factuurnummer: r.factuurnummer, moneybird: r.moneybird })
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Definitief maken mislukt' }, { status: 400 })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Definitief maken mislukt', '[factuur definitief]') }, { status: 400 })
   }
 }

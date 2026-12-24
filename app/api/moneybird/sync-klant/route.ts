@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { mbHaalOfMaakContact } from '@/lib/moneybird'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 export async function POST(req: NextRequest) {
   const session = await requireSession()
@@ -28,7 +29,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, contact_id: contact.id })
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: msg }, { status: 500 })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Synchroniseren met Moneybird mislukt', '[sync-klant]') }, { status: 500 })
   }
 }

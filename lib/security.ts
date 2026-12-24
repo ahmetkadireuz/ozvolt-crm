@@ -34,9 +34,14 @@ export function rateLimit(ip: string, limit: number, windowMs: number): boolean 
   return true
 }
 
+/** IP van de bezoeker. Op Vercel zet het platform x-real-ip / x-forwarded-for zelf (niet door de klant te vervalsen). */
+export function ipUitHeaders(h: Headers): string {
+  const ip = h.get('x-real-ip')?.trim() || h.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown'
+  return ip.slice(0, 64)
+}
+
 export async function getClientIp(): Promise<string> {
-  const headersList = await headers()
-  return headersList.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown'
+  return ipUitHeaders(await headers())
 }
 
 // Brute-force login bescherming

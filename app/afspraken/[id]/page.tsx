@@ -39,7 +39,7 @@ export default async function AfspraakDetailPage({ params }: { params: Promise<{
           </Link>
           <h1 className="page-title">Werkafspraken {afspraakNr}</h1>
         </div>
-        <a href={`/api/afspraken/${afspraakId}/pdf`} target="_blank" rel="noopener" className="btn btn-ghost btn-sm">
+        <a href={`/api/afspraken/${afspraakId}/pdf`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
           <Icon name="pdf" size={16} />
           PDF bekijken
         </a>

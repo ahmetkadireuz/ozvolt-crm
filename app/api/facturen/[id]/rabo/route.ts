@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { controleerPoging, ensureBetaalpogingen } from '@/lib/betaalpogingen'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 export const runtime = 'nodejs'
 
@@ -19,7 +20,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (pogingen.length === 0) return NextResponse.json({ ok: true, melding: 'Geen lopende betaalpogingen.' })
   const uit: string[] = []
   for (const p of pogingen) {
-    try { uit.push(await controleerPoging(p.id)) } catch (err) { uit.push('✗ ' + (err instanceof Error ? err.message : String(err))) }
+    try { uit.push(await controleerPoging(p.id)) } catch (err) { uit.push('✗ ' + eigenFoutmelding(err, 'Controleren mislukt', '[factuur rabo controle]')) }
   }
   return NextResponse.json({ ok: true, melding: uit.join(' · ') })
 }

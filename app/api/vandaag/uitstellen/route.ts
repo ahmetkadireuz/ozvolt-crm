@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireSession } from '@/lib/session'
+import { vereisSchrijven } from '@/lib/autorisatie'
+import { leesJson } from '@/lib/validatie'
 import { OPVOLG_SOORTEN, stelUit } from '@/lib/opvolgen'
 import type { OpvolgSoort } from '@/lib/opvolgen-teksten'
 
 // POST /api/vandaag/uitstellen { soort, id } — "Later": item op Vandaag (Opvolgen) 3 dagen verbergen.
 export async function POST(req: NextRequest) {
-  if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
-  const body = await req.json().catch(() => ({}))
+  const a = await vereisSchrijven() // meekijk: 403
+  if ('fout' in a) return a.fout
+  const gelezen = await leesJson<Record<string, unknown>>(req, { maxBytes: 2_000 })
+  if (!gelezen.ok) return gelezen.antwoord
+  const body = gelezen.data as Record<string, any>
   const soort = String(body?.soort ?? '') as OpvolgSoort
   const id = Number(body?.id)
   if (!OPVOLG_SOORTEN.includes(soort) || !Number.isInteger(id) || id <= 0) {

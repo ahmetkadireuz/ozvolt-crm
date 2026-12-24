@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic'
 
+import { vereisSchrijvenActie } from '@/lib/autorisatie'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -26,6 +27,7 @@ export default async function NieuweAfspraakPage({
 
   async function createAfspraak(formData: FormData) {
     'use server'
+    await vereisSchrijvenActie()
     const klantId = parseInt(String(formData.get('klant_id') ?? '0'))
     const klusId = parseInt(String(formData.get('klus_id') ?? '0')) || null
     if (!klantId) redirect('/afspraken/nieuw')

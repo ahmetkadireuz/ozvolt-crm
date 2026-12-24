@@ -2,15 +2,19 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { ensureDossierTabellen } from '@/lib/project-dossier'
+import { leesJson, parseId, MAX_OMSCHRIJVING } from '@/lib/validatie'
 
 // POST { tekst } — nieuwe interne aantekening bij een project
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
-  const klusId = parseInt((await params).id)
-  if (!Number.isFinite(klusId)) return NextResponse.json({ error: 'Ongeldig id' }, { status: 400 })
-  const body = await req.json().catch(() => null)
-  const tekst = typeof body?.tekst === 'string' ? body.tekst.trim().slice(0, 4000) : ''
+  const klusId = parseId((await params).id)
+  if (!klusId) return NextResponse.json({ error: 'Ongeldig id' }, { status: 400 })
+  const gelezen = await leesJson(req)
+  if (!gelezen.ok) return gelezen.antwoord
+  const body = gelezen.data
+  const tekst = typeof body.tekst === 'string' ? body.tekst.trim() : ''
   if (!tekst) return NextResponse.json({ error: 'Lege aantekening' }, { status: 400 })
+  if (tekst.length > MAX_OMSCHRIJVING) return NextResponse.json({ error: `Aantekening is te lang (maximaal ${MAX_OMSCHRIJVING} tekens)` }, { status: 400 })
   await ensureDossierTabellen()
   const bestaat = await sql`SELECT 1 FROM klussen WHERE id = ${klusId}`
   if (!bestaat[0]) return NextResponse.json({ error: 'Project niet gevonden' }, { status: 404 })

@@ -10,13 +10,47 @@ import { legLaadpaalVast } from '@/lib/laadpaal-server'
 import { leesBedrag, rondCenten } from '@/lib/bedrag'
 import { berekenTotalen } from '@/lib/utils'
 import { ensurePakketIdsKolom, leesPakketIds } from '@/lib/pakketten'
+import { leesJson, tekst, getal, parseId, datum as leesDatum, MAX_OMSCHRIJVING, ValidatieFout } from '@/lib/validatie'
+import { itemLijst, optioneleUrl, valideer } from '@/lib/invoer'
+
+/** Datum uit het formulier ('JJJJ-MM-DD', of een ISO-moment waarvan alleen de datum telt) */
+const datumVeld = (v: unknown, veld: string, verplicht = false) =>
+  leesDatum(typeof v === 'string' ? v.slice(0, 10) : v, { veld, verplicht })
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireSession()
   if (!session) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
   const { id } = await params
-  const offerteId = parseInt(id)
-  const body = await req.json()
+  const offerteId = parseId(id)
+  if (!offerteId) return NextResponse.json({ error: 'Ongeldig ID' }, { status: 400 })
+  const gelezen = await leesJson(req)
+  if (!gelezen.ok) return gelezen.antwoord
+  const body = gelezen.data as Record<string, any>
+
+  // Invoer begrenzen (vorm blijft gelijk; bedragen worden hieronder apart gecontroleerd)
+  const v = valideer(() => {
+    if (body.wa_items !== undefined) body.wa_items = itemLijst(body.wa_items, { veld: 'Werkafspraken' })
+    if (body.status_notitie !== undefined && body.status_notitie !== null) tekst(body.status_notitie, { veld: 'Statusnotitie', max: MAX_OMSCHRIJVING })
+    if (body.notities !== undefined && body.notities !== null) tekst(body.notities, { veld: 'Notities', max: 10_000 })
+    if (body.datum !== undefined) body.datum = datumVeld(body.datum, 'Datum')
+    if (body.geldig_tot !== undefined) body.geldig_tot = datumVeld(body.geldig_tot, 'Geldig tot')
+    if (body.btw_pct !== undefined && body.btw_pct !== null) getal(body.btw_pct, { veld: 'Btw-percentage', min: 0, max: 100 })
+    if (body.betaal_url !== undefined) body.betaal_url = optioneleUrl(body.betaal_url, 'Betaallink')
+    if (body.betaal_url_2 !== undefined) body.betaal_url_2 = optioneleUrl(body.betaal_url_2, 'Betaallink 2')
+    if (body.regels !== undefined && body.regels !== null) {
+      if (!Array.isArray(body.regels) || body.regels.length > 500) throw new ValidatieFout('regels', 'Regels zijn ongeldig (maximaal 500)')
+      for (const [i, r] of body.regels.entries()) {
+        if (!r || typeof r !== 'object' || Array.isArray(r)) throw new ValidatieFout('regels', `Regel ${i + 1} is ongeldig`)
+        tekst(r.omschrijving, { veld: `Omschrijving in regel ${i + 1}`, max: 1000 })
+        tekst(r.beschrijving, { veld: `Beschrijving in regel ${i + 1}`, max: MAX_OMSCHRIJVING })
+      }
+    }
+    if (body.uo_items !== undefined && Array.isArray(body.uo_items) && body.uo_items.length > 200) {
+      throw new ValidatieFout('uo_items', 'Te veel uitgangspunten/opties (maximaal 200)')
+    }
+    return true
+  })
+  if (!v.ok) return v.antwoord
 
   // Alleen wa_items updaten (punten editor klussenpagina)
   if (body.wa_items !== undefined && Object.keys(body).length === 1) {
@@ -172,6 +206,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
   const { id } = await params
-  await sql`DELETE FROM offertes WHERE id = ${parseInt(id)}`
+  const offerteId = parseId(id)
+  if (!offerteId) return NextResponse.json({ error: 'Ongeldig ID' }, { status: 400 })
+  await sql`DELETE FROM offertes WHERE id = ${offerteId}`
   return NextResponse.json({ ok: true })
 }

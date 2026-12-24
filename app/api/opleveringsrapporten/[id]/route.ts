@@ -3,9 +3,12 @@ import { requireSession } from '@/lib/session'
 import { sql } from '@/lib/db'
 import { ensureProjectbeheerTables } from '@/lib/projectbeheer'
 import { werkProjectstatusBijVeilig } from '@/lib/projectstatus'
+import { leesJson, MAX_OMSCHRIJVING } from '@/lib/validatie'
 
+// Alleen een png/jpeg/webp-afbeelding als data-URL (geen svg: dat kan script bevatten), max ~1,5 MB
+const HANDTEKENING_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/
 function veiligeHandtekening(sig: unknown): string | null {
-  return typeof sig === 'string' && sig.startsWith('data:image/') ? sig : null
+  return typeof sig === 'string' && sig.length <= 1_500_000 && HANDTEKENING_RE.test(sig) ? sig : null
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +29,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const rapportId = parseInt(id)
   if (isNaN(rapportId)) return NextResponse.json({ error: 'Ongeldig ID' }, { status: 400 })
 
-  const body = await req.json()
+  // Ruimere limiet: twee handtekeningen als afbeelding + rapportinhoud
+  const gelezen = await leesJson(req, { maxBytes: 4_000_000 })
+  if (!gelezen.ok) return gelezen.antwoord
+  const body = gelezen.data as Record<string, any>
+  if (typeof body.titel === 'string' && body.titel.trim().length > 200) {
+    return NextResponse.json({ error: 'Titel is te lang (maximaal 200 tekens)' }, { status: 400 })
+  }
+  if (typeof body.notities === 'string' && body.notities.length > MAX_OMSCHRIJVING) {
+    return NextResponse.json({ error: `Notities zijn te lang (maximaal ${MAX_OMSCHRIJVING} tekens)` }, { status: 400 })
+  }
   await ensureProjectbeheerTables()
 
   if (body.inhoud !== undefined) {

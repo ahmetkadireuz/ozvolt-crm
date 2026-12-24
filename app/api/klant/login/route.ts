@@ -1,16 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { valideerEnGebruikKlantToken, maakKlantSessie, veiligKlantPad, KLANT_COOKIE, SESSIE_DAGEN } from '@/lib/klant-sessie'
+import { ipUitHeaders } from '@/lib/security'
+import { controleerBlokkade, registreerPoging } from '@/lib/login-beveiliging'
+
+export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
+  const geenToegang = () => NextResponse.redirect(new URL('/klant/geen-toegang', req.url))
+  const ip = ipUitHeaders(req.headers)
+
+  // Rate limit per IP (20 mislukte pogingen per 15 minuten, daarna 15 minuten geblokkeerd)
+  const blokkade = await controleerBlokkade({ ip, soort: 'klant' })
+  if (blokkade.geblokkeerd) return geenToegang()
+
   const token = req.nextUrl.searchParams.get('token')
-  if (!token) {
-    return NextResponse.redirect(new URL('/klant/geen-toegang', req.url))
+  if (!token || token.length > 200 || !/^[A-Za-z0-9_-]+$/.test(token)) {
+    await registreerPoging({ ip, gelukt: false, soort: 'klant' })
+    return geenToegang()
   }
 
   const klantId = await valideerEnGebruikKlantToken(token)
   if (!klantId) {
-    return NextResponse.redirect(new URL('/klant/geen-toegang', req.url))
+    await registreerPoging({ ip, gelukt: false, soort: 'klant' })
+    return geenToegang()
   }
+  await registreerPoging({ ip, gelukt: true, soort: 'klant' })
 
   // Eigen sessietoken (SESSIE_DAGEN); elke klik op de portaallink verlengt de sessie
   const sessieToken = await maakKlantSessie(klantId, SESSIE_DAGEN * 24)

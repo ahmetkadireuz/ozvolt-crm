@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { zetOpVervallen } from '@/lib/facturen'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 /**
  * Onbetaalde factuur die niet in Moneybird staat op 'vervallen' (verplichte reden).
@@ -17,6 +18,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await zetOpVervallen(factuurId, String(body?.reden ?? ''))
     return NextResponse.json({ ok: true })
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Vervallen mislukt' }, { status: 409 })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Vervallen mislukt', '[factuur vervallen]') }, { status: 409 })
   }
 }

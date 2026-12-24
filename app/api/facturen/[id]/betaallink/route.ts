@@ -4,6 +4,7 @@ import { requireSession } from '@/lib/session'
 import { zorgVoorMoneybirdFactuur } from '@/lib/moneybird-sync'
 import { ensureFactuurKolommen } from '@/lib/facturen'
 import { maakDefinitief } from '@/lib/factuur-definitief'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -25,7 +26,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await sql`UPDATE facturen SET betaal_url = ${betaalUrl}, bijgewerkt_op = NOW() WHERE id = ${factuurId}`
     return NextResponse.json({ ok: true, betaalUrl })
   } catch (err: any) {
-    console.error('[moneybird factuur betaallink]', err)
-    return NextResponse.json({ error: err?.message ?? 'Moneybird fout' }, { status: 500 })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Moneybird fout', '[moneybird factuur betaallink]') }, { status: 500 })
   }
 }

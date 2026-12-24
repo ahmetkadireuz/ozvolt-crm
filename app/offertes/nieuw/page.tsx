@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic'
 
+import { vereisSchrijvenActie } from '@/lib/autorisatie'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -43,6 +44,7 @@ export default async function NieuweOffertePage({
 
   async function createOfferte(formData: FormData) {
     'use server'
+    await vereisSchrijvenActie()
     const r = await projectUitFormulier(formData)
     if ('fout' in r) {
       const terug = formData.get('klus_id') ? `klus=${formData.get('klus_id')}&` : ''

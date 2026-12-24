@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "..",
+    "paths": {
+      "@/lib/db": ["tests/mocks/db-spy.ts"],
+      "@/lib/session": ["tests/mocks/session.ts"],
+      "@/lib/mail": ["tests/mocks/mail.ts"],
+      "@/*": ["./*"]
+    }
+  }
+}

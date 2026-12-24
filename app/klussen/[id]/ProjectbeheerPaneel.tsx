@@ -60,7 +60,7 @@ export default function ProjectbeheerPaneel({ klusId, rapporten, omzet, kosten }
                   <span style={{ flexShrink: 0, fontSize: '.7rem', fontWeight: 800, padding: '3px 9px', borderRadius: 99, background: 'var(--surface-mute)', color: 'var(--text-mute)' }}>Niet getekend</span>
                 )}
                 <a href={`/klussen/${klusId}/oplevering?rapport=${r.id}`} className="btn btn-ghost btn-sm">Bewerken</a>
-                <a href={`/rapporten/${r.id}/print`} target="_blank" className="btn btn-ghost btn-sm">Print</a>
+                <a href={`/rapporten/${r.id}/print`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">Print</a>
               </div>
             ))}
           </div>

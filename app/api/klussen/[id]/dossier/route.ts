@@ -4,6 +4,7 @@ import { requireSession } from '@/lib/session'
 import { HANDMATIGE_STAPPEN, OPLEVER_PUNTEN, zorgVoorDossier } from '@/lib/project-dossier'
 import { werkProjectstatusBijVeilig } from '@/lib/projectstatus'
 import { vandaagSleutel } from '@/lib/tijd'
+import { leesJson } from '@/lib/validatie'
 import { normaliseerVast } from '@/lib/schouwing-offerte'
 
 const sleutelOk = (k: unknown): k is string => typeof k === 'string' && /^[a-z_]{1,40}$/.test(k)
@@ -20,8 +21,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
   const klusId = parseInt((await params).id)
   if (!Number.isFinite(klusId)) return NextResponse.json({ error: 'Ongeldig id' }, { status: 400 })
-  const body = await req.json().catch(() => null)
-  if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Ongeldige invoer' }, { status: 400 })
+  const gelezen = await leesJson<Record<string, any>>(req, { maxBytes: 100_000 })
+  if (!gelezen.ok) return gelezen.antwoord
+  const body = gelezen.data
 
   const bestaat = await sql`SELECT 1 FROM klussen WHERE id = ${klusId}`
   if (!bestaat[0]) return NextResponse.json({ error: 'Project niet gevonden' }, { status: 404 })

@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { allePakketten, leesPakketInvoer, pakketAanmaken, pakketOphalen } from '@/lib/pakketten'
-import { eigenaarOf403 } from './eigenaar'
+import { eigenaarOf403, lezerOf403 } from './eigenaar'
 
 export const dynamic = 'force-dynamic'
 
 // GET /api/pakketten?actief=1 — pakketten met regels en actuele productprijzen (alleen eigenaar)
 export async function GET(req: NextRequest) {
-  const a = await eigenaarOf403()
+  const a = await lezerOf403()
   if ('fout' in a) return a.fout
   const pakketten = await allePakketten(a.rol, { alleenActief: req.nextUrl.searchParams.get('actief') === '1' })
   return NextResponse.json({ pakketten }, { headers: { 'Cache-Control': 'no-store' } })

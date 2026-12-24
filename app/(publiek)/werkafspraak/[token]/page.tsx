@@ -50,6 +50,8 @@ export const metadata: Metadata = {
 
 export default async function WerkafspraakPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
+  // accept_token is willekeurige hex: andere waarden niet eens opzoeken
+  if (!/^[a-f0-9]{32,128}$/i.test(token)) notFound()
 
   const rows = await sql`
     SELECT w.*, k.naam AS klant_naam, k.email AS klant_email,

@@ -3,6 +3,7 @@ import { sql } from '@/lib/db'
 import { requireSession } from '@/lib/session'
 import { zorgVoorMoneybirdFactuur, nietNaarMoneybird } from '@/lib/moneybird-sync'
 import { ensureFactuurKolommen, logFactuur } from '@/lib/facturen'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 export async function POST(req: NextRequest) {
   const session = await requireSession()
@@ -42,7 +43,8 @@ export async function POST(req: NextRequest) {
       moneybird_url: opgeslagen[0]?.moneybird_url ?? null,
     })
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
+    // Alleen eigen meldingen (Moneybird-fout, ontbrekende gegevens); DB-/driverfouten generiek (wel gelogd)
+    const msg = eigenFoutmelding(err, 'Synchroniseren met Moneybird mislukt', '[sync-factuur]')
     console.error('[moneybird sync-factuur]', msg)
     await sql`UPDATE facturen SET moneybird_sync_fout = ${msg.slice(0, 1000)}, moneybird_sync_op = NOW() WHERE id = ${Number(factuurId)}`.catch(() => {})
     await logFactuur(Number(factuurId), 'moneybird_fout', { reden: msg })

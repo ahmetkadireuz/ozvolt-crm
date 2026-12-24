@@ -5,6 +5,7 @@ import { vervangTikkieNaBedragwijziging } from '@/lib/tikkie'
 import { maakDefinitief } from '@/lib/factuur-definitief'
 import { naCreditnota } from '@/lib/moneybird-sync'
 import { leesBedrag } from '@/lib/bedrag'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 // Meer-/minderwerk op een nog open voorschot- of eindfactuur: nieuw bedrag via één correctieregel.
 // Alleen deze factuur verandert; de andere helft van de splitsing blijft zoals hij is.
@@ -36,7 +37,7 @@ async function verwerk(req: NextRequest, params: Promise<{ id: string }>, verwij
     if (r.gewijzigd) await vervangTikkieNaBedragwijziging(factuurId)
     return NextResponse.json({ ok: true, ...r })
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Bedrag aanpassen mislukt' }, { status: 400 })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Bedrag aanpassen mislukt', '[factuur bedrag]') }, { status: 400 })
   }
 }
 

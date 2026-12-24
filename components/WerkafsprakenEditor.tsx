@@ -157,7 +157,7 @@ export default function WerkafsprakenEditor({ initialItems = [], initialBijlagen
         {bijlagen.map((b, i) => (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', background: 'var(--surface-mute)', border: '1px solid var(--line)', borderRadius: 6, marginBottom: 6 }}>
             <Icon name="pdf" size={18} style={{ color: '#dc2626' }} />
-            <a href={b.url} target="_blank" rel="noreferrer" style={{ flex: 1, fontSize: '.82rem', fontWeight: 600, color: 'var(--text)', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <a href={b.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1, fontSize: '.82rem', fontWeight: 600, color: 'var(--text)', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {b.naam}
             </a>
             <span style={{ fontSize: '.72rem', color: 'var(--text-soft)', whiteSpace: 'nowrap' }}>{formatBytes(b.grootte)}</span>

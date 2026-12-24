@@ -19,6 +19,22 @@ TSX_TSCONFIG_PATH=tests/tsconfig.json NODE_PATH=/tmp/testdeps/node_modules \
 `tests/tsconfig.json` vervangt `@/lib/db` (pg i.p.v. Neon), `@/lib/session` (altijd ingelogd) en
 `@/lib/mail` (geen echte mail). De test wist het `public`-schema van de testdatabase.
 
+## Beveiliging (PR beveiliging A)
+
+```bash
+# Accounts, login-migratie, rate limit, sessie-intrekking, meekijk, CSRF, 401 op alle beheer-routes, IDOR
+TEST_DATABASE_URL=postgres://postgres@localhost:54329/postgres \
+TSX_TSCONFIG_PATH=tests/tsconfig.beveiliging.json NODE_PATH=/tmp/testdeps/node_modules \
+/tmp/testdeps/node_modules/.bin/tsx --test tests/beveiliging.test.ts
+
+# Webhook-signaturen (Rabo, Tikkie, Moneybird), cron, bot, uploads, foutmeldingen — zonder database
+TSX_TSCONFIG_PATH=tests/tsconfig.webhooks.json NODE_PATH=/tmp/testdeps/node_modules \
+/tmp/testdeps/node_modules/.bin/tsx --test tests/webhooks.test.ts
+```
+
+`tsconfig.beveiliging.json` vervangt `@/lib/session` en `@/lib/klant-sessie` door instelbare mocks
+(`zetTestSessie`, `zetTestKlant`); `tsconfig.webhooks.json` vervangt `@/lib/db` door een spion zonder database.
+
 ## Vandaag, Geld deze maand, Opvolgen en projectbord
 
 ```bash

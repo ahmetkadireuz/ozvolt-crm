@@ -120,7 +120,7 @@ export default function OpleveringsFormulier({ klusId, klantId, klantNaam, typeW
         <span style={{ fontWeight: 700, color: 'var(--text)' }}>{typeWerk || 'Werkzaamheden'}</span>
         <div style={{ display: 'flex', gap: 8 }}>
           {rapportId && (
-            <a href={`/rapporten/${rapportId}/print`} target="_blank" className="btn btn-ghost btn-sm">
+            <a href={`/rapporten/${rapportId}/print`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
               <Icon name="download" size={15} /> Afdrukken / PDF
             </a>
           )}

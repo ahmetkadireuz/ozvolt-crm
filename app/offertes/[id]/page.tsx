@@ -16,7 +16,8 @@ import { mislukteVerzendingen } from '@/lib/verzendlog'
 import OfferteKoppelen from '@/app/klussen/[id]/OfferteKoppelen'
 import crypto from 'crypto'
 import { getSession } from '@/lib/session'
-import { isEigenaar, regelVoorRol, rolUitSessie } from '@/lib/producten'
+import { regelVoorRol, rolUitSessie } from '@/lib/producten'
+import { magMargesZien } from '@/lib/producten-shared'
 import { formatDatum } from '@/lib/tijd'
 import { haalDossier, type Foto } from '@/lib/project-dossier'
 import SchouwingsFotos from './SchouwingsFotos'
@@ -64,7 +65,8 @@ export default async function OfferteDetailPage({
   const offerte = JSON.parse(JSON.stringify(offerteRows[0]))
   // Inkoopprijzen in productregels alleen voor de eigenaar
   const rol = rolUitSessie(await getSession())
-  const eigenaar = isEigenaar(rol)
+  // Inkoop/marge zien: eigenaar en meekijk (meekijk kan niets opslaan: proxy geeft 403)
+  const eigenaar = magMargesZien(rol)
   if (Array.isArray(offerte.regels)) offerte.regels = offerte.regels.map((r: any) => regelVoorRol(r, rol))
 
   const totalen = berekenTotalen(offerte.regels ?? [], offerte.korting_pct, offerte.btw_pct)
@@ -192,7 +194,7 @@ export default async function OfferteDetailPage({
           </div>
         </div>
         <div className={s.kopKnoppen}>
-          <KnopLink href={`/api/offertes/${offerteId}/pdf`} target="_blank" soort="rustig" icoon={<Icon name="download" size={16} />}>
+          <KnopLink href={`/api/offertes/${offerteId}/pdf`} target="_blank" rel="noopener noreferrer" soort="rustig" icoon={<Icon name="download" size={16} />}>
             PDF
           </KnopLink>
         </div>

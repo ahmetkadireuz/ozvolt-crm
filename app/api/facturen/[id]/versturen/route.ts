@@ -12,6 +12,7 @@ import { betaalProvider } from '@/lib/betalen'
 import { raboBetaalLink } from '@/lib/betaalpogingen'
 import { haalKlantBlok } from '@/lib/klant-gegevens'
 import { formatDatum } from '@/lib/tijd'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
@@ -71,7 +72,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       tikkieUrl = await raboBetaalLink(vers ? { ...vers, status: vers.status === 'concept' ? 'verstuurd' : vers.status } : vers)
       if (!tikkieUrl) tikkieFout = 'Rabo Smart Pay is niet ingesteld (RABO_SMARTPAY_*)'
     } catch (err) {
-      tikkieFout = err instanceof Error ? err.message : String(err)
+      // Alleen eigen meldingen (bv. RaboFout) naar de gebruiker; DB-/driverfouten generiek (wel gelogd)
+      tikkieFout = eigenFoutmelding(err, 'Betaallink maken mislukt', '[betaallink bij versturen]')
       console.error('[betaallink bij versturen]', tikkieFout)
     }
   } else if (!rabo && !oudeStijl5050 && totalen.inclBtw > 0 && factuur.status !== 'betaald') {

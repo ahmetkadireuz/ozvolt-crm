@@ -25,8 +25,10 @@ export type MenuItem = {
 
 export type MenuGroep = { titel?: string; items: MenuItem[] }
 
-const IEDEREEN: Rol[] = ['eigenaar', 'monteur']
+const IEDEREEN: Rol[] = ['eigenaar', 'meekijk', 'monteur']
 const EIGENAAR: Rol[] = ['eigenaar']
+/** Eigenaar en meekijk (boekhouder, alleen lezen) */
+const LEZEN: Rol[] = ['eigenaar', 'meekijk']
 
 export const MENU: MenuGroep[] = [
   {
@@ -40,23 +42,23 @@ export const MENU: MenuGroep[] = [
       { href: '/klussen', label: 'Projecten', icoon: 'briefcase', rollen: IEDEREEN, actiefOp: ['/projecten'], teller: 'nieuw' },
       { href: '/projecten/bord', label: 'Projectbord', icoon: 'dashboard', rollen: IEDEREEN, sub: true },
       { href: '/agenda', label: 'Agenda', icoon: 'calendar', rollen: IEDEREEN, actiefOp: ['/afspraken'] },
-      { href: '/klanten', label: 'Klanten', icoon: 'users', rollen: EIGENAAR },
+      { href: '/klanten', label: 'Klanten', icoon: 'users', rollen: LEZEN },
     ],
   },
   {
     titel: 'Geld',
     items: [
-      { href: '/offertes', label: 'Offertes', icoon: 'file-text', rollen: EIGENAAR },
-      { href: '/facturen', label: 'Facturen', icoon: 'receipt', rollen: EIGENAAR },
-      { href: '/inkoop', label: 'Inkoop & kosten', kort: 'Inkoop', icoon: 'cart', rollen: EIGENAAR, actiefOp: ['/kosten', '/bonnen'] },
+      { href: '/offertes', label: 'Offertes', icoon: 'file-text', rollen: LEZEN },
+      { href: '/facturen', label: 'Facturen', icoon: 'receipt', rollen: LEZEN },
+      { href: '/inkoop', label: 'Inkoop & kosten', kort: 'Inkoop', icoon: 'cart', rollen: LEZEN, actiefOp: ['/kosten', '/bonnen'] },
     ],
   },
   {
     titel: 'Kantoor',
     items: [
-      { href: '/producten', label: 'Producten & prijzen', kort: 'Producten', icoon: 'tag', rollen: EIGENAAR },
-      { href: '/groepenverklaring', label: 'Documenten & keuringen', kort: 'Documenten', icoon: 'folder', rollen: EIGENAAR },
-      { href: '/cijfers', label: 'Boekhouding & cijfers', kort: 'Cijfers', icoon: 'chart', rollen: EIGENAAR, actiefOp: ['/instellingen/boekhouding', '/fiscaal'] },
+      { href: '/producten', label: 'Producten & prijzen', kort: 'Producten', icoon: 'tag', rollen: LEZEN },
+      { href: '/groepenverklaring', label: 'Documenten & keuringen', kort: 'Documenten', icoon: 'folder', rollen: LEZEN },
+      { href: '/cijfers', label: 'Boekhouding & cijfers', kort: 'Cijfers', icoon: 'chart', rollen: LEZEN, actiefOp: ['/instellingen/boekhouding', '/fiscaal'] },
       { href: '/instellingen', label: 'Instellingen', icoon: 'settings', rollen: EIGENAAR },
     ],
   },

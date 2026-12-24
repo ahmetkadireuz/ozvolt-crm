@@ -778,7 +778,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
                 : <Punt>Alle bedragen in het totaal zijn inclusief {btwPct}% btw.</Punt>)}
               {opties.length > 0 && <Punt>Opties zijn niet in het totaal opgenomen en voeren wij alleen uit na overleg met u.</Punt>}
               <Punt>1 jaar garantie op de uitgevoerde werkzaamheden, vanaf de dag van oplevering.</Punt>
-              <Punt>Op al onze werkzaamheden zijn onze <a href={VOORWAARDEN_URL} target="_blank" rel="noreferrer">algemene voorwaarden</a> van toepassing.</Punt>
+              <Punt>Op al onze werkzaamheden zijn onze <a href={VOORWAARDEN_URL} target="_blank" rel="noopener noreferrer">algemene voorwaarden</a> van toepassing.</Punt>
             </ul>
           </div>
 
@@ -787,7 +787,7 @@ export default function OfferteDocument({ o, tekenen, onderaan }: {
               <h3 className="od-mono od-sub">Bijlagen</h3>
               <div className="od-bijlagen-list">
                 {bijlagen.map((b: any, i: number) => (
-                  <a key={i} href={b.url} target="_blank" rel="noreferrer" className="od-bijlage-item">
+                  <a key={i} href={b.url} target="_blank" rel="noopener noreferrer" className="od-bijlage-item">
                     <Icon name="pdf" size={20} className="od-bijlage-icon" />
                     <span className="od-bijlage-naam">{tekst(b.naam) || `Bijlage ${i + 1}`}</span>
                     {tekst(b.type) && <span className="od-bijlage-type od-mono">{b.type}</span>}

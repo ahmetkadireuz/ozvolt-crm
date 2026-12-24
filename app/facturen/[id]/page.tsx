@@ -130,7 +130,7 @@ export default async function FactuurDetailPage({ params }: { params: Promise<{ 
           </div>
         </div>
         <div className="doc-kop-acties">
-          <Link href={`/api/facturen/${factuurId}/pdf`} target="_blank" className="btn btn-ghost btn-sm">
+          <Link href={`/api/facturen/${factuurId}/pdf`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
             <Icon name="download" size={16} />
             PDF
           </Link>

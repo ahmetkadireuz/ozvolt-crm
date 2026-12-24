@@ -6,6 +6,7 @@ import { zorgVoorMoneybirdFactuur } from '@/lib/moneybird-sync'
 import { idealAan } from '@/lib/betalen'
 import { ensureFactuurKolommen } from '@/lib/facturen'
 import { vandaagSleutel } from '@/lib/tijd'
+import { parseId } from '@/lib/validatie'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const klantId = await getKlantSessie()
@@ -13,7 +14,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!idealAan()) return NextResponse.json({ error: 'Online betalen via iDEAL is uitgeschakeld — betaal via overschrijving' }, { status: 403 })
 
   const { id } = await params
-  const factuurId = parseInt(id)
+  const factuurId = parseId(id)
+  if (!factuurId) return NextResponse.json({ error: 'Niet gevonden' }, { status: 404 })
 
   const url = new URL(req.url)
   const termijn = (url.searchParams.get('termijn') === '2' ? 2 : 1) as 1 | 2
@@ -61,8 +63,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }
       return NextResponse.json({ url: betaalUrl })
     } catch (err: unknown) {
+      // Foutdetails (Moneybird/SQL) alleen in de log, niet naar de klant
       console.error('[klant betaal-link]', err)
-      return NextResponse.json({ error: err instanceof Error ? err.message : 'Moneybird fout' }, { status: 500 })
+      return NextResponse.json({ error: 'Online betalen lukt nu even niet — probeer het later opnieuw of betaal via overschrijving' }, { status: 500 })
     }
   }
 
@@ -107,8 +110,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     return NextResponse.json({ url: betaalUrl })
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Moneybird fout'
     console.error('[klant betaal-link]', err)
-    return NextResponse.json({ error: msg }, { status: 500 })
+    return NextResponse.json({ error: 'Online betalen lukt nu even niet — probeer het later opnieuw of betaal via overschrijving' }, { status: 500 })
   }
 }

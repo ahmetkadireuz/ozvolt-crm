@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sql } from '@/lib/db'
 import { ensurePakkettenTabellen, leesPakketInvoer, pakketBijwerken, pakketOphalen } from '@/lib/pakketten'
-import { eigenaarOf403, parseId } from '../eigenaar'
+import { eigenaarOf403, lezerOf403, parseId } from '../eigenaar'
 
 export const dynamic = 'force-dynamic'
 
 type Ctx = { params: Promise<{ id: string }> }
 
 export async function GET(_req: NextRequest, { params }: Ctx) {
-  const a = await eigenaarOf403()
+  const a = await lezerOf403()
   if ('fout' in a) return a.fout
   const id = parseId((await params).id)
   if (!id) return NextResponse.json({ error: 'Ongeldig id' }, { status: 400 })

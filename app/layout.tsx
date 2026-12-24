@@ -95,9 +95,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* Gekozen thema toepassen vóór het tekenen (geen witte flits in donkere modus) */}
         <script nonce={headersList.get('x-nonce') ?? undefined} dangerouslySetInnerHTML={{ __html: THEMA_SCRIPT }} />
       </head>
-      <body>
+      <body className={rol === 'meekijk' ? 'alleen-lezen' : undefined}>
         {showSidebar && <Sidebar nieuwCount={nieuwCount} notifCount={notifCount} rol={rol} />}
         <main className={showSidebar ? 'main-content' : ''}>
+          {showSidebar && rol === 'meekijk' && (
+            <div className="meekijk-balk" role="status">Meekijk-account: je kunt alles bekijken, maar niets wijzigen.</div>
+          )}
           {children}
         </main>
         {showSidebar && <MobileFab />}

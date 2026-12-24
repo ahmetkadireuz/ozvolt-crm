@@ -358,7 +358,7 @@ export function OpleveringKaart({ klusId, punten, rapporten }: { klusId: number;
           </a>
           <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
             <span className={`vd-chip ${r.getekend_op ? 'chip-groen' : 'chip-amber'}`}>{r.getekend_op ? 'getekend' : 'niet getekend'}</span>
-            <a href={`/rapporten/${r.id}/print`} target="_blank" className="vd-meer" style={{ fontSize: '.78rem' }}>Print</a>
+            <a href={`/rapporten/${r.id}/print`} target="_blank" rel="noopener noreferrer" className="vd-meer" style={{ fontSize: '.78rem' }}>Print</a>
           </span>
         </div>
       ))}

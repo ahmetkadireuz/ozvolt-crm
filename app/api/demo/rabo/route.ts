@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/session'
 import { zorgVoorDemoKlant } from '@/lib/demo'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 // Maakt (idempotent) de demo-klant voor de Rabobank-beoordeling. Alleen voor de beheerder.
 export async function POST(req: NextRequest) {
@@ -14,7 +15,6 @@ export async function POST(req: NextRequest) {
     const r = await zorgVoorDemoKlant(email || null)
     return NextResponse.json({ ok: true, ...r })
   } catch (err) {
-    console.error('[demo rabo]', err)
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Aanmaken mislukt' }, { status: 500 })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Aanmaken mislukt', '[demo rabo]') }, { status: 500 })
   }
 }

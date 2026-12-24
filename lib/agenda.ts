@@ -49,6 +49,7 @@ export function leesAgendaInvoer(body: any): { fout: string } | { invoer: Agenda
     return Number.isInteger(n) && n > 0 ? n : null
   }
   const notities = String(body?.notities ?? '').trim() || null
+  if (notities && notities.length > 5000) return { fout: 'De notities zijn te lang (max. 5000 tekens).' }
 
   return { invoer: { titel, start, eind, notities, klant_id: id(body?.klant_id), klus_id: id(body?.klus_id), status } }
 }

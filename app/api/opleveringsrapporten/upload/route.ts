@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireSession } from '@/lib/session'
+import { vereisSchrijven } from '@/lib/autorisatie'
+import { parseId } from '@/lib/validatie'
+import { uploadTeGroot } from '@/lib/upload-controle'
 import { sql } from '@/lib/db'
 import { bewaarBestand, FOTO_TYPES_MET_HEIC } from '@/lib/bestanden'
 
@@ -7,12 +9,15 @@ const MAX_BYTES = 15 * 1024 * 1024
 
 // Foto voor een opleverrapport. Privé opgeslagen; de klant van het project ziet hem in zijn rapport.
 export async function POST(req: NextRequest) {
-  const session = await requireSession()
-  if (!session) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
+  const a = await vereisSchrijven()
+  if ('fout' in a) return a.fout
+  const teGroot = uploadTeGroot(req, MAX_BYTES)
+  if (teGroot) return teGroot
 
-  const form = await req.formData()
-  const klusId = parseInt(String(form.get('klus_id') ?? ''))
-  if (!Number.isFinite(klusId)) return NextResponse.json({ error: 'Project ontbreekt' }, { status: 400 })
+  const form = await req.formData().catch(() => null)
+  if (!form) return NextResponse.json({ error: 'Ongeldig formulier' }, { status: 400 })
+  const klusId = parseId(form.get('klus_id'))
+  if (!klusId) return NextResponse.json({ error: 'Project ontbreekt' }, { status: 400 })
   const klus = await sql`SELECT klant_id FROM klussen WHERE id = ${klusId}`
   if (!klus[0]) return NextResponse.json({ error: 'Project niet gevonden' }, { status: 404 })
 

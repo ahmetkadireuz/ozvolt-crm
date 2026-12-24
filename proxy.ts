@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { jwtVerify } from 'jose'
 import { STRENG_AFDWINGEN, isBestandRoute, maakNonce, strengeCsp } from '@/lib/csp'
+import { controleerSessieToken } from '@/lib/sessie-kern'
+import { meekijkMag } from '@/lib/rollen'
+import { csrfNodig, zelfdeHerkomst } from '@/lib/csrf'
+
+// Maximale JSON-body (de route-helpers in lib/validatie.ts begrenzen per route verder)
+const MAX_JSON_BYTES = 2_000_000
+
+// Paden die je ook met een verplichte wachtwoordwijziging (startwachtwoord) mag openen
+const WIJZIGEN_PADEN = ['/wachtwoord', '/api/auth/wachtwoord', '/api/auth/logout']
 
 // Routes volledig publiek toegankelijk (geen sessie vereist)
 const PUBLIC_PATHS = [
@@ -64,8 +72,20 @@ const SESSION_COOKIE = 'ozvolt_crm_session'
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
+  const method = req.method.toUpperCase()
 
-  const isStaticFile = /\.(png|jpg|jpeg|gif|svg|webp|ico|woff|woff2|ttf)$/i.test(pathname)
+  // CSRF: schrijfverzoeken alleen vanaf de eigen site (Origin/Referer), behalve webhooks/bot/cron
+  if (csrfNodig(pathname, method) && !zelfdeHerkomst(req.headers, req.nextUrl.host)) {
+    return NextResponse.json({ error: 'Verzoek geweigerd' }, { status: 403 })
+  }
+  // Grote JSON-bodies meteen weigeren
+  if ((req.headers.get('content-type') ?? '').includes('application/json')
+    && Number(req.headers.get('content-length') ?? '0') > MAX_JSON_BYTES) {
+    return NextResponse.json({ error: 'Verzoek is te groot' }, { status: 413 })
+  }
+
+  // Nooit voor /api/: anders zou /api/klussen/5.png de sessiecontrole overslaan
+  const isStaticFile = !pathname.startsWith('/api/') && /\.(png|jpg|jpeg|gif|svg|webp|ico|woff|woff2|ttf)$/i.test(pathname)
   const isPublic = isStaticFile || PUBLIC_PATHS.some(p => matchPad(pathname, p))
 
   // Nonce per verzoek: Next.js leest hem uit de CSP-requestheader en zet hem op zijn eigen <script>-tags;
@@ -121,14 +141,9 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL('/login', req.url))
   }
 
-  try {
-    // Zelfde sleutel als lib/session.ts; in productie zonder SESSION_SECRET nooit een bekende fallback accepteren
-    const s = process.env.SESSION_SECRET
-    if (!s && process.env.NODE_ENV === 'production') throw new Error('SESSION_SECRET ontbreekt')
-    const secret = new TextEncoder().encode(s || 'dev-secret-change-in-production-min-32-chars!!')
-    await jwtVerify(token, secret)
-    return res
-  } catch {
+  // Handtekening, vervaltijd en (bij een gebruikersaccount) actief + sessie-versie (korte cache)
+  const sessie = await controleerSessieToken(token)
+  if (!sessie) {
     if (isApi) {
       const fout = NextResponse.json({ error: 'Sessie verlopen' }, { status: 401 })
       fout.cookies.delete(SESSION_COOKIE)
@@ -138,8 +153,27 @@ export async function proxy(req: NextRequest) {
     redirect.cookies.delete(SESSION_COOKIE)
     return redirect
   }
+
+  // Startwachtwoord: eerst een eigen wachtwoord kiezen
+  if (sessie.wijzigen && !WIJZIGEN_PADEN.some(p => matchPad(pathname, p))) {
+    if (isApi || method !== 'GET') return NextResponse.json({ error: 'Kies eerst een eigen wachtwoord' }, { status: 403 })
+    return NextResponse.redirect(new URL('/wachtwoord', req.url))
+  }
+
+  // Meekijk (alleen lezen): geen schrijfacties (ook geen server actions) en niet in Instellingen
+  if (sessie.rol === 'meekijk' && !meekijkMag(pathname, method)) {
+    if (isApi || method !== 'GET') return NextResponse.json({ error: 'Je hebt alleen leesrechten' }, { status: 403 })
+    return NextResponse.redirect(new URL('/', req.url))
+  }
+  // Monteur bestaat nog niet als account; voor de zekerheid ook alleen lezen tot die rol gebouwd is
+  if (sessie.rol === 'monteur' && method !== 'GET' && method !== 'HEAD' && !WIJZIGEN_PADEN.some(p => matchPad(pathname, p))) {
+    return NextResponse.json({ error: 'Geen toegang' }, { status: 403 })
+  }
+
+  return res
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icons|.*\\.png|.*\\.jpg|.*\\.jpeg|.*\\.svg|.*\\.webp|.*\\.gif).*)'],
+  // '/api/:path*' apart: de uitzondering voor .png/.jpg hieronder mag nooit een API-route overslaan
+  matcher: ['/api/:path*', '/((?!_next/static|_next/image|favicon.ico|icons|.*\\.png|.*\\.jpg|.*\\.jpeg|.*\\.svg|.*\\.webp|.*\\.gif).*)'],
 }

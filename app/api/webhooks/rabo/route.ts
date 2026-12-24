@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { controleerMelding, haalOrderResultaten } from '@/lib/rabo-smartpay'
 import { verwerkOrderResultaat } from '@/lib/betaalpogingen'
+import { leesJson } from '@/lib/validatie'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -10,8 +11,11 @@ export const dynamic = 'force-dynamic'
 // token uit de melding op (ook vervolgpagina's), controleren ook daarvan de handtekening en
 // verwerken elke order idempotent. In te stellen in het Smart Pay Dashboard (zie Instellingen → Boekhouding).
 export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => null)
-  const check = controleerMelding(body)
+  // Body begrenzen; een melding is een paar honderd bytes. Zonder geldige handtekening (HMAC-SHA512,
+  // constant-time vergeleken in lib/rabo-smartpay.ts) wordt niets opgehaald of gewijzigd.
+  const gelezen = await leesJson(req, { maxBytes: 20_000 })
+  if (!gelezen.ok) return NextResponse.json({ ok: false, error: 'Ongeldige melding' }, { status: 401 })
+  const check = controleerMelding(gelezen.data)
   if (!check.ok) {
     console.warn('[rabo webhook] geweigerd:', check.reden)
     return NextResponse.json({ ok: false, error: 'Ongeldige melding' }, { status: 401 })

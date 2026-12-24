@@ -4,6 +4,7 @@ import { requireSession } from '@/lib/session'
 import { ensureFactuurKolommen, maakFactuurVanOfferte, splitsInVoorschot } from '@/lib/facturen'
 import { zorgVoorMoneybirdFactuur } from '@/lib/moneybird-sync'
 import { maakDefinitief } from '@/lib/factuur-definitief'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 /**
  * Betaallink bij een offerte. Maakt (of hergebruikt) de CRM-factuur voor deze offerte en
@@ -58,7 +59,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     `
     return NextResponse.json({ ok: true, betaal_url: betaalUrl, factuurId })
   } catch (err: any) {
-    console.error('[moneybird betaallinks offerte]', err)
-    return NextResponse.json({ error: err?.message ?? 'Moneybird fout' }, { status: 500 })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Moneybird fout', '[moneybird betaallinks offerte]') }, { status: 500 })
   }
 }

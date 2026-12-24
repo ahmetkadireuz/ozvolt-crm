@@ -24,12 +24,15 @@ const PAGINA_CSS = `
           @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
         `
 
+// accept_token is willekeurige hex (32 of 24 bytes): andere waarden niet eens opzoeken
+const isToken = (t: string) => /^[a-f0-9]{32,128}$/i.test(t)
+
 const OG_TEKST = 'Bekijk uw offerte en accepteer deze eenvoudig online.'
 
 // Titel en linkvoorbeeld (WhatsApp / iMessage)
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params
-  const rows = await sql`SELECT offertenummer FROM offertes WHERE accept_token = ${token}`
+  const rows = isToken(token) ? await sql`SELECT offertenummer FROM offertes WHERE accept_token = ${token}` : []
   const titel = rows[0] ? `Offerte ${offerteNummer(rows[0])} — Ozvolt Elektrotechniek` : 'Offerte — Ozvolt Elektrotechniek'
   return {
     title: { absolute: titel },
@@ -43,7 +46,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
       siteName: 'Ozvolt Elektrotechniek',
       title: titel,
       description: OG_TEKST,
-      url: `${SITE}/offerte/${token}`,
+      url: `${SITE}/offerte/${encodeURIComponent(token)}`,
       locale: 'nl_NL',
       images: [{ url: `${SITE}/og-offerte.png`, width: 1200, height: 630, alt: 'Ozvolt Elektrotechniek — offerte' }],
     },
@@ -53,6 +56,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 
 export default async function OffertePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
+  if (!isToken(token)) notFound()
 
   const rows = await sql`
     SELECT o.*, k.naam AS klant_naam, k.email AS klant_email,

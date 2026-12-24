@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireSession } from '@/lib/session'
+import { vereisSchrijven } from '@/lib/autorisatie'
+import { leesJson } from '@/lib/validatie'
 import { logOpvolging } from '@/lib/opvolgen'
 
 // POST /api/vandaag/opvolging { doc: 'offerte'|'factuur', id, kanaal: 'whatsapp'|'mail' }
 // Legt vast dat Ahmet een herinnering heeft geopend (WhatsApp of mail). Verstuurt zelf niets.
 // Idempotent: dezelfde opvolging binnen een paar minuten wordt niet dubbel gelogd.
 export async function POST(req: NextRequest) {
-  if (!await requireSession()) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 })
-  const body = await req.json().catch(() => ({}))
+  const a = await vereisSchrijven() // meekijk: 403
+  if ('fout' in a) return a.fout
+  const gelezen = await leesJson<Record<string, unknown>>(req, { maxBytes: 2_000 })
+  if (!gelezen.ok) return gelezen.antwoord
+  const body = gelezen.data as Record<string, any>
   const doc = body?.doc === 'offerte' || body?.doc === 'factuur' ? body.doc as 'offerte' | 'factuur' : null
   const kanaal = body?.kanaal === 'whatsapp' || body?.kanaal === 'mail' ? body.kanaal as 'whatsapp' | 'mail' : null
   const id = Number(body?.id)

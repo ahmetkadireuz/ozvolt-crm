@@ -4,6 +4,7 @@ import { splitsInVoorschot, maakSplitsingOngedaan, herstelSplitsing } from '@/li
 import { vervangTikkieNaBedragwijziging } from '@/lib/tikkie'
 import { maakDefinitief } from '@/lib/factuur-definitief'
 import { syncNaarMoneybird, naCreditnota } from '@/lib/moneybird-sync'
+import { eigenFoutmelding } from '@/lib/foutmelding'
 
 // 50/50 = voorschotfactuur (50%) + eindfactuur (rest). Twee echte facturen, elk één keer in Moneybird.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -39,6 +40,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await maakSplitsingOngedaan(factuurId)
     return NextResponse.json({ ok: true })
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Fout bij splitsen' }, { status: 400 })
+    return NextResponse.json({ error: eigenFoutmelding(err, 'Fout bij splitsen', '[factuur 50-50]') }, { status: 400 })
   }
 }
