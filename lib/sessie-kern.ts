@@ -93,7 +93,15 @@ export async function controleerSessieToken(
   try {
     status = await statusOphalen(s.gebruiker_id)
   } catch (err) {
-    console.error('[sessie] status ophalen mislukt', err)
+    // Database onbereikbaar (bv. Neon-storing): een geldig ondertekende, niet verlopen JWT van de
+    // EIGENAAR blijft werken (fail-open), zodat Ahmet niet buitengesloten wordt. Alleen bij een
+    // databasefout; een versie-mismatch of gedeactiveerd account hieronder weigert altijd.
+    // Andere rollen (meekijk) worden bij een storing geweigerd (fail-closed).
+    if (s.rol === 'eigenaar') {
+      console.error('[sessie] status ophalen mislukt, eigenaar-sessie toegelaten op de JWT (fail-open)', err)
+      return s
+    }
+    console.error('[sessie] status ophalen mislukt, sessie geweigerd', err)
     return null
   }
   if (!status || !status.actief || status.sessie_versie !== s.sessie_versie) return null

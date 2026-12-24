@@ -30,7 +30,7 @@ import { GET as klantLogin } from '@/app/api/klant/login/route'
 import { proxy } from '@/proxy'
 import { berekenBlokkade, LIMIET_GEBRUIKER, APPARAAT_COOKIE } from '@/lib/login-beveiliging'
 import { wisSessieCache } from '@/lib/gebruikers-status'
-import { maakSessieToken, leesSessieToken, SESSIE_COOKIE } from '@/lib/sessie-kern'
+import { maakSessieToken, leesSessieToken, controleerSessieToken, SESSIE_COOKIE } from '@/lib/sessie-kern'
 import { meekijkMag, normaliseerRol } from '@/lib/rollen'
 import { zelfdeHerkomst } from '@/lib/csrf'
 import { veiligPad, gelijkGeheim } from '@/lib/validatie'
@@ -364,6 +364,21 @@ test('proxy: oude sessie zonder gebruiker_id blijft werken als eigenaar (tot hij
   assert.equal(r.status, 200)
   const v = await proxy(new NextRequest('http://localhost/instellingen', { headers: { cookie: `${SESSIE_COOKIE}=${token}` } }))
   assert.equal(v.headers.get('location'), null)
+})
+
+test('database-storing: eigenaar fail-open, meekijk fail-closed; versie-mismatch weigert altijd', async () => {
+  const storing = async () => { throw new Error('Neon onbereikbaar') }
+  const eig = await maakSessieToken({ loggedIn: true, user: 'ahmet', rol: 'eigenaar', gebruiker_id: 1, sessie_versie: 3 })
+  const mk = await maakSessieToken({ loggedIn: true, user: 'mk', rol: 'meekijk', gebruiker_id: 2, sessie_versie: 1 })
+  assert.equal((await controleerSessieToken(eig, storing))?.rol, 'eigenaar')
+  assert.equal(await controleerSessieToken(mk, storing), null)
+  // Database bereikbaar, maar versie verhoogd (wachtwoord gewijzigd/gedeactiveerd): eigenaar wordt geweigerd
+  const status = async () => ({ actief: true, sessie_versie: 4, rol: 'eigenaar', naam: 'A', moet_wachtwoord_wijzigen: false })
+  assert.equal(await controleerSessieToken(eig, status), null)
+  const inactief = async () => ({ actief: false, sessie_versie: 3, rol: 'eigenaar', naam: 'A', moet_wachtwoord_wijzigen: false })
+  assert.equal(await controleerSessieToken(eig, inactief), null)
+  // Vervalste JWT helpt ook bij een storing niet
+  assert.equal(await controleerSessieToken(eig.slice(0, -3) + 'abc', storing), null)
 })
 
 test('proxy: vervalste of verlopen token → 401; API-pad met .png slaat de controle niet over', async () => {
